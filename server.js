@@ -791,6 +791,8 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === '/api/state-ping') return json(res, { karaoke: true, version: VERSION, title: CFG.title, android: IS_ANDROID });
       if (p === '/' || p === '/tv') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(page('tv.html')); }
+      { const m = /^\/sons\/(plateia-\d+\.mp3)$/.exec(p); if (m) { let b; try { b = page('sons/' + m[1]); } catch { res.writeHead(404); return res.end(); } // aplausos da plateia
+        res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': b.length, 'Cache-Control': 'max-age=86400' }); return res.end(b); } }
       if (p === '/m' || p === '/m/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(page('m.html')); }
       if (p === '/api/catalog') {
         const gz = /gzip/.test(req.headers['accept-encoding'] || '');
