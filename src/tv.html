@@ -178,7 +178,7 @@ body.playing #toast{top:calc(var(--u)*26)}
 
 <div class="overlay hidden" id="searchOv">
   <div class="panel glass" style="height:86vh">
-    <h2>Buscar música <small><kbd>↑</kbd><kbd>↓</kbd> escolher · <kbd>Enter</kbd> reservar · <kbd>Tab</kbd> trocar fonte · <kbd>Esc</kbd> fechar</small></h2>
+    <h2>Buscar música <small><kbd>↑</kbd><kbd>↓</kbd> escolher · <kbd>Enter</kbd> reservar · <kbd>Tab</kbd> trocar fonte · <kbd>Esc</kbd> fechar</small><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
     <input id="searchInput" type="text" placeholder="Nome da música, artista ou trecho da letra…" autocomplete="off" spellcheck="false">
     <div class="sMeta"><span id="sCount"></span><span id="sFilter"></span></div>
     <ul class="results" id="results"></ul>
@@ -187,7 +187,7 @@ body.playing #toast{top:calc(var(--u)*26)}
 
 <div class="overlay hidden" id="setupOv">
   <div class="panel glass">
-    <h2>Configurações <small><kbd>Esc</kbd> fecha sem salvar</small></h2>
+    <h2>Configurações <small><kbd>Esc</kbd> fecha sem salvar</small><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
     <div class="form">
       <label>Nome na tela<input type="text" id="cfTitle" maxlength="40"></label>
       <label>Nome para os favoritos desta TV (use o mesmo do celular para ter a mesma lista)<input type="text" id="cfTvName" maxlength="24" placeholder="TV"></label>
@@ -241,7 +241,7 @@ body.playing #toast{top:calc(var(--u)*26)}
 
 <div class="overlay hidden" id="browseOv">
   <div class="panel glass" style="height:86vh;max-width:calc(var(--u)*100)">
-    <h2 id="bTitle">Escolher pasta <small><kbd>↑</kbd><kbd>↓</kbd> navegar · <kbd>Enter</kbd> abrir/escolher · <kbd>⌫</kbd> voltar · <kbd>Esc</kbd> cancelar</small></h2>
+    <h2 id="bTitle">Escolher pasta <small><kbd>↑</kbd><kbd>↓</kbd> navegar · <kbd>Enter</kbd> abrir/escolher · <kbd>⌫</kbd> voltar · <kbd>Esc</kbd> cancelar</small><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
     <div class="bPath" id="bPath"></div>
     <ul class="bList" id="bList"></ul>
   </div>
@@ -262,7 +262,7 @@ body.playing #toast{top:calc(var(--u)*26)}
 
 <div class="overlay hidden" id="versOv">
   <div class="panel glass" style="max-width:calc(var(--u)*95)">
-    <h2>Trocar a versão <small><kbd>↑</kbd><kbd>↓</kbd> escolher · <kbd>Enter</kbd> tocar · <kbd>Esc</kbd> continuar a atual</small></h2>
+    <h2>Trocar a versão <small><kbd>↑</kbd><kbd>↓</kbd> escolher · <kbd>Enter</kbd> tocar · <kbd>Esc</kbd> continuar a atual</small><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
     <div class="sMeta"><span id="vCount">Procurando outras versões…</span><span id="vNow"></span></div>
     <ul class="results" id="vList"></ul>
     <div class="row" style="justify-content:flex-end"><button class="btn sec" id="vBack">Continuar a atual <kbd>Esc</kbd></button><button class="btn" id="vSkip" style="background:linear-gradient(90deg,#ff5a6e,#c2185b)">Nenhuma serve — próxima música <kbd>End</kbd></button></div>
@@ -278,7 +278,7 @@ body.playing #toast{top:calc(var(--u)*26)}
 
 <div class="overlay hidden" id="statsOv">
   <div class="panel glass" style="max-width:calc(var(--u)*90)">
-    <h2>Contadores <small><kbd>Z</kbd> zera o parcial · <kbd>Esc</kbd> fecha</small></h2>
+    <h2>Contadores <small><kbd>Z</kbd> zera o parcial · <kbd>Esc</kbd> fecha</small><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
     <div class="stats" id="statsBox"></div>
   </div>
 </div>
@@ -625,6 +625,15 @@ function toast(msg, type = ''){ const t = $('#toast'); t.textContent = msg; t.cl
 
 /* ---------- sobreposições ---------- */
 let overlay = null, capture = null;
+const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+if (TOUCH) document.documentElement.classList.add('touch');
+document.addEventListener('click', e => { if (e.target.closest('[data-close]')) { e.preventDefault(); closeOverlay(); return; }
+  if (TOUCH && overlay && e.target.classList?.contains('overlay') && overlay !== 'unlock') closeOverlay(); }); // toque fora do painel fecha
+document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !overlay && !$('#player').classList.contains('hidden') && !e.target.closest('.ctlBar')) showCtl(); });
+/* botão Voltar do Android: fecha o que estiver aberto; só pergunta se quer sair quando não há nada aberto */
+document.addEventListener('click', e => { if (e.target.closest('#sSrcBtn')) { src = src === 'catalogo' ? 'fav' : src === 'fav' ? 'pasta' : src === 'pasta' ? 'youtube' : 'catalogo'; ytQuery = ''; results = []; doSearch(); } }); // trocar a fonte da busca pelo toque
+window.androidBack = () => { if (overlay) { if (overlay === 'unlock') return false; closeOverlay(); return true; } if (codeBuf) { codeBuf = ''; renderCode(); return true; }
+  if ($('#ctlBar').classList.contains('show')) { $('#ctlBar').classList.remove('show'); return true; } return false; };
 function openOverlay(n){ closeOverlay(); overlay = n; $('#' + n + 'Ov').classList.remove('hidden'); }
 function closeOverlay(){ if (!overlay) return; $('#' + overlay + 'Ov').classList.add('hidden'); overlay = null; capture = null; document.activeElement?.blur?.(); }
 
@@ -633,7 +642,7 @@ let results = [], sel = 0, src = 'catalogo', ytQuery = '', ytAutoT = 0, ytAutoQ 
 const SRC = {catalogo:'Catálogo inteiro', fav:'⭐ Favoritos', pasta:'Só com vídeo na pasta', youtube:'YouTube (Enter busca)'};
 function buildNorm(){ NORM = []; for (const s of CAT.values()) NORM.push([s, norm(`${s.title} ${s.artist} ${s.start}`), norm(s.title)]); NORM.sort((a, b) => a[0].code < b[0].code ? -1 : 1); }
 function doSearch(){
-  $('#sFilter').innerHTML = `<kbd>Tab</kbd> ${SRC[src]}`;
+  $('#sFilter').innerHTML = TOUCH ? `<button class="chipBtn" id="sSrcBtn">${SRC[src]} ▾</button>` : `<kbd>Tab</kbd> ${SRC[src]}`;
   if (src === 'youtube') { if (!ytQuery) { results = []; $('#sCount').textContent = ST?.yt ? 'Digite e aperte Enter para buscar no YouTube' : 'Busca no YouTube precisa da chave da API (F2 → Configurações)'; renderResults(); } return; }
   if (src === 'fav') { // favoritos desta TV
     const q0 = norm($('#searchInput').value.trim()), tm = q0.split(/\s+/).filter(Boolean);
@@ -665,13 +674,14 @@ async function ytSearch(){
   results = r.items.map(i => ({kind:'yt', ...i})); sel = 0; $('#sCount').textContent = `${results.length} vídeos no YouTube para “${q}” — apague ou digite para voltar ao catálogo`; renderResults();
 }
 function renderResults(){
-  const ul = $('#results'), per = $('#searchOv').classList.contains('mini') ? 4 : clamp(Math.floor((ul.clientHeight || window.innerHeight * .6) / (window.innerHeight * (src === 'youtube' ? .095 : .068))), 3, 14);
+  const ul = $('#results'), per = TOUCH ? 300 : $('#searchOv').classList.contains('mini') ? 4 : clamp(Math.floor((ul.clientHeight || window.innerHeight * .6) / (window.innerHeight * (src === 'youtube' ? .095 : .068))), 3, 14);
   const start = clamp(sel - Math.floor(per / 2), 0, Math.max(0, results.length - per));
   ul.innerHTML = results.slice(start, start + per).map((s, k) => { const i = start + k;
     if (s.kind === 'ytq') return `<li class="${i === sel ? 'sel' : ''}" data-i="${i}"><span class="rc" style="color:#ff4d5e">▶</span><div style="min-width:0"><div class="rt">${s.link ? 'Tocar este link do YouTube' : `Procurar “${esc(s.q)}” no YouTube`}</div><div class="ra">${s.link || ST?.yt ? 'Enter ou clique' : 'Precisa da chave do YouTube (Configurações) — ou cole um link do YouTube'}</div></div><span class="rs st-ok">YouTube</span></li>`;
     if (s.kind === 'yt') return `<li class="${i === sel ? 'sel' : ''}" data-i="${i}"><img src="${esc(s.thumb)}" alt=""><div style="min-width:0"><div class="rt">${esc(s.title)}</div><div class="ra">${esc(s.channel)}</div></div><span class="rs st-ok">tocar</span>${favStar('', s.id)}</li>`;
     const k2 = KIND.get(s.code), [cls, lbl] = viaYt(s.code) ? ['st-ok', 'YouTube'] : !k2 ? ['st-err', 'sem vídeo'] : k2 === 'rps' ? ['st-rps', '.rps'] : ['st-ok', 'tocar'];
     return `<li class="${i === sel ? 'sel' : ''}" data-i="${i}"><span class="rc">${s.code}</span><div style="min-width:0"><div class="rt">${esc(s.title)}</div><div class="ra">${esc(s.artist)}${s.start ? ' · “' + esc(s.start) + '…”' : ''}</div></div><span class="rs ${cls}">${lbl}</span>${favStar(s.code, '')}</li>`; }).join('');
+  if (TOUCH) ul.querySelector('.sel')?.scrollIntoView({block:'nearest'});
 }
 async function reserveSel(){
   const s = results[sel]; if (!s) return;
@@ -785,7 +795,7 @@ async function browseTo(p){
   renderBrowse();
 }
 function renderBrowse(){
-  const ul = $('#bList'), per = clamp(Math.floor((ul.clientHeight || window.innerHeight * .6) / (window.innerHeight * .058)), 4, 16);
+  const ul = $('#bList'), per = TOUCH ? 1000 : clamp(Math.floor((ul.clientHeight || window.innerHeight * .6) / (window.innerHeight * .058)), 4, 16);
   const start = clamp(BR.sel - Math.floor(per / 2), 0, Math.max(0, BR.items.length - per));
   const ic = {use:'✔', up:'↩', file:'📄', dir:'📁'};
   ul.innerHTML = BR.items.slice(start, start + per).map((x, k) => { const i = start + k;
@@ -832,7 +842,7 @@ function toggleFullscreen(){ if (document.fullscreenElement) document.exitFullsc
 document.addEventListener('pointerdown', unlock);
 document.addEventListener('keydown', async e => {
   const k = keyName(e), K = KEYS;
-  if (actx && actx.state !== 'running') { e.preventDefault(); unlock(); return; }
+  if (actx && actx.state !== 'running') { unlock(); if (k !== 'ESC') { e.preventDefault(); return; } }
   if (e.repeat && !['ARROWUP', 'ARROWDOWN'].includes(k) && k !== K.volUp && k !== K.volDown) { if (overlay !== 'search' && overlay !== 'setup') e.preventDefault(); return; }
 
   if (capture) { e.preventDefault(); if (k === 'ESC') { capture = null; renderKeys(); return; }
@@ -943,7 +953,7 @@ $('#digits').addEventListener('click', () => { unlock(); openKeypad(); });
 $('#hints').addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) { unlock(); doAction(el.dataset.act); } });
 let ctlT = 0;
 function showCtl(){ const b = $('#ctlBar'), pl = $('#player'); b.classList.add('show'); $('#nowCard').classList.add('out'); $('#nextBar').classList.add('hid'); pl.classList.add('mouse'); pl.classList.remove('nomouse');
-  clearTimeout(ctlT); ctlT = setTimeout(() => { if (!b.matches(':hover')) { b.classList.remove('show'); $('#nextBar').classList.remove('hid'); pl.classList.add('nomouse'); pl.classList.remove('mouse'); } else showCtl(); }, 3000); }
+  clearTimeout(ctlT); ctlT = setTimeout(() => { if (TOUCH || !b.matches(':hover')) { b.classList.remove('show'); $('#nextBar').classList.remove('hid'); pl.classList.add('nomouse'); pl.classList.remove('mouse'); } else showCtl(); }, TOUCH ? 4000 : 3000); }
 document.addEventListener('mousemove', () => { if (!$('#player').classList.contains('hidden') && !overlay) showCtl(); });
 $('#player').addEventListener('click', e => { if (!e.target.closest('#ctlBar')) showCtl(); });
 $('#ctlBar').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { unlock(); doAction(b.dataset.act); showCtl(); } });

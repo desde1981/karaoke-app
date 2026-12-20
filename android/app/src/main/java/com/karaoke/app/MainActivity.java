@@ -201,11 +201,14 @@ public class MainActivity extends Activity {
     /* ---------- botão Voltar = Esc; duas vezes = sair ---------- */
     @Override public boolean onKeyDown(int code, KeyEvent e) {
         if (code == KeyEvent.KEYCODE_BACK) {
-            long now = System.currentTimeMillis();
-            if (now - lastBack < 1500) { confirmExit(); return true; }
-            lastBack = now;
-            web.evaluateJavascript("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true}))", null);
-            Toast.makeText(this, "Aperte Voltar de novo para sair", Toast.LENGTH_SHORT).show();
+            // primeiro fecha o que estiver aberto na tela (busca, configurações…); só sem nada aberto é que conta para sair
+            web.evaluateJavascript("(window.androidBack && window.androidBack()) ? 'fechou' : 'nada'", v -> {
+                if (v != null && v.contains("fechou")) return;
+                long now = System.currentTimeMillis();
+                if (now - lastBack < 1500) { confirmExit(); return; }
+                lastBack = now;
+                Toast.makeText(this, "Aperte Voltar de novo para sair", Toast.LENGTH_SHORT).show();
+            });
             return true;
         }
         return super.onKeyDown(code, e);

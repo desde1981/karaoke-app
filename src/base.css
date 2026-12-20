@@ -150,4 +150,16 @@ kbd{font-family:inherit;font-weight:700;color:var(--ink);padding:calc(var(--u)*.
 .results li{grid-template-columns:auto 1fr auto auto}
 .ctlBar button.on{color:#ffd54a}
 .form .chk input[type=time]{width:auto;min-width:6.5em;height:auto;accent-color:auto}
+/* telas de toque (app do Android, tablet): listas com rolagem pelo dedo e botão ✕ para fechar */
+.xClose{display:none;font:inherit;font-size:calc(var(--u)*2.2);line-height:1;color:var(--ink);background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:calc(var(--u)*.8);width:calc(var(--u)*5);height:calc(var(--u)*5);cursor:pointer;flex:none;margin-left:calc(var(--u)*1)}
+html.touch .xClose{display:inline-grid;place-items:center}
+html.touch .panel h2 small{display:none}
+html.touch .panel{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+html.touch .results,html.touch .bList{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;flex:1 1 auto;min-height:0}
+html.touch #searchOv.mini .panel{max-height:60vh;overflow:hidden}
+html.touch #searchOv.mini .results{max-height:44vh}
+html.touch #searchOv.mini h2{display:flex;position:absolute;right:calc(var(--u)*.6);top:calc(var(--u)*.6);margin:0}
+html.touch #searchOv.mini .panel{position:relative;padding-right:calc(var(--u)*6.5)}
+html.touch .results li,html.touch .bList li{min-height:calc(var(--u)*5)}
+.chipBtn{font:inherit;color:var(--cyan);background:rgba(61,224,255,.1);border:1px solid rgba(61,224,255,.4);border-radius:99px;padding:calc(var(--u)*.4) calc(var(--u)*1.2);cursor:pointer}
 </style>
