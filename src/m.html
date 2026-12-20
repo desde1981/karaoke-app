@@ -294,7 +294,7 @@ $('#recent').addEventListener('click', e => { const b = e.target.closest('button
 /* catálogo */
 let CAT = new Map(), NORM = null, KIND = new Map(), catV = -1, filesV = -1, ST = null;
 let GEN = [], AG = [];
-async function loadCatalog(){ const d = await (await fetch('/api/catalog')).json(); GEN = d.G || []; AG = d.g || []; CAT = new Map(); for (const r of d.s) CAT.set(r[0], {code:r[0], ai:r[1], artist:d.a[r[1]] || '', title:r[2] || '', start:r[3] || ''}); NORM = null; renderPrev(); if (view === 'search') doSearch(); }
+async function loadCatalog(){ const d = await (await fetch('/api/catalog')).json(); GEN = d.G || []; AG = d.g || []; YR = d.y || {}; CAT = new Map(); for (const r of d.s) CAT.set(r[0], {code:r[0], ai:r[1], artist:d.a[r[1]] || '', title:r[2] || '', start:r[3] || ''}); NORM = null; renderPrev(); if (view === 'search') doSearch(); }
 async function loadFiles(){ const d = await (await fetch('/api/files')).json(); YTSET = new Set(d.yt ? d.yt.split(',') : []); KIND = new Map(); for (const [k, l] of [['video', d.video], ['rps', d.rps], ['other', d.other]]) for (const c of (l ? l.split(',') : [])) KIND.set(c, k); NORM = null; renderPrev(); }
 
 /* estado */
@@ -362,13 +362,19 @@ $('#versSkip').addEventListener('click', () => { $('#versModal').classList.add('
 
 /* explorar: ritmos → artistas → músicas; lançamentos; mais cantadas; favoritos da galera */
 const GICON = {'Sertanejo':'🤠','Pagode e Samba':'🥁','Forró e Piseiro':'🪗','Axé':'🎉','MPB':'🎼','Rock Nacional':'🎸','Pop Nacional':'🎤','Românticas e Bregas':'💘','Jovem Guarda e Anos 60':'📻','Gospel':'🙏','Funk e Rap':'🔊','Infantil':'🧸','Internacional Pop':'🌎','Internacional Rock':'🤘','Country':'🐎','Latinas':'💃','Clássicos e Standards':'🎷','Japonesas':'🎌','Coreanas (K-pop)':'💜','Italianas':'🍝','Francesas':'🥐','Internacional (vários)':'🌐','Outros':'🎵'};
-let X = {mode:'home', g:-1, ai:-1, list:null, title:''}, xAvail = true;
+let X = {mode:'home', g:-1, ai:-1, list:null, title:''}, xAvail = true, YR = {};
+/* épocas: ano de cada música → década */
+const decOf = s => { const y = YR[s.code]; return y ? (y < 1960 ? 1950 : Math.floor(y / 10) * 10) : 0; };
+const DLBL = d => d === 1950 ? 'Antes dos anos 60' : d < 2000 ? `Anos ${String(d).slice(2)}` : `Anos ${d}`;
+const DICON = {1950:'🎞️', 1960:'📻', 1970:'🕺', 1980:'📼', 1990:'💿', 2000:'📀', 2010:'📱', 2020:'🎧'};
+const xLbl = () => X.g >= 0 ? GEN[X.g] : DLBL(X.d);
+const xIn = s => X.g >= 0 ? gl(s.ai).includes(X.g) : decOf(s) === X.d && (X.g2 == null || gl(s.ai).includes(X.g2));
 const gl = ai => { const v = AG[ai]; return Array.isArray(v) ? v : [v ?? 0]; }; // ritmos do artista (pode ser mais de um)
 const playable = c => localOk(c) || viaYt(c) || YTSET.has(c);
 function xSongs(filter){ const out = []; for (const s of CAT.values()) if (filter(s) && (!xAvail || playable(s.code))) out.push(s); return out; }
 function songLi(s, extra){ const [bc, lbl] = badge(s.code);
   return `<li class="wst" data-c="${s.code}"><span class="c">${s.code}</span><div style="min-width:0"><div class="t">${esc(s.title)}</div><div class="a">${esc(s.artist)}${extra ? ' · ' + extra : ''}</div>${pvHTML(s.code, '')}</div><span class="b ${bc}">${lbl}</span>${starHTML(s.code)}</li>`; }
-function xCrumb(parts){ $('#xPath').innerHTML = parts.map((p, i) => i < parts.length - 1 ? `<button class="chip" data-x="${p[1]}">${esc(p[0])}</button><span>›</span>` : `<b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p[0])}</b>`).join(''); }
+function xCrumb(parts){ $('#xPath').innerHTML = parts.map((p, i) => i < parts.length - 1 ? `<button class="chip" data-x="${p[1]}" style="white-space:nowrap">${esc(p[0])}</button><span>›</span>` : `<b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p[0])}</b>`).join(''); }
 async function xRender(){
   const L = $('#xList'), H = $('#xHome'); $('#xq').classList.toggle('hidden', X.mode !== 'artists'); L.innerHTML = ''; H.innerHTML = '';
   if (!CAT.size) { H.innerHTML = '<div class="empty">Carregando o catálogo…</div>'; return; }
@@ -377,21 +383,27 @@ async function xRender(){
     const cnt = new Array(GEN.length).fill(0); for (const s of CAT.values()) if (!xAvail || playable(s.code)) for (const j of gl(s.ai)) cnt[j]++;
     H.innerHTML = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">
         <button class="xcard" data-xs="new">🆕<b>Lançamentos</b></button><button class="xcard" data-xs="top">🔥<b>Mais cantadas</b></button><button class="xcard" data-xs="favs">💖<b>Favoritos da galera</b></button></div>
+      ${(() => { const dc = {}; for (const s of CAT.values()) { const d = decOf(s); if (d && (!xAvail || playable(s.code))) dc[d] = (dc[d] || 0) + 1; }
+        const ks = Object.keys(dc).map(Number).sort((a, b) => a - b); if (!ks.length) return '';
+        return `<div style="font-size:13px;color:var(--muted);margin:4px 2px 8px">Épocas</div>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px">${ks.map(d => `<button class="xcard xg" data-xd="${d}"><span>${DICON[d] || '🎵'}</span><div style="min-width:0"><b>${DLBL(d)}</b><small>${dc[d].toLocaleString('pt-BR')} músicas</small></div></button>`).join('')}</div>`; })()}
       <div style="font-size:13px;color:var(--muted);margin:4px 2px 8px">Ritmos</div>
       <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">${GEN.map((g, i) => cnt[i] ? `<button class="xcard xg" data-xg="${i}"><span>${GICON[g] || '🎵'}</span><div style="min-width:0"><b>${esc(g)}</b><small>${cnt[i].toLocaleString('pt-BR')} músicas</small></div></button>` : '').join('')}</div>`;
     return;
   }
   if (X.mode === 'artists') {
-    xCrumb([['Explorar', 'home'], [GEN[X.g], 'artists']]);
-    const by = new Map(); for (const s of CAT.values()) if (gl(s.ai).includes(X.g) && (!xAvail || playable(s.code))) { const e = by.get(s.ai) || {ai:s.ai, name:s.artist, n:0}; e.n++; by.set(s.ai, e); }
+    xCrumb([['Explorar', 'home'], [xLbl(), 'artists']]);
+    if (X.g < 0) { const gc = {}; for (const s of CAT.values()) if (decOf(s) === X.d && (!xAvail || playable(s.code))) for (const j of gl(s.ai)) gc[j] = (gc[j] || 0) + 1; // ritmos dentro da época
+      H.innerHTML = `<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:4px"><button class="chip${X.g2 == null ? ' on' : ''}" data-xr="" style="white-space:nowrap">Todos os ritmos</button>${GEN.map((g, i) => gc[i] ? `<button class="chip${X.g2 === i ? ' on' : ''}" data-xr="${i}" style="white-space:nowrap">${GICON[g] || ''} ${esc(g)}</button>` : '').join('')}</div>`; }
+    const by = new Map(); for (const s of CAT.values()) if (xIn(s) && (!xAvail || playable(s.code))) { const e = by.get(s.ai) || {ai:s.ai, name:s.artist, n:0}; e.n++; by.set(s.ai, e); }
     const q = norm($('#xq').value.trim()); let arr = [...by.values()].filter(a => !q || norm(a.name).includes(q)).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
     L.innerHTML = arr.slice(0, 400).map(a => `<li data-xa="${a.ai}" style="grid-template-columns:1fr auto"><div class="t">${esc(a.name)}</div><span class="b bn">${a.n} música${a.n > 1 ? 's' : ''}</span></li>`).join('') || '<li class="empty" style="grid-template-columns:1fr">Nenhum artista com músicas disponíveis. Toque em “Só as que tocam” para ver tudo.</li>';
     return;
   }
   if (X.mode === 'songs') {
-    xCrumb([['Explorar', 'home'], [GEN[X.g], 'artists'], [X.title, 'songs']]);
-    const list = xSongs(s => s.ai === X.ai).sort((a, b) => a.title.localeCompare(b.title));
-    L.innerHTML = list.map(s => songLi(s)).join('') || '<li class="empty" style="grid-template-columns:1fr">Nenhuma música disponível deste artista.</li>'; return;
+    xCrumb([['Explorar', 'home'], [xLbl(), 'artists'], [X.title, 'songs']]);
+    const list = xSongs(s => s.ai === X.ai && (X.g >= 0 || decOf(s) === X.d)).sort((a, b) => a.title.localeCompare(b.title));
+    L.innerHTML = list.map(s => songLi(s, X.g < 0 && YR[s.code] ? String(YR[s.code]) : '')).join('') || '<li class="empty" style="grid-template-columns:1fr">Nenhuma música disponível deste artista.</li>'; return;
   }
   if (X.mode === 'new') {
     xCrumb([['Explorar', 'home'], ['Lançamentos', 'new']]);
@@ -406,11 +418,14 @@ async function xRender(){
     L.innerHTML = rows || `<li class="empty" style="grid-template-columns:1fr">${X.mode === 'top' ? 'Ainda não há músicas cantadas por aqui. A lista aparece conforme o pessoal canta.' : 'Ninguém guardou favoritos ainda.'}</li>`;
   }
 }
-$('#xHome').addEventListener('click', e => { const b = e.target.closest('[data-xg],[data-xs]'); if (!b) return; vib();
-  if (b.dataset.xg != null) { X = {mode:'artists', g:+b.dataset.xg}; $('#xq').value = ''; } else X = {mode:b.dataset.xs, g:-1}; xRender(); window.scrollTo({top:0}); });
+$('#xHome').addEventListener('click', e => { const b = e.target.closest('[data-xg],[data-xs],[data-xd],[data-xr]'); if (!b) return; vib();
+  if (b.dataset.xr != null) { X = {...X, g2: b.dataset.xr === '' ? null : +b.dataset.xr}; xRender(); return; }
+  if (b.dataset.xg != null) { X = {mode:'artists', g:+b.dataset.xg}; $('#xq').value = ''; }
+  else if (b.dataset.xd != null) { X = {mode:'artists', g:-1, d:+b.dataset.xd, g2:null}; $('#xq').value = ''; }
+  else X = {mode:b.dataset.xs, g:-1}; xRender(); window.scrollTo({top:0}); });
 $('#xPath').addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b) return; X = {...X, mode:b.dataset.x}; xRender(); });
 $('#xList').addEventListener('click', async e => { if (e.target.closest('.star,.pv')) return;
-  const a = e.target.closest('[data-xa]'); if (a) { vib(); X = {mode:'songs', g:X.g, ai:+a.dataset.xa, title:a.querySelector('.t').textContent}; xRender(); window.scrollTo({top:0}); return; }
+  const a = e.target.closest('[data-xa]'); if (a) { vib(); X = {...X, mode:'songs', ai:+a.dataset.xa, title:a.querySelector('.t').textContent}; xRender(); window.scrollTo({top:0}); return; }
   const li = e.target.closest('li[data-c]'); if (!li) return; vib(); if (!singerOk()) return;
   if (viaYt(full(li.dataset.c))) toast('Procurando a versão karaokê no YouTube…'); const r = await api('/api/reserve', {code:li.dataset.c, by:by(), cid:CID}); if (r.ok) addMine(r.id); toast(r.ok ? okMsg(r) : r.msg, r.ok ? 'ok' : 'err'); });
 $('#xq').addEventListener('input', () => { clearTimeout(xqT); xqT = setTimeout(xRender, 200); }); let xqT = 0;

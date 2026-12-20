@@ -7,3 +7,6 @@ karaoke-stats.json
 *.exe
 test_ui.py
 *.keystore
+catalogo-extra/
+karaoke-log.txt
+karaoke-*.json

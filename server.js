@@ -20,7 +20,7 @@ const RESTARTED = process.argv.includes('--restarted');
 const LEARN_MODE = process.argv.includes('--aprender');
 const IS_ANDROID = process.argv.includes('--android'); // app do celular (Node embutido)
 const ARG_IP = (process.argv.find(a => a.startsWith('--lan-ip=')) || '').slice(9); // chamado pela tarefa agendada do Windows
-const DEF_CFG = { port: 8080, title: 'Karaokê', videoDirs: [], catalogPath: '', youtubeApiKey: '', autoUpdate: true, updateRepo: 'desde1981/karaoke-app', pin: '', authSalt: '', gapSeconds: 30, fairQueue: true, ytFallback: true, githubToken: '', tvName: 'TV', remoteServer: '', audioDelayMs: 0, learn: true, learnMax: 90, learnTime: '23:30', learnReserve: 20, quotaPerDay: 100, extraCatalog: true, screenFormat: 'auto', videoFit: 'contain',
+const DEF_CFG = { port: 8080, title: 'Karaokê', videoDirs: [], catalogPath: '', youtubeApiKey: '', autoUpdate: true, updateRepo: 'desde1981/karaoke-app', pin: '', authSalt: '', gapSeconds: 30, fairQueue: true, applause: true, ytFallback: true, githubToken: '', tvName: 'TV', remoteServer: '', audioDelayMs: 0, learn: true, learnMax: 90, learnTime: '23:30', learnReserve: 20, quotaPerDay: 100, extraCatalog: true, screenFormat: 'auto', videoFit: 'contain',
   openBrowser: true, kiosk: true, lanIp: '', volume: 80, resetTom: true };
 function readJSON(f, d) { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch { return d; } }
 let CFG = { ...DEF_CFG, ...readJSON(CFG_FILE, {}) };
@@ -82,6 +82,10 @@ const fold = s => String(s || '').toLowerCase().replace(/[áàâãäéèêëíì
 let RITMOS = { ordem: [], artistas: {} };
 function loadRitmos() { const f = [path.join(BASE, 'catalogo-extra', 'ritmos.json'), path.join(__dirname, 'catalogo', 'ritmos.json')].find(p => { try { return fs.statSync(p).isFile(); } catch { return false; } });
   RITMOS = f ? readJSON(f, RITMOS) : RITMOS; }
+/* ano de lançamento de cada música (épocas: anos 60, 70, 80…): catalogo/anos.json */
+let ANOS = {};
+function loadAnos() { const f = [path.join(BASE, 'catalogo-extra', 'anos.json'), path.join(__dirname, 'catalogo', 'anos.json')].find(p => { try { return fs.statSync(p).isFile(); } catch { return false; } });
+  ANOS = f ? readJSON(f, {}) : {}; }
 function ritmoOf(artist) {
   const A = RITMOS.artistas || {}, k = fold(artist);
   if (A[k]) return A[k];
@@ -100,7 +104,7 @@ function seedBundled() {
     let keep = EXTRA_NAMES; try { const l = fs.readFileSync(path.join(BUNDLED_DIR, 'lista.txt'), 'utf8').split(/\r?\n/).map(x => x.trim()).filter(Boolean); if (l.length) keep = l; } catch {}
     for (const f of fs.readdirSync(EXTRA_DIR)) if (EXTRA_INI.test(f) && !keep.some(n => n.toLowerCase() === f.toLowerCase())) { fs.rmSync(path.join(EXTRA_DIR, f), { force: true }); log('Catálogo antigo removido:', f); }
     for (const name of fs.readdirSync(BUNDLED_DIR)) {
-      if (!EXTRA_INI.test(name) && !/^(youtube|ritmos)\.json$/i.test(name)) continue;
+      if (!EXTRA_INI.test(name) && !/^(youtube|ritmos|anos)\.json$/i.test(name)) continue;
       const dst = path.join(EXTRA_DIR, name);
       if (!fs.existsSync(dst)) { fs.writeFileSync(dst, fs.readFileSync(path.join(BUNDLED_DIR, name))); log('Catálogo embutido copiado:', name); }
     }
@@ -161,7 +165,8 @@ function loadCatalog(force) {
   const G = RITMOS.ordem && RITMOS.ordem.length ? RITMOS.ordem : ['Outros'];
   const gi = r => { const i = G.indexOf(r); return i < 0 ? Math.max(0, G.indexOf('Outros')) : i; };
   const g = artists.map(a => { const r = ritmoOf(a); return Array.isArray(r) ? r.map(gi) : gi(r); }); // um artista pode estar em mais de um ritmo
-  catJSON = Buffer.from(JSON.stringify({ v: catV, a: artists, s: rows, G, g }));
+  const y = {}; for (const c of CAT.keys()) if (ANOS[c]) y[c] = ANOS[c]; // ano de cada música (épocas)
+  catJSON = Buffer.from(JSON.stringify({ v: catV, a: artists, s: rows, G, g, y }));
   catGz = zlib.gzipSync(catJSON, { level: 6 });
   if (src) { log(`Catálogo: ${CAT.size} músicas — ${src}`); for (const i of info) log(`  ${i.path}: ${i.songs} músicas (${i.added} novas)`); }
   else if (lastScan || !CFG.videoDirs.length) log('Catálogo Dados_Ct.Ini não encontrado — informe nas configurações (tecla E)');
@@ -303,7 +308,7 @@ function publicState() {
   if (S.waitUntil && !S.queue.length) cancelWait();
   const pub = it => it && (({ owner, ...rest }) => rest)(it);
   return { type: 'state', queue: S.queue.map(pub), current: pub(S.current), paused: S.paused, stopped: S.stopped,
-    waiting: S.waitUntil ? { remainMs: Math.max(0, S.waitUntil - Date.now()), totalMs: (CFG.gapSeconds || 0) * 1000 } : null, volume: S.volume, tom: S.tom,
+    waiting: S.waitUntil ? { remainMs: Math.max(0, S.waitUntil - Date.now()), totalMs: (CFG.gapSeconds || 0) * 1000 } : null, volume: S.volume, applause: CFG.applause !== false, tom: S.tom,
     title: CFG.title, version: VERSION, locked: !!CFG.pin, ytFallback: ytFallbackOn(), tvName: CFG.tvName || 'TV', android: IS_ANDROID, audioDelayMs: +CFG.audioDelayMs || 0, screenFormat: CFG.screenFormat, videoFit: CFG.videoFit, canQuit: !!CFG.pin, catalogOk: !!catSource, phoneUrl: phoneUrl(), catV, filesV, yt: !!CFG.youtubeApiKey, counts: counts(), stats: STATS, resetTom: CFG.resetTom };
 }
 const clients = new Set();
@@ -618,7 +623,7 @@ function getBuf(url) {
 }
 async function syncExtraCatalog() {
   if (CFG.extraCatalog === false || !/^[\w.-]+\/[\w.-]+$/.test(CFG.updateRepo || '')) return;
-  let changed = false, names = EXTRA_NAMES;
+  let changed = false, novasMus = false, names = EXTRA_NAMES;
   try { // a lista de arquivos complementares fica no GitHub: novos catálogos chegam sem precisar de versão nova
     const l = (await getBuf(`https://raw.githubusercontent.com/${CFG.updateRepo}/main/catalogo/lista.txt`)).toString('utf8').split(/\r?\n/).map(x => x.trim()).filter(x => EXTRA_INI.test(x));
     if (l.length) names = l;
@@ -630,7 +635,7 @@ async function syncExtraCatalog() {
       if (buf.length < 30 || !/^\[\d{3,5}\]/m.test(buf.toString('utf8'))) continue;
       const dst = path.join(EXTRA_DIR, name); let old = null; try { old = fs.readFileSync(dst); } catch {}
       if (old && old.equals(buf)) continue;
-      fs.mkdirSync(EXTRA_DIR, { recursive: true }); fs.writeFileSync(dst, buf); changed = true;
+      fs.mkdirSync(EXTRA_DIR, { recursive: true }); fs.writeFileSync(dst, buf); changed = true; novasMus = true;
       log(`Catálogo complementar atualizado: ${name} (${buf.length} bytes)`);
     } catch (e) { log('Catálogo complementar:', name, e.message); }
   }
@@ -645,7 +650,12 @@ async function syncExtraCatalog() {
     const dst = path.join(EXTRA_DIR, 'ritmos.json'); let old = null; try { old = fs.readFileSync(dst); } catch {}
     if (!old || !old.equals(buf)) { fs.mkdirSync(EXTRA_DIR, { recursive: true }); fs.writeFileSync(dst, buf); loadRitmos(); changed = true; log('Ritmos atualizados'); }
   } catch (e) { if (!/404/.test(e.message)) log('Ritmos:', e.message); }
-  if (changed && loadCatalog(true)) { broadcastState(); toastAll('Catálogo atualizado com músicas novas', 'ok'); }
+  try { // épocas (ano de cada música)
+    const buf = await getBuf(`https://raw.githubusercontent.com/${CFG.updateRepo}/main/catalogo/anos.json`); JSON.parse(buf.toString('utf8'));
+    const dst = path.join(EXTRA_DIR, 'anos.json'); let old = null; try { old = fs.readFileSync(dst); } catch {}
+    if (!old || !old.equals(buf)) { fs.mkdirSync(EXTRA_DIR, { recursive: true }); fs.writeFileSync(dst, buf); loadAnos(); changed = true; log('Épocas atualizadas'); }
+  } catch (e) { if (!/404/.test(e.message)) log('Épocas:', e.message); }
+  if (changed && loadCatalog(true)) { broadcastState(); if (novasMus) toastAll('Catálogo atualizado com músicas novas', 'ok'); }
 }
 /* Dono do repositório: com um token do GitHub configurado, manda as versões que este karaokê aprendeu para o arquivo compartilhado. */
 let SHARE = { at: 0, msg: '' };
@@ -879,6 +889,7 @@ const server = http.createServer(async (req, res) => {
         if (typeof b.resetTom === 'boolean') CFG.resetTom = b.resetTom;
         if (typeof b.pin === 'string') CFG.pin = b.pin.trim().slice(0, 20);
         if (typeof b.fairQueue === 'boolean') CFG.fairQueue = b.fairQueue;
+        if (typeof b.applause === 'boolean') CFG.applause = b.applause;
         if (typeof b.ytFallback === 'boolean') CFG.ytFallback = b.ytFallback;
         if (b.onlyIp && typeof b.lanIp === 'string') { CFG.lanIp = b.lanIp.trim(); saveCfg(); broadcastState(); return json(res, { ok: true }); } // app do celular: IP mudou
         if (typeof b.remoteServer === 'string' && b.remoteServer.trim() !== CFG.remoteServer) { CFG.remoteServer = b.remoteServer.trim(); REMOTE.base = ''; REMOTE.files = new Map(); setTimeout(remoteDiscover, 300); }
@@ -1079,7 +1090,7 @@ function openBrowser() {
 }
 guessVideoDir();
 if (CFG.extraCatalog !== false) seedBundled();
-loadRitmos();
+loadRitmos(); loadAnos();
 loadShared();
 loadCatalog(true);
 saveCfg();

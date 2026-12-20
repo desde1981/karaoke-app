@@ -263,7 +263,7 @@ O teclado do Mac não tem algumas teclas do PC, e as teclas F precisam do **fn**
   - 🟢 **Na pasta**: tem vídeo e toca normal;
   - 🔴 **YouTube**: vai tocar pelo YouTube;
   - **só .rps** / **sem vídeo**: não toca, a não ser que o YouTube esteja ativado.
-- **🧭 Explorar:** para quem está indeciso. Escolha um **ritmo** (sertanejo, pagode, forró, rock, MPB, gospel, internacional…), depois o **artista**, e veja as músicas dele. Também tem **🆕 Lançamentos**, **🔥 Mais cantadas** (as que mais tocaram neste karaokê) e **💖 Favoritos da galera** (as mais guardadas nos favoritos). O botão "Só as que tocam" esconde as que não têm vídeo nem versão do YouTube.
+- **🧭 Explorar:** para quem está indeciso. Escolha um **ritmo** (sertanejo, pagode, forró, rock, MPB, gospel, internacional…), depois o **artista**, e veja as músicas dele. Ou escolha uma **época** (anos 60, 70, 80, 90, 2000, 2010, 2020), filtre pelo ritmo se quiser (ex.: sertanejo dos anos 90), e veja os artistas e as músicas daquela época, com o ano de cada uma. Também tem **🆕 Lançamentos**, **🔥 Mais cantadas** (as que mais tocaram neste karaokê) e **💖 Favoritos da galera** (as mais guardadas nos favoritos). O botão "Só as que tocam" esconde as que não têm vídeo nem versão do YouTube.
 - **🎲 Aleatória:** sorteia uma música e coloca na fila com o seu nome.
 - **🎧 Prévia:** toque em *prévia* para ouvir a música no próprio celular antes de reservar. Toca o vídeo da pasta ou a versão do YouTube, e dá para reservar dali mesmo.
 - **Favoritos (☆):** toque na estrela para guardar a música.
@@ -288,6 +288,7 @@ Em **Configurações → Senha dos comandos no celular**, você pode criar uma s
 ## 7. Fila de reservas
 
 - O **topo da tela** mostra as **3 próximas** músicas com o nome de quem vai cantar. Quando há mais, aparece **+N**.
+- **Aplausos da plateia** (ligado por padrão): no fim de cada música toca alguns segundos de palmas, assobios e gritos da plateia, cada vez de um jeito. Desmarque em F2 se preferir sem.
 - **Fila justa** (ligada por padrão): **intercala os cantores**. Exemplo: se a Maria reserva 3 músicas seguidas e depois o Pedro reserva 1, o Pedro canta antes da 2ª da Maria.
 - **Intervalo entre músicas** (padrão 30 segundos): aparece "Prepare-se" com o nome da próxima pessoa e uma contagem regressiva.
   - **Espaço**, **Enter** ou **→** começam na hora.
@@ -382,6 +383,7 @@ Para desfazer os descartes, use **Configurações → Desfazer "não gostei"**.
 | Intervalo entre músicas | Segundos de "Prepare-se" entre uma música e outra (0 = sem intervalo) |
 | Senha dos comandos no celular | Veja a [seção 6](#6-usando-pelo-celular) |
 | Voltar o tom ao normal | Cada música começa no tom original |
+| Aplausos da plateia | Palmas e assobios no fim de cada música |
 | Fila justa | Intercala os cantores |
 | Tocar pelo YouTube | Códigos sem vídeo (ou só `.rps`) tocam pela versão do YouTube |
 | **Formato da tela** | *Tela inteira* (padrão), *16:9* (TV Full HD/4K), *4:3* (TV antiga) ou *21:9* (ultra-wide). Útil para **simular a TV** num monitor diferente. Muda na hora. |
