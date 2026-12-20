@@ -1,0 +1,43 @@
+plugins { id 'com.android.application' }
+
+def appVersion = project.findProperty('appVersion') ?: '0.0.0'
+def parts = appVersion.tokenize('.').collect { it.replaceAll('[^0-9]', '') ?: '0' }.collect { it as int }
+def code = parts[0] * 10000 + (parts.size() > 1 ? parts[1] : 0) * 100 + (parts.size() > 2 ? parts[2] : 0)
+
+android {
+    namespace 'com.karaoke.app'
+    compileSdk 34
+    if (project.findProperty('ndkVer')) ndkVersion project.findProperty('ndkVer')
+
+    defaultConfig {
+        applicationId 'com.karaoke.app'
+        minSdk 26
+        targetSdk 34
+        versionCode code
+        versionName appVersion
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+        externalNativeBuild { cmake { cppFlags '-std=c++17'; arguments '-DANDROID_STL=c++_shared' } }
+    }
+    // A chave de assinatura NÃO fica no repositório: vem dos segredos do GitHub (ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD).
+    // Sem ela, o APK sai assinado com uma chave temporária (instala, mas a próxima versão pede para desinstalar antes).
+    def ksFile = System.getenv('KEYSTORE_FILE')
+    def hasKs = ksFile && file(ksFile).exists()
+    signingConfigs {
+        if (hasKs) {
+            release {
+                storeFile file(ksFile)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEYSTORE_ALIAS') ?: 'karaoke'
+                keyPassword System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig hasKs ? signingConfigs.release : signingConfigs.debug }
+    }
+    externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt' } }
+    sourceSets { main { jniLibs.srcDirs = ['libnode/bin'] } }
+    packaging { jniLibs { useLegacyPackaging true; pickFirsts += ['**/libnode.so', '**/libc++_shared.so'] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    aaptOptions { ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~' }
+}

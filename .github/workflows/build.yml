@@ -1,0 +1,109 @@
+name: Build Karaoke (Windows, Linux, macOS, Android)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md', 'LICENSE', 'catalogo/**', 'docs/**', 'tools/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: bash build.sh
+      - id: v
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Windows (.exe)
+        run: npx pkg . -t node22-win-x64 -o dist/Karaoke-${{ steps.v.outputs.version }}.exe
+      - name: Linux
+        run: |
+          npx pkg . -t node22-linux-x64 -o dist/Karaoke
+          cd dist && chmod +x Karaoke && tar czf Karaoke-${{ steps.v.outputs.version }}-Linux.tar.gz Karaoke && rm Karaoke
+      - name: macOS
+        run: |
+          V=${{ steps.v.outputs.version }}
+          mkdir -p out/Karaoke-Mac
+          npx pkg . -t node22-macos-x64 -o out/Karaoke-Mac/Karaoke
+          npx pkg . -t node22-macos-arm64 -o out/Karaoke-Mac/Karaoke-ChipApple
+          chmod +x out/Karaoke-Mac/Karaoke out/Karaoke-Mac/Karaoke-ChipApple
+          cat > out/Karaoke-Mac/LEIA-ME.txt <<'TXT'
+          Karaokê para Mac
+
+          Abra o arquivo "Karaoke" (funciona em todos os Macs).
+          Nos Macs com chip Apple (M1, M2, M3, M4) o Mac pode pedir para instalar o Rosetta: aceite, é da própria Apple.
+
+          Na primeira vez o Mac bloqueia porque o programa não vem da App Store:
+          clique com o botão direito no arquivo > Abrir > Abrir.
+          Se não aparecer a opção: Ajustes do Sistema > Privacidade e Segurança > "Abrir Mesmo Assim".
+
+          Opcional (Macs com chip Apple, versão nativa, um pouco mais rápida):
+          abra o Terminal, digite o comando abaixo (com o caminho da pasta) e depois abra "Karaoke-ChipApple":
+            codesign --force --sign - Karaoke-ChipApple
+          TXT
+          sed -i 's/^          //' out/Karaoke-Mac/LEIA-ME.txt
+          cd out && zip -qry ../dist/Karaoke-$V-macOS.zip Karaoke-Mac
+      - name: Publicar release v${{ steps.v.outputs.version }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.v.outputs.version }}
+          name: Karaokê ${{ steps.v.outputs.version }}
+          files: |
+            dist/Karaoke-${{ steps.v.outputs.version }}.exe
+            dist/Karaoke-${{ steps.v.outputs.version }}-Linux.tar.gz
+            dist/Karaoke-${{ steps.v.outputs.version }}-macOS.zip
+          make_latest: true
+
+  android:
+    needs: desktop
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - run: npm ci
+      - run: bash build.sh
+      - name: Node.js para Android (nodejs-mobile)
+        run: |
+          mkdir -p /tmp/nm && cd /tmp/nm && npm pack nodejs-mobile-react-native@18.20.4 && tar xzf nodejs-mobile-react-native-18.20.4.tgz
+          rm -rf $GITHUB_WORKSPACE/android/app/libnode && mkdir -p $GITHUB_WORKSPACE/android/app/libnode/bin
+          cp -r package/android/libnode/include $GITHUB_WORKSPACE/android/app/libnode/
+          cp -r package/android/libnode/bin/arm64-v8a package/android/libnode/bin/armeabi-v7a $GITHUB_WORKSPACE/android/app/libnode/bin/
+      - name: Servidor do karaokê dentro do app
+        run: |
+          A=android/app/src/main/assets/nodejs-project
+          rm -rf $A && mkdir -p $A/node_modules
+          cp -r server.js package.json public catalogo $A/
+          cp -r node_modules/qrcode-generator $A/node_modules/
+      - name: Chave de assinatura (segredo do repositório)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > $RUNNER_TEMP/karaoke.keystore; echo "KEYSTORE_FILE=$RUNNER_TEMP/karaoke.keystore" >> $GITHUB_ENV; else echo "::warning::Sem o segredo ANDROID_KEYSTORE_B64 — APK assinado com chave temporária"; fi
+      - name: Gerar APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          V=${{ needs.desktop.outputs.version }}
+          NDK=$(basename "$ANDROID_NDK_LATEST_HOME")
+          gradle -p android assembleRelease -PappVersion=$V -PndkVer=$NDK --stacktrace
+          mkdir -p dist && cp android/app/build/outputs/apk/release/app-release.apk dist/Karaoke-$V-Android.apk
+          cp dist/Karaoke-$V-Android.apk dist/Karaoke-Android.apk  # nome fixo: link e QR Code sempre apontam para a mais nova
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.desktop.outputs.version }}
+          files: |
+            dist/Karaoke-${{ needs.desktop.outputs.version }}-Android.apk
+            dist/Karaoke-Android.apk

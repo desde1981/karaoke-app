@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karaokê</title>
+/*BASE_CSS*/
+<style>
+.qrCard{margin-top:auto;display:flex;align-items:center;gap:calc(var(--u)*1.6);padding-top:calc(var(--u)*1.6);border-top:1px solid var(--line)}
+.qrCard img{width:calc(var(--u)*13);height:calc(var(--u)*13);border-radius:calc(var(--u)*1.2);background:#fff;padding:calc(var(--u)*.5);box-shadow:0 0 calc(var(--u)*3) rgba(61,224,255,.25)}
+.qrCard b{display:block;font-size:calc(var(--u)*1.9)}
+.qrCard span{font-size:calc(var(--u)*1.35);color:var(--muted)}
+.qrCard #qrUrl{word-break:break-all;color:var(--cyan)}
+#home{grid-template-rows:auto minmax(0,1fr) auto}
+.queue{overflow:hidden}
+.entry{min-height:0;overflow:hidden}
+.qrCard img{width:calc(var(--u)*11);height:calc(var(--u)*11)}
+.qrCard b{font-size:calc(var(--u)*1.7)}
+.hints{gap:calc(var(--u)*.8) calc(var(--u)*1.8);font-size:calc(var(--u)*1.35)}
+#toast{top:calc(var(--u)*3);bottom:auto;transform:translate(-50%,calc(var(--u)*-3))}
+#toast.show{transform:translate(-50%,0)}
+.osd{top:16%}
+.nextBar{position:absolute;left:calc(var(--u)*2);right:calc(var(--u)*14.5);top:calc(var(--u)*2);display:flex;align-items:stretch;gap:calc(var(--u)*.9);overflow:hidden;z-index:3}
+.nextBar .tomBadge{position:static;display:flex;align-items:center;flex:none}
+.nxLbl{flex:none;display:flex;align-items:center;padding:0 calc(var(--u)*.8);border-radius:calc(var(--u)*.8);background:linear-gradient(135deg,var(--pink),var(--violet));font-size:calc(var(--u)*1);font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.nx{flex:0 1 calc(var(--u)*26);min-width:calc(var(--u)*16);max-width:calc(var(--u)*28);display:flex;align-items:center;gap:calc(var(--u)*.9);padding:calc(var(--u)*.7) calc(var(--u)*1.2);border-radius:calc(var(--u)*1);background:rgba(10,8,30,.7);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.nx .i{flex:none;width:calc(var(--u)*2.6);height:calc(var(--u)*2.6);border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);font-size:calc(var(--u)*1.35);font-weight:800}
+.nx:first-of-type .i{background:var(--pink)}
+.nx .tx{min-width:0;line-height:1.15}
+.nx .t{font-size:calc(var(--u)*1.55);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx .a{font-size:calc(var(--u)*1.2);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx .t .code{font-size:.8em}
+.prep{position:absolute;left:50%;top:calc(var(--u)*9);transform:translate(-50%,calc(var(--u)*-3));opacity:0;transition:opacity .6s,transform .6s;z-index:4;
+  padding:calc(var(--u)*1.8) calc(var(--u)*3);border-radius:calc(var(--u)*2);background:rgba(10,8,30,.78);border:2px solid rgba(255,61,139,.6);box-shadow:0 0 calc(var(--u)*5) rgba(255,61,139,.35);text-align:center;max-width:70%}
+.prep.show{opacity:1;transform:translate(-50%,0);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 calc(var(--u)*8) rgba(255,61,139,.6)}}
+.prep .l{font-size:calc(var(--u)*1.4);letter-spacing:.2em;text-transform:uppercase;color:var(--pink);font-weight:800}
+.prep .n{font-size:calc(var(--u)*4);font-weight:800;line-height:1.1;margin:calc(var(--u)*.3) 0}
+.prep .s{font-size:calc(var(--u)*1.9);color:var(--ink)}
+.prep .c{font-size:calc(var(--u)*2.2);color:var(--cyan);font-weight:800;font-variant-numeric:tabular-nums}
+.nx:first-of-type{border-color:rgba(255,61,139,.55)}
+.nx .who{color:var(--pink);font-weight:800}
+body.playing #toast{top:calc(var(--u)*26)}
+.inter{position:absolute;inset:0;z-index:2;display:grid;place-items:center;text-align:center;background:radial-gradient(90% 90% at 50% 45%,rgba(138,92,255,.35),rgba(7,7,26,.96) 70%)}
+.inter{padding-top:calc(var(--u)*8)}
+.inter .box{display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*1.2);max-width:80%}
+.inter .l{font-size:calc(var(--u)*1.8);letter-spacing:.24em;text-transform:uppercase;color:var(--pink);font-weight:800}
+.inter .who{font-size:calc(var(--u)*8);font-weight:850;line-height:1;background:linear-gradient(90deg,#fff,var(--cyan) 45%,var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent;padding:0 .1em}
+.inter .song{font-size:calc(var(--u)*3.6);font-weight:750;line-height:1.15}
+.inter .art{font-size:calc(var(--u)*2.2);color:var(--cyan);font-weight:600}
+.ring{position:relative;width:calc(var(--u)*17);height:calc(var(--u)*17);margin-top:calc(var(--u)*1.5)}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:7}
+.ring .bgc{stroke:rgba(255,255,255,.1)}
+.ring .fg{stroke:url(#ringG);stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--u)*6.5);font-weight:800;font-variant-numeric:tabular-nums}
+.ring.hurry b{color:var(--pink);animation:beat 1s infinite}
+@keyframes beat{50%{transform:scale(1.08)}}
+.inter .hint{font-size:calc(var(--u)*1.9);color:var(--muted);margin-top:calc(var(--u)*.8)}
+.verTag{position:fixed;right:calc(var(--u)*1.6);bottom:calc(var(--u)*1);font-size:calc(var(--u)*1.15);color:var(--dim);z-index:1;letter-spacing:.04em}
+.hints .hint{cursor:pointer;padding:calc(var(--u)*.3) calc(var(--u)*.6);border-radius:calc(var(--u)*.8);transition:background .15s}
+.hints .hint:hover{background:rgba(255,255,255,.08);color:var(--ink)}
+.hints kbd{cursor:pointer}.hints kbd:hover{border-color:var(--cyan);color:var(--cyan)}
+#digits{cursor:pointer}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--u)*1)}
+#kpDigits b{width:calc(var(--u)*6.4);height:calc(var(--u)*8);font-size:calc(var(--u)*5.4);border-radius:calc(var(--u)*1.1)}
+.xBtn{font:inherit;font-size:calc(var(--u)*2.2);color:var(--muted);background:none;border:1px solid var(--line);border-radius:calc(var(--u)*.8);width:calc(var(--u)*4.4);height:calc(var(--u)*4.4);cursor:pointer}
+.xBtn:hover{color:var(--ink);border-color:var(--ink)}
+.kp button{font:inherit;font-size:calc(var(--u)*3);font-weight:700;color:var(--ink);height:calc(var(--u)*5.8);border-radius:calc(var(--u)*1.4);border:1px solid var(--line);background:rgba(255,255,255,.06);cursor:pointer}
+.kp button:hover{background:rgba(255,255,255,.14)}
+.kp .go{background:linear-gradient(135deg,var(--pink),var(--violet));border:0;font-size:calc(var(--u)*2.4)}
+.ctlBar{position:absolute;left:calc(var(--u)*2);top:calc(var(--u)*2);transform:translateY(calc(var(--u)*-2));opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;z-index:6;
+  display:flex;gap:calc(var(--u)*.6);padding:calc(var(--u)*.7);border-radius:calc(var(--u)*1.3);background:rgba(10,8,30,.82);border:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.ctlBar.show{opacity:1;transform:translateY(0);pointer-events:auto}
+.nextBar{transition:opacity .25s}.nextBar.hid,.nextBar.hidNow{opacity:0}
+.ctlBar button{font:inherit;color:var(--ink);min-width:calc(var(--u)*5.6);height:calc(var(--u)*5);border-radius:calc(var(--u)*.8);border:1px solid var(--line);background:rgba(255,255,255,.06);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:calc(var(--u)*1.8);line-height:1}
+.ctlBar button small{font-size:calc(var(--u)*.95);color:var(--muted)}
+.ctlBar button:hover{background:rgba(255,255,255,.15)}
+.ctlBar .sep{width:1px;background:var(--line);margin:0 calc(var(--u)*.3)}
+#player.mouse{cursor:default}#player.nomouse{cursor:none}
+.digits b.z{color:rgba(255,255,255,.2);border-color:rgba(61,224,255,.25)}
+#toast,.osd{pointer-events:none}
+.nxMore{flex:none;display:flex;align-items:center;padding:0 calc(var(--u)*1.2);border-radius:calc(var(--u)*1);background:rgba(10,8,30,.7);border:1px solid var(--line);font-size:calc(var(--u)*1.6);font-weight:800}
+.dirs{grid-column:1/-1;display:flex;flex-direction:column;gap:calc(var(--u)*.7)}
+.dirRow{display:grid;grid-template-columns:1fr auto auto;gap:calc(var(--u)*1.2);align-items:center;padding:calc(var(--u)*.8) calc(var(--u)*1.2);border-radius:calc(var(--u)*.9);background:rgba(0,0,0,.28);border:1px solid var(--line);font-size:calc(var(--u)*1.6)}
+.dirRow .p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+.dirRow .n{font-size:calc(var(--u)*1.35);color:var(--muted);white-space:nowrap}
+.dirRow .n.bad{color:var(--err)}
+.iconBtn{font:inherit;font-size:calc(var(--u)*1.6);color:var(--ink);width:calc(var(--u)*3.6);height:calc(var(--u)*3.6);border-radius:calc(var(--u)*.8);border:1px solid var(--line);background:rgba(255,255,255,.06);cursor:pointer}
+.iconBtn:hover{border-color:var(--err);color:var(--err)}
+.pickRow{display:flex;gap:calc(var(--u)*1)}
+.pickRow input{flex:1;min-width:0}
+.btn.sm{font-size:calc(var(--u)*1.5);padding:calc(var(--u)*.8) calc(var(--u)*1.6)}
+#browseOv{z-index:12}
+.bPath{font-size:calc(var(--u)*1.6);color:var(--cyan);padding:calc(var(--u)*.8) calc(var(--u)*1.2);border-radius:calc(var(--u)*.8);background:rgba(0,0,0,.3);word-break:break-all}
+.bList{list-style:none;overflow:hidden;display:flex;flex-direction:column;gap:calc(var(--u)*.45);min-height:calc(var(--u)*30)}
+.bList li{display:flex;align-items:center;gap:calc(var(--u)*1.2);padding:calc(var(--u)*.85) calc(var(--u)*1.3);border-radius:calc(var(--u)*.9);background:rgba(255,255,255,.04);border:1px solid transparent;font-size:calc(var(--u)*1.8);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bList li.sel{background:linear-gradient(90deg,rgba(61,224,255,.18),rgba(138,92,255,.15));border-color:rgba(61,224,255,.5)}
+.bList li.use{color:var(--ok);font-weight:700}
+.bList li .ic{width:1.4em;text-align:center;flex:none}
+.updBox{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*1.5);flex-wrap:wrap;font-size:calc(var(--u)*1.5);color:var(--muted)}
+.entry{padding:calc(var(--u)*3)}
+#digits b{width:calc(var(--u)*7.8);height:calc(var(--u)*10.4);font-size:calc(var(--u)*7)}
+#digits{gap:calc(var(--u)*1.1)}
+.qrMini{position:absolute;right:calc(var(--u)*2);top:calc(var(--u)*2);z-index:3;line-height:0}
+.qrMini img{width:calc(var(--u)*11);height:calc(var(--u)*11);border-radius:calc(var(--u)*1);background:#fff;padding:calc(var(--u)*.5);box-shadow:0 0 calc(var(--u)*2.5) rgba(0,0,0,.55)}
+#ytWrap{position:absolute;inset:0;background:#000}
+#ytWrap iframe{width:100%;height:100%;border:0}
+.by{color:var(--pink);font-weight:600}
+.ytTag{display:inline-block;font-size:.72em;font-weight:800;padding:0 .45em;border-radius:.3em;background:#ff2a2a;color:#fff;vertical-align:.12em;letter-spacing:.02em}
+.results img{width:calc(var(--u)*11);height:calc(var(--u)*6.2);object-fit:cover;border-radius:calc(var(--u)*.7)}
+.offline{position:fixed;top:0;left:0;right:0;z-index:30;text-align:center;padding:calc(var(--u)*.8);background:#5a1020;font-size:calc(var(--u)*1.6)}
+</style>
+</head>
+<body>
+<div id="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="grid"></div></div>
+<div class="offline hidden" id="offline">Reconectando ao servidor do karaokê… (se estiver atualizando, volta sozinho em alguns segundos)</div>
+
+<div id="home" class="screen">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="48" y2="48"><stop stop-color="#3de0ff"/><stop offset="1" stop-color="#ff3d8b"/></linearGradient></defs>
+        <circle cx="30" cy="16" r="10" stroke="url(#g)" stroke-width="4"/><path d="M23 23 8 40l2 2 17-15" stroke="url(#g)" stroke-width="4" stroke-linejoin="round"/><circle cx="30" cy="16" r="3" fill="url(#g)"/></svg>
+      <span id="brandTitle">Karaokê</span>
+    </div>
+    <div class="topright"><span id="folderChip" class="chip">…</span><span id="clock">--:--</span></div>
+  </header>
+  <main class="homeMain">
+    <section class="entry glass">
+      <div class="label">Digite o código da música</div>
+      <div class="digits" id="digits"></div>
+      <div class="preview" id="preview"></div>
+    </section>
+    <aside class="queue glass">
+      <div class="qHead">Fila de reservas <span class="badge" id="qCount">0</span></div>
+      <ol class="qList" id="qList"></ol>
+      <div class="qEmpty" id="qEmpty">Nenhuma música na fila.<br>Digite um código e aperte <kbd>Enter</kbd></div>
+      <div class="qrCard"><img id="qrImg" alt=""><div><b>Escolha pelo celular</b><span>Aponte a câmera para o código</span><br><span id="qrUrl"></span></div></div>
+    </aside>
+  </main>
+  <footer class="hints" id="hints"></footer>
+  <div class="verTag" id="verTag"></div>
+</div>
+
+<div id="player" class="screen hidden">
+  <div id="playerBg"></div>
+  <video id="video" playsinline preload="auto"></video>
+  <div id="ytWrap" class="hidden"><div id="yt"></div></div>
+  <div class="prog"><i id="progBar"></i></div>
+  <div class="nextBar" id="nextBar"><div class="tomBadge hidden" id="tomBadge"></div><div class="nxLbl hidden" id="nxLbl">Próximas</div><div id="nxItems" style="display:contents"></div><div class="nxMore hidden" id="nxMore"></div></div>
+  <div class="nowCard glass out" id="nowCard"></div>
+  <div class="prep" id="prep"></div>
+  <div class="inter hidden" id="inter"><div class="box">
+    <div class="l">Próxima música</div><div class="who" id="iWho"></div><div class="song" id="iSong"></div><div class="art" id="iArt"></div>
+    <div class="ring" id="iRing"><svg viewBox="0 0 120 120"><defs><linearGradient id="ringG" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3de0ff"/><stop offset="1" stop-color="#ff3d8b"/></linearGradient></defs>
+      <circle class="bgc" cx="60" cy="60" r="52"/><circle class="fg" id="iArc" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="0"/></svg><b id="iSec">30</b></div>
+    <div class="hint" id="iHint"></div></div></div>
+  <div class="qrMini" id="qrMini"><img id="qrImg2" alt="QR Code para reservar pelo celular"></div>
+  <div class="miniEntry glass hidden" id="miniEntry"><div class="lbl">Reservar</div><div class="digits" id="miniDigits"></div><div class="mi" id="miniInfo"></div></div>
+  <div class="pauseIcon hidden" id="pauseIcon"><div>PAUSA</div></div>
+  <div class="ctlBar" id="ctlBar">
+    <button data-act="restart">⏮<small>início</small></button><button data-act="pause">⏯<small>pausa</small></button><button data-act="next">⏭<small>próxima</small></button>
+    <span class="sep"></span>
+    <button data-act="volDown">🔉<small>vol −</small></button><button data-act="volUp">🔊<small>vol +</small></button>
+    <button data-act="tomDown">♭<small>tom −</small></button><button data-act="tomUp">♯<small>tom +</small></button>
+    <span class="sep"></span>
+    <button data-act="dislike" id="ctlDislike" class="hidden">👎<small>trocar versão</small></button>
+    <button data-act="fav" id="ctlFav">☆<small>favoritar</small></button><button data-act="search">🔍<small>buscar</small></button><button data-act="random">🎲<small>aleatória</small></button><button data-act="keypad">🔢<small>reservar</small></button><button data-act="exit">⏹<small>parar</small></button><button data-act="quit">⏻<small>fechar</small></button>
+  </div>
+</div>
+<div class="osd" id="osd"></div>
+
+<div class="overlay hidden" id="unlockOv">
+  <div class="panel glass" style="max-width:calc(var(--u)*70);text-align:center;align-items:center">
+    <h2>🔊 Ativar o som</h2><p>O navegador pede uma tecla antes de tocar com som.<br>Aperte <kbd>qualquer tecla</kbd> ou clique na tela.</p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="searchOv">
+  <div class="panel glass" style="height:86vh">
+    <h2>Buscar música <small><kbd>↑</kbd><kbd>↓</kbd> escolher · <kbd>Enter</kbd> reservar · <kbd>Tab</kbd> trocar fonte · <kbd>Esc</kbd> fechar</small></h2>
+    <input id="searchInput" type="text" placeholder="Nome da música, artista ou trecho da letra…" autocomplete="off" spellcheck="false">
+    <div class="sMeta"><span id="sCount"></span><span id="sFilter"></span></div>
+    <ul class="results" id="results"></ul>
+  </div>
+</div>
+
+<div class="overlay hidden" id="setupOv">
+  <div class="panel glass">
+    <h2>Configurações <small><kbd>Esc</kbd> fecha sem salvar</small></h2>
+    <div class="form">
+      <label>Nome na tela<input type="text" id="cfTitle" maxlength="40"></label>
+      <label>Nome para os favoritos desta TV (use o mesmo do celular para ter a mesma lista)<input type="text" id="cfTvName" maxlength="24" placeholder="TV"></label>
+      <label>Volume inicial (%)<input type="number" id="cfVol" min="0" max="100" step="5"></label>
+      <h3>Pastas das músicas <small style="font-weight:500;color:var(--muted);font-size:calc(var(--u)*1.35)">— pode ter várias; as subpastas também são lidas</small></h3>
+      <div class="dirs" id="dirList"></div>
+      <div class="row" style="grid-column:1/-1"><button class="btn sec sm" id="btnAddDir">+ Adicionar pasta</button></div>
+      <label style="grid-column:1/-1">Catálogo próprio (.ini) — opcional: arquivo ou pasta (os catálogos encontrados, inclusive nas pastas das músicas, são juntados e têm prioridade)<div class="pickRow"><input type="text" id="cfCat" spellcheck="false" placeholder="ex.: C:\Karaoke\Catalogo\catalogo.ini"><button class="btn sec sm" id="btnPickCat">Procurar…</button></div></label>
+      <label style="grid-column:1/-1">Chave da API do YouTube (opcional, para buscar no YouTube)<input type="text" id="cfYt" spellcheck="false" placeholder="AIza…"></label>
+      <label>Intervalo entre músicas (segundos, 0 = sem intervalo)<input type="number" id="cfGap" min="0" max="300" step="5"></label>
+      <label>Senha dos comandos no celular (vazio = sem senha)<input type="text" id="cfPin" maxlength="20" spellcheck="false" autocomplete="off" placeholder="ex.: 1234"></label>
+      <label class="chk"><input type="checkbox" id="cfResetTom"> Voltar o tom ao normal a cada música</label>
+      <label class="chk"><input type="checkbox" id="cfFair"> Fila justa: intercalar os cantores</label>
+      <label class="chk" style="grid-column:1/-1"><input type="checkbox" id="cfYtFb"> Músicas do catálogo sem vídeo (ou só em .rps): tocar a versão karaokê do YouTube</label>
+      <div class="row" style="justify-content:flex-end"><button class="btn sec" id="btnRescan">Atualizar pastas</button><button class="btn" id="btnSave">Salvar</button></div>
+      <div class="updBox"><label class="chk" style="font-size:calc(var(--u)*1.6)"><input type="checkbox" id="cfAutoUpd"> Atualizar o programa automaticamente</label>
+        <span id="updInfo"></span><button class="btn sec sm" id="btnUpd">Procurar atualização</button></div>
+      <p style="grid-column:1/-1;font-size:calc(var(--u)*1.35)" id="cfInfo"></p>
+      <h3>Tela e vídeos</h3>
+      <label>Atraso do som (milissegundos) — para alinhar o som com a imagem quando ela é espelhada para a TV<input type="number" id="cfDelay" min="0" max="2000" step="50"></label>
+      <div class="remoteBox" style="grid-column:1/-1;display:none;gap:calc(var(--u)*1);align-items:end;grid-template-columns:1fr auto">
+        <label>Computador da casa (vazio = procurar sozinho na rede). Ex.: 192.168.0.10<input type="text" id="cfRemote" spellcheck="false" placeholder="procurar sozinho"></label>
+        <button class="btn sec sm" id="btnRemote">Procurar agora</button>
+        <span id="remoteInfo" style="grid-column:1/-1;color:var(--muted);font-size:calc(var(--u)*1.3)"></span></div>
+      <label>Formato da tela<select id="cfScreen"><option value="auto">Tela inteira (como está)</option><option value="16:9">16:9 — TV / monitor HD, Full HD, 4K</option><option value="4:3">4:3 — TV / monitor antigo</option><option value="21:9">21:9 — ultra-wide</option></select></label>
+      <label>Vídeos antigos (4:3)<select id="cfFit"><option value="contain">Proporção original (faixas pretas nos lados)</option><option value="stretchOld">Esticar os antigos para preencher a tela</option><option value="zoomOld">Ampliar os antigos (corta um pouco em cima e embaixo, sem distorcer)</option><option value="fill">Esticar todos os vídeos para preencher</option></select></label>
+      <p style="grid-column:1/-1;font-size:calc(var(--u)*1.25);color:var(--muted);margin:0">Use “16:9” para simular aqui no ultra-wide como vai ficar na TV. Vale para os vídeos da pasta; os do YouTube sempre mantêm a proporção.</p>
+      <h3>YouTube: aprender sozinho</h3>
+      <div style="grid-column:1/-1;font-size:calc(var(--u)*1.4);display:grid;gap:calc(var(--u)*.8)">
+        <label class="chk"><input type="checkbox" id="cfLearn"> Todo dia às <input type="time" id="cfLearnTime" style="font:inherit;font-size:inherit;color:var(--ink);color-scheme:dark;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin:0 6px;width:auto;min-width:6.5em;display:inline-block"> usar a sobra da cota do dia (sempre guarda 20 buscas de reserva) para já deixar pronta a versão do YouTube das músicas sem vídeo na pasta</label>
+        <p style="margin:0;font-size:calc(var(--u)*1.25);color:var(--muted)">A cota do YouTube zera às 04h (mar–nov) ou 05h (nov–mar) de Brasília. Escolha um horário em que o computador costuma estar ligado, de preferência depois do uso — por exemplo 23:30.</p>
+        <div class="row" style="flex-wrap:wrap;gap:calc(var(--u)*1)"><span id="learnInfo" style="flex:1 1 100%;color:var(--muted)"></span>
+          <button class="btn sec sm" id="btnLearnNow">Aprender agora</button><button class="btn sec sm" id="btnLearnTask">Agendar no Windows às 23:30 (mesmo com o programa fechado)</button></div>
+        <label class="chk"><input type="checkbox" id="cfExtra"> Usar o catálogo do programa (já vem com mais de 37 mil músicas e é atualizado sozinho) — os catálogos que você escolher têm prioridade</label>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:calc(var(--u)*1);align-items:end">
+          <label>Token do GitHub — só no computador do dono, para compartilhar com todos as versões do YouTube aprendidas aqui<input type="text" id="cfGh" spellcheck="false" autocomplete="off" placeholder="github_pat_… (deixe vazio nos outros computadores)" style="font:inherit;font-size:calc(var(--u)*1.5);color:var(--ink);padding:calc(var(--u)*.7) calc(var(--u)*1);border-radius:calc(var(--u)*.9);border:1px solid var(--line);background:rgba(0,0,0,.3);width:100%"></label>
+          <button class="btn sec sm" id="btnShare">Compartilhar agora</button></div>
+        <span id="shareInfo" style="color:var(--muted)"></span>
+        <div class="row" style="flex-wrap:wrap;gap:calc(var(--u)*1)"><span id="badInfo" style="flex:1;color:var(--muted)"></span><button class="btn sec sm" id="btnBadReset">Desfazer “não gostei”</button></div>
+      </div>
+      <h3>Teclas desta TV</h3>
+      <div id="keyList" style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:0 calc(var(--u)*3)"></div>
+      <div class="row" style="grid-column:1/-1"><button class="btn sec" id="btnResetKeys">Restaurar teclas padrão</button></div>
+      <h3>Sair</h3>
+      <div class="row" style="grid-column:1/-1"><button class="btn sec" id="btnFull">Sair / entrar da tela cheia</button><button class="btn" id="btnQuit" style="background:linear-gradient(90deg,#ff5a6e,#c2185b)">Fechar o karaokê</button></div>
+      <p style="grid-column:1/-1;font-size:calc(var(--u)*1.35)">“Fechar o karaokê” fecha esta tela e o servidor (a janela preta). Atalho na TV: <kbd>F12</kbd> (dá para trocar em Teclas). Com senha configurada, dá para desligar também pelo celular.</p>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="browseOv">
+  <div class="panel glass" style="height:86vh;max-width:calc(var(--u)*100)">
+    <h2 id="bTitle">Escolher pasta <small><kbd>↑</kbd><kbd>↓</kbd> navegar · <kbd>Enter</kbd> abrir/escolher · <kbd>⌫</kbd> voltar · <kbd>Esc</kbd> cancelar</small></h2>
+    <div class="bPath" id="bPath"></div>
+    <ul class="bList" id="bList"></ul>
+  </div>
+</div>
+
+<div class="overlay hidden" id="keypadOv">
+  <div class="panel glass" style="max-width:calc(var(--u)*56);align-items:stretch">
+    <h2>Digite o código <button class="xBtn" id="kpClose" title="Fechar">✕</button></h2>
+    <div class="digits" id="kpDigits" style="justify-content:center"></div>
+    <div class="mi" id="kpInfo" style="text-align:center;min-height:2.6em;font-size:calc(var(--u)*1.8)"></div>
+    <div class="kp" id="kp">
+      <button>1</button><button>2</button><button>3</button><button data-k="del">⌫</button>
+      <button>4</button><button>5</button><button>6</button><button>0</button>
+      <button>7</button><button>8</button><button>9</button><button data-k="go" class="go">Reservar</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="versOv">
+  <div class="panel glass" style="max-width:calc(var(--u)*95)">
+    <h2>Trocar a versão <small><kbd>↑</kbd><kbd>↓</kbd> escolher · <kbd>Enter</kbd> tocar · <kbd>Esc</kbd> continuar a atual</small></h2>
+    <div class="sMeta"><span id="vCount">Procurando outras versões…</span><span id="vNow"></span></div>
+    <ul class="results" id="vList"></ul>
+    <div class="row" style="justify-content:flex-end"><button class="btn sec" id="vBack">Continuar a atual <kbd>Esc</kbd></button><button class="btn" id="vSkip" style="background:linear-gradient(90deg,#ff5a6e,#c2185b)">Nenhuma serve — próxima música <kbd>End</kbd></button></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="quitOv">
+  <div class="panel glass" style="max-width:calc(var(--u)*70);text-align:center;align-items:center">
+    <h2>Fechar o karaokê?</h2><p>A tela e o servidor serão desligados.</p>
+    <div class="row" style="justify-content:center"><button class="btn sec" id="qNo">Cancelar <kbd>Esc</kbd></button><button class="btn" id="qYes" style="background:linear-gradient(90deg,#ff5a6e,#c2185b)">Fechar <kbd>Enter</kbd></button></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="statsOv">
+  <div class="panel glass" style="max-width:calc(var(--u)*90)">
+    <h2>Contadores <small><kbd>Z</kbd> zera o parcial · <kbd>Esc</kbd> fecha</small></h2>
+    <div class="stats" id="statsBox"></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const api = (p, b) => fetch(p, b ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(b)} : {}).then(r => r.json());
+const cmd = (c, arg) => api('/api/cmd', {cmd:c, arg});
+
+/* ---------- teclas (guardadas nesta TV) ---------- */
+const ACTIONS = [['confirm','Confirmar / tocar'],['clear','Limpar código'],['cancel','Cancelar / pular música'],['pause','Pausar'],
+  ['next','Próxima música'],['restart','Reiniciar (2× rápido = anterior)'],['volUp','Volume +'],['volDown','Volume −'],['tomUp','Tom + (mais agudo)'],['tomDown','Tom − (mais grave)'],['dislike','Trocar versão do YouTube'],
+  ['search','Buscar por nome'],['favs','Abrir favoritos'],['fav','Favoritar a música atual'],['random','Música aleatória'],['stats','Contadores'],['setup','Configurações'],['fullscreen','Tela cheia'],['exit','Parar / voltar'],['quit','Fechar o karaokê']];
+// nenhuma letra é atalho: letras sempre começam a busca pelo nome
+const DEFKEYS = {next:'ARROWRIGHT',restart:'ARROWLEFT',confirm:'ENTER',clear:'DELETE',cancel:'END',pause:'SPACE',volUp:'PAGEUP',volDown:'PAGEDOWN',tomUp:'ARROWUP',tomDown:'ARROWDOWN',dislike:'F9',search:'F3',random:'F4',favs:'F6',fav:'F7',stats:'F10',setup:'F2',fullscreen:'F11',exit:'ESC',quit:'F12'};
+const isLetter = k => /^\p{L}$/u.test(k || '');
+let KEYS = {...DEFKEYS}; try { Object.assign(KEYS, JSON.parse(localStorage.getItem('karaoke.keys') || '{}')); } catch {}
+for (const a in KEYS) if (isLetter(KEYS[a]) || !(a in DEFKEYS)) KEYS[a] = DEFKEYS[a]; // teclas antigas em letras voltam para o padrão novo
+for (const a in KEYS) if (Object.entries(KEYS).some(([b, k]) => b !== a && k && k === KEYS[a] && b < a)) KEYS[a] = '';
+const saveKeys = () => { try { localStorage.setItem('karaoke.keys', JSON.stringify(KEYS)); } catch {} };
+const keyLabel = k => ({SPACE:'Espaço', ENTER:'Enter', ESC:'Esc', ARROWUP:'↑', ARROWDOWN:'↓', ARROWLEFT:'←', ARROWRIGHT:'→', BACKSPACE:'⌫', PAGEUP:'PgUp', PAGEDOWN:'PgDn', DELETE:'Del', END:'End', HOME:'Home', INSERT:'Ins'}[k] || k || '—');
+
+/* ---------- catálogo e arquivos ---------- */
+let CAT = new Map(), NORM = null, KIND = new Map(), catV = -1, filesV = -1;
+const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+async function loadCatalog(){ const d = await (await fetch('/api/catalog')).json(); CAT = new Map(); for (const r of d.s) CAT.set(r[0], {code:r[0], artist:d.a[r[1]] || '', title:r[2] || '', start:r[3] || ''}); NORM = null; renderPreview(); }
+async function loadFiles(){ const d = await (await fetch('/api/files')).json(); YTSET = new Set(d.yt ? d.yt.split(',') : []); KIND = new Map(); for (const [k, list] of [['video', d.video], ['rps', d.rps], ['other', d.other]]) for (const c of (list ? list.split(',') : [])) KIND.set(c, k); NORM = null; renderPreview(); }
+
+/* ---------- estado vindo do servidor ---------- */
+let ST = null;
+function connect(){
+  const es = new EventSource('/api/events?tv=1');
+  es.onopen = () => $('#offline').classList.add('hidden');
+  es.onerror = () => $('#offline').classList.remove('hidden');
+  es.onmessage = ev => { const m = JSON.parse(ev.data);
+    if (m.type === 'state') onState(m);
+    else if (m.type === 'toast') toast(m.msg, m.kind);
+    else if (m.type === 'cmd' && m.cmd === 'restart' && current && current.id === m.id) restartLocal();
+    else if (m.type === 'cmd' && m.cmd === 'androidExit' && window.KaraokeAndroid) KaraokeAndroid.exit(); };
+}
+let LOADED_VER = null;
+/* formato da tela (simula 16:9 / 4:3 num monitor diferente) e ajuste dos vídeos antigos */
+let SCREEN = 'auto', FIT = 'contain';
+function applyScreen(){
+  const r = {'16:9':16/9, '4:3':4/3, '21:9':64/27}[SCREEN], b = document.body, h0 = document.documentElement;
+  if (!r) { b.removeAttribute('style'); h0.style.removeProperty('--u'); h0.style.removeProperty('background'); return; }
+  const W = innerWidth, H = innerHeight; let w = W, h = W / r; if (h > H) { h = H; w = H * r; }
+  b.style.cssText = `width:${w}px;height:${h}px;margin:${(H - h) / 2}px auto 0;position:relative;overflow:hidden;transform:translateZ(0)`;
+  h0.style.background = '#000'; h0.style.setProperty('--u', Math.min(w / 100, h * 1.78 / 100) + 'px');
+}
+function applyFit(){
+  const v = $('#video'), ar = v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16/9, old = ar < 1.5;
+  v.style.objectFit = FIT === 'fill' || (FIT === 'stretchOld' && old) ? 'fill' : FIT === 'zoomOld' && old ? 'cover' : 'contain';
+}
+addEventListener('resize', applyScreen);
+$('#video').addEventListener('loadedmetadata', applyFit);
+function onState(m){
+  if (delayNode && m.audioDelayMs != null) delayNode.delayTime.value = m.audioDelayMs / 1000;
+  document.documentElement.classList.toggle('android', !!m.android);
+  if (m.tvName !== favName) { favName = m.tvName; loadTvFav(); } else updFavBtn();
+  $('#ctlDislike').classList.toggle('hidden', m.current?.type !== 'yt');
+  if (m.screenFormat && m.screenFormat !== SCREEN) { SCREEN = m.screenFormat; applyScreen(); }
+  if (m.videoFit && m.videoFit !== FIT) { FIT = m.videoFit; applyFit(); }
+  if (LOADED_VER && m.version && m.version !== LOADED_VER) { location.reload(); return; }
+  LOADED_VER = LOADED_VER || m.version;
+  const first = !ST; ST = m; $('#verTag').textContent = 'versão ' + m.version;
+  if (m.catV !== catV) { catV = m.catV; loadCatalog(); }
+  if (m.filesV !== filesV) { filesV = m.filesV; loadFiles(); }
+  if (first || $('#brandTitle').textContent !== m.title) { $('#brandTitle').textContent = m.title; document.title = m.title; }
+  const qs = '/api/qr.svg?u=' + encodeURIComponent(m.phoneUrl);
+  if ($('#qrImg').dataset.u !== qs) { $('#qrImg').src = $('#qrImg2').src = qs; $('#qrImg').dataset.u = qs; $('#qrUrl').textContent = m.phoneUrl; }
+  const c = m.counts; const chip = $('#folderChip');
+  if (m.android) { chip.textContent = c.video ? `YouTube + ${c.video.toLocaleString('pt-BR')} vídeos do computador` : 'Tocando pelo YouTube (computador da casa não conectado)'; chip.classList.remove('warn'); } else chip.textContent = !c.video ? 'Nenhum vídeo — aperte F2 para escolher as pastas' : !m.catalogOk ? `${c.video.toLocaleString('pt-BR')} músicas · sem catálogo (aperte F2)` : `${c.video.toLocaleString('pt-BR')} músicas`;
+  if (!m.android) chip.classList.toggle('warn', !c.video || !m.catalogOk);
+  renderQueue(); syncPlayer(); applyVolume(); applyTom();
+  if (overlay === 'stats') openStats();
+}
+
+/* ---------- áudio: volume e tom (vídeos locais) ---------- */
+const video = $('#video');
+let actx = null, gainNode = null, ratioParam = null, spRatio = {v:1};
+function ShifterCore(sr){
+  const N = Math.max(256, Math.round(sr * 0.06)), L = N * 2, b = [new Float32Array(L), new Float32Array(L)]; let w = 0, ph = 0;
+  function rd(buf, d){ let p = w - d; if (p < 0) p += L; const i = Math.floor(p), f = p - i; const a = buf[i % L], c = buf[(i + 1) % L]; return a + (c - a) * f; }
+  this.process = function(ins, outs, ratio){
+    const n = outs[0].length, i0 = ins[0], i1 = ins[1] || ins[0], o0 = outs[0], o1 = outs[1], bypass = Math.abs(ratio - 1) < 1e-4;
+    for (let i = 0; i < n; i++) {
+      b[0][w] = i0 ? i0[i] : 0; b[1][w] = i1 ? i1[i] : 0;
+      if (bypass) { o0[i] = b[0][w]; if (o1) o1[i] = b[1][w]; }
+      else { ph += (1 - ratio) / N; ph -= Math.floor(ph);
+        const pa = ph, pb = (ph + 0.5) % 1, ga = Math.sin(Math.PI * pa) ** 2, gb = 1 - ga, da = pa * N, db = pb * N;
+        o0[i] = rd(b[0], da) * ga + rd(b[0], db) * gb; if (o1) o1[i] = rd(b[1], da) * ga + rd(b[1], db) * gb; }
+      w = (w + 1) % L;
+    }
+  };
+}
+const WORKLET_TAIL = `class PitchShift extends AudioWorkletProcessor{static get parameterDescriptors(){return [{name:'ratio',defaultValue:1,minValue:0.25,maxValue:4}];}
+constructor(){super();this.core=new ShifterCore(sampleRate);}
+process(inputs,outputs,p){const o=outputs[0];if(!o||!o.length)return true;const i=inputs[0];this.core.process(i&&i.length?i:[null,null],o,p.ratio[0]);return true;}}
+registerProcessor('pitch-shift',PitchShift);`;
+let delayNode = null;
+async function initAudio(){
+  try {
+    actx = new AudioContext();
+    let shift;
+    try {
+      await actx.audioWorklet.addModule(URL.createObjectURL(new Blob([ShifterCore.toString() + WORKLET_TAIL], {type:'application/javascript'})));
+      shift = new AudioWorkletNode(actx, 'pitch-shift', {outputChannelCount:[2]}); ratioParam = shift.parameters.get('ratio');
+    } catch (e) {
+      console.warn('AudioWorklet indisponível', e);
+      shift = actx.createScriptProcessor(2048, 2, 2); const core = new ShifterCore(actx.sampleRate);
+      shift.onaudioprocess = ev => { const i = ev.inputBuffer, o = ev.outputBuffer;
+        core.process([i.getChannelData(0), i.numberOfChannels > 1 ? i.getChannelData(1) : i.getChannelData(0)], [o.getChannelData(0), o.getChannelData(1)], spRatio.v); };
+    }
+    gainNode = actx.createGain(); delayNode = actx.createDelay(2.5); // atraso do som para alinhar com imagem espelhada
+    delayNode.delayTime.value = (ST?.audioDelayMs || 0) / 1000;
+    actx.createMediaElementSource(video).connect(shift).connect(gainNode).connect(delayNode).connect(actx.destination);
+    video.volume = 1;
+  } catch (e) { console.warn('áudio', e); actx = null; }
+  checkUnlock();
+}
+function checkUnlock(){ $('#unlockOv').classList.toggle('hidden', !actx || actx.state === 'running'); }
+async function unlock(){ if (actx && actx.state !== 'running') { try { await actx.resume(); } catch {} checkUnlock(); if (current && current.type === 'local' && video.paused && !ST?.paused) video.play().catch(() => {}); } }
+let lastVol = -1, lastTom = null;
+function applyVolume(){
+  if (!ST) return; const v = ST.volume, g = (v / 100) ** 1.6;
+  if (gainNode) gainNode.gain.setTargetAtTime(g, actx.currentTime, 0.02); else video.volume = g;
+  if (yt && yt.setVolume) yt.setVolume(v);
+  if (lastVol >= 0 && v !== lastVol) osdBar(v === 0 ? '🔇' : '🔊', v, `${v}%`);
+  lastVol = v;
+}
+function applyTom(){
+  if (!ST) return; const t = ST.tom, r = Math.pow(2, t / 12);
+  if (ratioParam) ratioParam.setValueAtTime(r, actx.currentTime); spRatio.v = r;
+  const tb = $('#tomBadge'); tb.classList.toggle('hidden', t === 0 || current?.type === 'yt'); tb.textContent = `Tom ${t > 0 ? '+' : ''}${t}`;
+  if (lastTom !== null && t !== lastTom) osdBar('♪', (t + 7) / 14 * 100, current?.type === 'yt' ? 'Tom indisponível no YouTube' : t === 0 ? 'Tom normal' : `Tom ${t > 0 ? '+' : ''}${t}`);
+  lastTom = t;
+}
+function sfx(type){
+  if (!actx || actx.state !== 'running') return;
+  const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type === 'err' ? 'square' : 'sine'; const f = type === 'err' ? [220, 160] : type === 'key' ? [880, 880] : [660, 990];
+  o.frequency.setValueAtTime(f[0], t); o.frequency.linearRampToValueAtTime(f[1], t + .12);
+  g.gain.setValueAtTime(type === 'key' ? .04 : .08, t); g.gain.exponentialRampToValueAtTime(.0001, t + (type === 'key' ? .06 : .22));
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + .25);
+}
+
+/* ---------- player ---------- */
+let current = null, yt = null, ytReady = null, ytTimer = 0;
+const show = id => { $('#home').classList.toggle('hidden', id !== 'home'); $('#player').classList.toggle('hidden', id !== 'player'); document.body.classList.toggle('playing', id === 'player'); };
+function ended(error){ if (!current) return; const id = current.id; api('/api/ended', {id, error:error || ''}); }
+function loadYtApi(){
+  if (ytReady) return ytReady;
+  ytReady = new Promise((res, rej) => { window.onYouTubeIframeAPIReady = res; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { ytReady = null; rej(new Error('sem internet')); }; document.head.appendChild(s); });
+  return ytReady;
+}
+async function playYt(it){
+  $('#ytWrap').classList.remove('hidden'); video.classList.add('hidden');
+  try { await loadYtApi(); } catch (e) { toast('Não consegui carregar o YouTube (sem internet?)', 'err'); return ended('sem internet'); }
+  if (current !== it) return;
+  if (!yt) {
+    await new Promise(res => { yt = new YT.Player('yt', {videoId:it.yt, playerVars:{autoplay:1, controls:0, rel:0, modestbranding:1, iv_load_policy:3, fs:0, disablekb:1, playsinline:1},
+      events:{onReady:() => { yt.setVolume(ST.volume); yt.playVideo(); res(); },
+        onStateChange:e => { if (e.data === YT.PlayerState.ENDED && current?.type === 'yt') ended(); },
+        onError:e => { if (current?.type === 'yt') ended({2:'vídeo inválido', 5:'erro do player', 100:'vídeo não encontrado', 101:'o dono não permite tocar fora do YouTube', 150:'o dono não permite tocar fora do YouTube'}[e.data] || 'erro ' + e.data); }}}); });
+  } else { yt.loadVideoById(it.yt); yt.setVolume(ST.volume); }
+  clearInterval(ytTimer);
+  ytTimer = setInterval(() => { try { const d = yt.getDuration(), t = yt.getCurrentTime(); $('#progBar').style.width = d ? (t / d * 100) + '%' : 0; updatePrep(t, d); } catch {} }, 1000);
+}
+function restartLocal(){
+  if (current.type === 'local') { video.currentTime = 0; video.play().catch(() => {}); }
+  else if (yt && yt.seekTo) { yt.seekTo(0, true); yt.playVideo(); }
+  $('#prep').classList.remove('show'); showNowCard(current); osdBar('⏮', 0, 'Do começo');
+}
+function stopAll(){
+  video.pause(); video.removeAttribute('src'); video.load();
+  try { yt?.stopVideo(); } catch {} clearInterval(ytTimer); $('#ytWrap').classList.add('hidden'); video.classList.remove('hidden');
+  $('#progBar').style.width = 0; $('#prep').classList.remove('show');
+}
+let waitEnd = 0, waitTotal = 0, waitTick = 0, lastBeep = -1;
+function showInter(){
+  const nx = ST.queue[0]; if (!nx) return;
+  $('#inter').classList.remove('hidden');
+  $('#iWho').textContent = nx.by || (nx.type === 'yt' ? 'YouTube' : nx.code);
+  $('#iSong').innerHTML = nx.by ? itTitle(nx) : esc(nx.title || '');
+  $('#iArt').textContent = nx.artist || '';
+  $('#iHint').innerHTML = `Já está pronto? Aperte <kbd>${keyLabel(KEYS.pause)}</kbd> para começar agora`;
+  clearInterval(waitTick); waitTick = setInterval(tickInter, 200); tickInter();
+}
+function tickInter(){
+  const left = Math.max(0, waitEnd - Date.now()), sec = Math.ceil(left / 1000);
+  $('#iSec').textContent = sec;
+  $('#iArc').style.strokeDashoffset = 326.7 * (1 - (waitTotal ? left / waitTotal : 0));
+  $('#iRing').classList.toggle('hurry', sec <= 5);
+  if (sec <= 5 && sec > 0 && sec !== lastBeep) { lastBeep = sec; sfx('key'); }
+  if (!left) clearInterval(waitTick);
+}
+function hideInter(){ clearInterval(waitTick); $('#inter').classList.add('hidden'); lastBeep = -1; }
+function syncPlayer(){
+  const cur = ST.current;
+  if (!cur && ST.waiting && ST.queue.length) {
+    if (current) { current = null; stopAll(); }
+    const end = Date.now() + ST.waiting.remainMs;
+    if (Math.abs(end - waitEnd) > 700 || $('#inter').classList.contains('hidden')) { if ($('#inter').classList.contains('hidden')) sfx('ok'); waitEnd = end; }
+    waitTotal = ST.waiting.totalMs || ST.waiting.remainMs;
+    show('player'); $('#nowCard').classList.add('out'); $('#nextBar').classList.remove('hidNow'); $('#prep').classList.remove('show'); $('#pauseIcon').classList.add('hidden'); showInter(); renderQueue(); renderCode(); return;
+  }
+  hideInter();
+  if (!cur) { if (current) { current = null; stopAll(); } show('home'); renderCode(); return; }
+  if (!current || current.id !== cur.id) {
+    stopAll(); current = cur; show('player'); showNowCard(cur); renderNextBar(ST.queue);
+    if (cur.type === 'yt') playYt(cur);
+    else { video.src = '/video/' + cur.code; video.play().catch(e => { if (e.name === 'NotAllowedError') checkUnlock(); else console.warn(e); }); }
+  }
+  const pi = $('#pauseIcon'); pi.classList.toggle('hidden', !ST.paused);
+  if (current.type === 'local') { if (ST.paused && !video.paused) video.pause(); else if (!ST.paused && video.paused && video.src) video.play().catch(() => {}); }
+  else if (yt && yt.getPlayerState) { const s = yt.getPlayerState(); if (ST.paused && s === 1) yt.pauseVideo(); else if (!ST.paused && s === 2) yt.playVideo(); }
+  renderQueue();
+}
+video.addEventListener('ended', () => ended());
+video.addEventListener('error', () => { if (current?.type === 'local' && video.getAttribute('src')) ended('formato não suportado pelo navegador'); });
+video.addEventListener('timeupdate', () => { $('#progBar').style.width = video.duration ? (video.currentTime / video.duration * 100) + '%' : 0; if (current?.type === 'local') updatePrep(video.currentTime, video.duration || 0); });
+let nowTimer = 0;
+const itTitle = it => it.type === 'yt' ? `${it.code ? `<span class="code">${it.code}</span> ` : ''}<span class="ytTag">YouTube</span> ${esc(it.title)}` : `<span class="code">${it.code}</span> ${esc(it.title || 'Música ' + it.code)}`;
+function showNowCard(it){
+  $('#nowCard').innerHTML = `<div class="nowLbl">Cantando agora${it.by ? ` · <span class="by">${esc(it.by)}</span>` : ''}</div>
+    <div class="nowT">${itTitle(it)}</div><div class="nowA">${esc(it.artist || '')}</div>
+`;
+  const c = $('#nowCard'); c.classList.remove('out'); $('#nextBar').classList.add('hidNow'); // aparece no alto, no lugar das próximas
+  clearTimeout(nowTimer); nowTimer = setTimeout(() => { c.classList.add('out'); $('#nextBar').classList.remove('hidNow'); }, 8000);
+}
+function renderQueue(){
+  const Q = ST ? ST.queue : [];
+  $('#qCount').textContent = Q.length; $('#qEmpty').classList.toggle('hidden', Q.length > 0);
+  $('#qList').innerHTML = Q.slice(0, 7).map((q, i) => `<li><span class="qn">${i + 1}</span><div style="min-width:0">
+      <div class="qt">${itTitle(q)}</div><div class="qa">${esc(q.artist || '')}${q.by ? ` · <span class="by">${esc(q.by)}</span>` : ''}</div></div></li>`).join('')
+    + (Q.length > 7 ? `<li style="grid-template-columns:1fr;justify-items:center;color:var(--muted)">+ ${Q.length - 7} na fila</li>` : '');
+  renderNextBar(ST && ST.waiting ? Q.slice(1) : Q);
+}
+
+function renderNextBar(Q){
+  const box = $('#nxItems'), more = $('#nxMore'), bar = $('#nextBar');
+  $('#nxLbl').classList.toggle('hidden', !Q.length);
+  box.innerHTML = Q.slice(0, 3).map((q, i) => `<div class="nx"><span class="i">${i + 1}</span><div class="tx">
+      <div class="t">${q.by ? `<span class="who">${esc(q.by)}</span>` : esc(q.title || 'Música ' + q.code)}</div>
+      <div class="a">${q.type === 'yt' ? '<span class="ytTag">YT</span> ' : `<span class="code" style="font-size:.9em">${q.code}</span> `}${esc(q.by ? (q.title || '') : (q.artist || ''))}</div></div></div>`).join('');
+  more.classList.toggle('hidden', Q.length <= 3); more.textContent = `+${Q.length - 3}`; // no máximo 3 próximas + quantas faltam
+  if ($('#player').classList.contains('hidden')) return;
+  const items = [...box.children]; let shown = items.length;
+  const fits = () => bar.scrollWidth <= bar.clientWidth + 1;
+  while (shown > 1 && !fits()) { items[--shown].remove(); more.textContent = `+${Q.length - shown}`; more.classList.remove('hidden'); }
+  if (Q.length > shown) { more.textContent = `+${Q.length - shown}`; more.classList.remove('hidden'); while (shown > 1 && !fits()) { items[--shown].remove(); more.textContent = `+${Q.length - shown}`; } }
+}
+addEventListener('resize', () => ST && renderNextBar(ST.waiting ? ST.queue.slice(1) : ST.queue));
+function updatePrep(t, d){
+  const el = $('#prep'), nx = ST?.queue?.[0], left = d - t;
+  const on = !!(nx && d > 40 && left > 0 && left <= 25);
+  if (on) el.innerHTML = `<div class="l">Prepare-se · próxima música</div><div class="n">${nx.by ? esc(nx.by) + '!' : itTitle(nx)}</div>
+      ${nx.by ? `<div class="s">${itTitle(nx)}${nx.artist ? ` · <span style="color:var(--muted)">${esc(nx.artist)}</span>` : ''}</div>` : nx.artist ? `<div class="s" style="color:var(--muted)">${esc(nx.artist)}</div>` : ''}
+      <div class="c">em ${Math.ceil(left)} s</div>`;
+  el.classList.toggle('show', on);
+}
+
+/* ---------- código digitado ---------- */
+let codeBuf = '', miniTimer = 0, lastLeft = 0;
+const isPlaying = () => !!(ST && (ST.current || ST.waiting));
+/* Os números entram pela direita (como calculadora): 1, 0, 0, 1 → 0 1 0 0 1. Zeros à esquerda aparecem apagados. */
+const full = b => b ? b.padStart(5, '0') : '';
+function digitsHTML(buf){ let h = ''; const off = 5 - buf.length;
+  for (let i = 0; i < 5; i++) { const typed = i >= off; h += `<b class="${typed ? 'on' : buf ? 'z' : ''}${i === 4 && !buf ? ' cur' : ''}">${typed ? buf[i - off] : buf ? '0' : ''}</b>`; }
+  return h; }
+let YTSET = new Set();
+const viaYt = code => (!KIND.get(code) || KIND.get(code) === 'rps') && CAT.has(code) && (ST?.ytFallback || YTSET.has(code));
+function statusOf(code){
+  const k = KIND.get(code);
+  if (viaYt(code)) return ['st-ok', '▶ Vai tocar pelo YouTube — aperte Enter'];
+  if (!k) return ['st-err', '✕ Sem vídeo na pasta'];
+  if (k === 'rps') return ['st-rps', '🔒 Arquivo .rps protegido — não toca aqui'];
+  if (k === 'other') return ['st-rps', '▶ Formato antigo, pode não tocar'];
+  return ['st-ok', '▶ Pronta para tocar — aperte Enter'];
+}
+function renderPreview(){
+  const p = $('#preview');
+  if (!codeBuf) { p.innerHTML = `<div class="pHint">Ou comece a digitar o nome da música ou do artista</div>`; return; }
+  const code = full(codeBuf), s = CAT.get(code), [cls, txt] = statusOf(code);
+  if (!s && codeBuf.length < 5) { p.innerHTML = `<div class="pHint">Continue digitando…</div>`; return; }
+  p.innerHTML = s ? `<div class="pTitle">${esc(s.title)}</div><div class="pArtist">${esc(s.artist)}</div>${s.start ? `<div class="pStart">“${esc(s.start)}…”</div>` : ''}<div class="pStatus ${cls}">${txt}</div>`
+                  : `<div class="pTitle" style="color:var(--muted)">Código não está na lista</div><div class="pStatus ${cls}">${txt}</div>`;
+}
+function renderCode(){
+  $('#digits').innerHTML = digitsHTML(codeBuf); renderPreview();
+  const me = $('#miniEntry');
+  if (isPlaying() && codeBuf) {
+    me.classList.remove('hidden'); $('#miniDigits').innerHTML = digitsHTML(codeBuf);
+    const code = full(codeBuf), s = CAT.get(code), st = statusOf(code);
+    $('#miniInfo').innerHTML = !s && codeBuf.length < 5 ? '<span style="color:var(--dim)">digitando…</span>' : `${esc(s?.title || 'Fora da lista')}<br><span class="${st[0]}" style="font-size:.8em">${st[1].replace(' — aperte Enter', '')}</span>`;
+    clearTimeout(miniTimer); miniTimer = setTimeout(() => { codeBuf = ''; renderCode(); }, 9000);
+  } else me.classList.add('hidden');
+}
+function renderKeypad(){
+  if (overlay !== 'keypad') return;
+  $('#kpDigits').innerHTML = digitsHTML(codeBuf);
+  const code = full(codeBuf), s = codeBuf ? CAT.get(code) : null, st = statusOf(code);
+  $('#kpInfo').innerHTML = !codeBuf ? '<span style="color:var(--dim)">Digite o código (o 0 da frente é opcional)</span>' : !s && codeBuf.length < 5 ? '<span style="color:var(--dim)">digitando…</span>' : `${esc(s?.title || 'Fora da lista')}${s ? ` · <span style="color:var(--cyan)">${esc(s.artist)}</span>` : ''}<br><span class="${st[0]}" style="font-size:.85em">${st[1].replace(' — aperte Enter', '')}</span>`;
+}
+function openKeypad(){ openOverlay('keypad'); renderKeypad(); }
+$('#kp').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; unlock();
+  if (b.dataset.k === 'del') { codeBuf = codeBuf.slice(0, -1); renderCode(); }
+  else if (b.dataset.k === 'go') { if (codeBuf) { const c = codeBuf; codeBuf = ''; renderCode(); reserveCode(c); } }
+  else typeDigit(b.textContent);
+  renderKeypad(); });
+$('#kpClose').onclick = () => closeOverlay();
+$('#digits').addEventListener('click', () => { unlock(); openKeypad(); });
+function typeDigit(d){ if (codeBuf.length >= 5) codeBuf = ''; codeBuf += d; sfx('key'); renderCode(); }
+function shakeDigits(){ for (const el of [$('#digits'), $('#miniDigits')]) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); } }
+async function reserveCode(code){
+  if (viaYt(code.padStart(5, '0'))) toast('Procurando a versão karaokê no YouTube…');
+  const r = await api('/api/reserve', {code});
+  sfx(r.ok ? 'ok' : 'err'); if (!r.ok) shakeDigits();
+  if (!r.ok || r.pos > 0) toast(r.ok ? `${r.msg} — ${r.pos}º na fila` : r.msg, r.ok ? 'ok' : 'err');
+}
+
+/* ---------- avisos ---------- */
+let osdTimer = 0, toastTimer = 0;
+function osdBar(icon, pct, txt){ const o = $('#osd'); o.innerHTML = `<span>${icon}</span><div class="bar"><i style="width:${pct}%"></i></div><span style="min-width:6.5em">${txt}</span>`; o.classList.add('show'); clearTimeout(osdTimer); osdTimer = setTimeout(() => o.classList.remove('show'), 1600); }
+function toast(msg, type = ''){ const t = $('#toast'); t.textContent = msg; t.className = 'show ' + type; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', 3800); }
+
+/* ---------- sobreposições ---------- */
+let overlay = null, capture = null;
+function openOverlay(n){ closeOverlay(); overlay = n; $('#' + n + 'Ov').classList.remove('hidden'); }
+function closeOverlay(){ if (!overlay) return; $('#' + overlay + 'Ov').classList.add('hidden'); overlay = null; capture = null; document.activeElement?.blur?.(); }
+
+/* busca: pasta → catálogo → YouTube */
+let results = [], sel = 0, src = 'catalogo', ytQuery = '', ytAutoT = 0, ytAutoQ = '';
+const SRC = {catalogo:'Catálogo inteiro', fav:'⭐ Favoritos', pasta:'Só com vídeo na pasta', youtube:'YouTube (Enter busca)'};
+function buildNorm(){ NORM = []; for (const s of CAT.values()) NORM.push([s, norm(`${s.title} ${s.artist} ${s.start}`), norm(s.title)]); NORM.sort((a, b) => a[0].code < b[0].code ? -1 : 1); }
+function doSearch(){
+  $('#sFilter').innerHTML = `<kbd>Tab</kbd> ${SRC[src]}`;
+  if (src === 'youtube') { if (!ytQuery) { results = []; $('#sCount').textContent = ST?.yt ? 'Digite e aperte Enter para buscar no YouTube' : 'Busca no YouTube precisa da chave da API (F2 → Configurações)'; renderResults(); } return; }
+  if (src === 'fav') { // favoritos desta TV
+    const q0 = norm($('#searchInput').value.trim()), tm = q0.split(/\s+/).filter(Boolean);
+    results = TVFAV.filter(f => tm.every(t => norm(`${f.title} ${f.artist} ${f.code}`).includes(t))).map(f => f.code ? {...(CAT.get(f.code) || {code:f.code, title:f.title, artist:f.artist}), kind:'cat'} : {kind:'yt', id:f.yt, title:f.title, channel:f.artist, thumb:`https://i.ytimg.com/vi/${f.yt}/mqdefault.jpg`});
+    sel = 0; $('#sCount').textContent = TVFAV.length ? `${results.length} favorito${results.length === 1 ? '' : 's'} de ${ST?.tvName || 'TV'}` : 'Nenhum favorito ainda — mexa o mouse durante a música e clique em ☆ favoritar, ou clique na ☆ de um resultado';
+    renderResults(); return;
+  }
+  if (!NORM) buildNorm();
+  const q = norm($('#searchInput').value.trim()), terms = q.split(/\s+/).filter(Boolean), hits = [];
+  for (const row of NORM) { const s = row[0]; if (src === 'pasta' && !['video', 'other'].includes(KIND.get(s.code))) continue;
+    if (terms.every(t => row[1].includes(t) || s.code.startsWith(t))) { hits.push(row); if (hits.length >= 600) break; } }
+  const playable = c => ['video', 'other'].includes(KIND.get(c)) || viaYt(c);
+  if (q) hits.sort((a, b) => (playable(b[0].code) - playable(a[0].code)) || (b[2].startsWith(q) - a[2].startsWith(q)) || (b[2].includes(q) - a[2].includes(q)));
+  results = hits.slice(0, 200).map(r => ({...r[0], kind:'cat'})); sel = 0;
+  const raw = $('#searchInput').value.trim(), link = /youtu\.?be/i.test(raw);
+  if (raw) results.push({kind:'ytq', q:raw, link}); // última linha: procurar no YouTube (ou tocar o link colado)
+  if (link) sel = results.length - 1;
+  $('#sCount').textContent = hits.length >= 600 ? 'Mais de 600 resultados — refine a busca' : hits.length ? `${hits.length} resultado${hits.length === 1 ? '' : 's'} no catálogo` : (q ? (ST?.yt && raw.length >= 4 ? 'Não está no catálogo — procurando no YouTube…' : 'Não está no catálogo') : '');
+  renderResults();
+  clearTimeout(ytAutoT); // nada no catálogo: procura no YouTube sozinho quando parar de digitar
+  if (!hits.length && !link && raw.length >= 4 && ST?.yt && raw !== ytAutoQ) ytAutoT = setTimeout(() => { if ($('#searchInput').value.trim() === raw && overlay === 'search') { ytAutoQ = raw; ytSearch(); } }, 1100);
+}
+async function ytSearch(){
+  const q = $('#searchInput').value.trim(); if (!q) return;
+  ytQuery = q; $('#sCount').textContent = 'Buscando no YouTube…';
+  const r = await api('/api/yt?q=' + encodeURIComponent(q));
+  if (!r.ok) { $('#sCount').textContent = r.msg; return; } // mantém o que já estava na lista
+  if ($('#searchInput').value.trim() !== q) return; // a pessoa já mudou o texto
+  results = r.items.map(i => ({kind:'yt', ...i})); sel = 0; $('#sCount').textContent = `${results.length} vídeos no YouTube para “${q}” — apague ou digite para voltar ao catálogo`; renderResults();
+}
+function renderResults(){
+  const ul = $('#results'), per = $('#searchOv').classList.contains('mini') ? 4 : clamp(Math.floor((ul.clientHeight || window.innerHeight * .6) / (window.innerHeight * (src === 'youtube' ? .095 : .068))), 3, 14);
+  const start = clamp(sel - Math.floor(per / 2), 0, Math.max(0, results.length - per));
+  ul.innerHTML = results.slice(start, start + per).map((s, k) => { const i = start + k;
+    if (s.kind === 'ytq') return `<li class="${i === sel ? 'sel' : ''}" data-i="${i}"><span class="rc" style="color:#ff4d5e">▶</span><div style="min-width:0"><div class="rt">${s.link ? 'Tocar este link do YouTube' : `Procurar “${esc(s.q)}” no YouTube`}</div><div class="ra">${s.link || ST?.yt ? 'Enter ou clique' : 'Precisa da chave do YouTube (Configurações) — ou cole um link do YouTube'}</div></div><span class="rs st-ok">YouTube</span></li>`;
+    if (s.kind === 'yt') return `<li class="${i === sel ? 'sel' : ''}" data-i="${i}"><img src="${esc(s.thumb)}" alt=""><div style="min-width:0"><div class="rt">${esc(s.title)}</div><div class="ra">${esc(s.channel)}</div></div><span class="rs st-ok">tocar</span>${favStar('', s.id)}</li>`;
+    const k2 = KIND.get(s.code), [cls, lbl] = viaYt(s.code) ? ['st-ok', 'YouTube'] : !k2 ? ['st-err', 'sem vídeo'] : k2 === 'rps' ? ['st-rps', '.rps'] : ['st-ok', 'tocar'];
+    return `<li class="${i === sel ? 'sel' : ''}" data-i="${i}"><span class="rc">${s.code}</span><div style="min-width:0"><div class="rt">${esc(s.title)}</div><div class="ra">${esc(s.artist)}${s.start ? ' · “' + esc(s.start) + '…”' : ''}</div></div><span class="rs ${cls}">${lbl}</span>${favStar(s.code, '')}</li>`; }).join('');
+}
+async function reserveSel(){
+  const s = results[sel]; if (!s) return;
+  if (s.kind === 'ytq') { if (s.link) { const r = await api('/api/reserve-yt', {url:s.q}); sfx(r.ok ? 'ok' : 'err'); toast(r.msg, r.ok ? 'ok' : 'err'); if (r.ok && $('#searchOv').classList.contains('mini')) closeOverlay(); } else if (ST?.yt) ytSearch(); else toast('Para buscar no YouTube, coloque a chave em Configurações (F2)', 'err'); return; }
+  if (s.kind === 'yt') { const r = await api('/api/reserve-yt', {id:s.id, title:s.title, channel:s.channel}); sfx(r.ok ? 'ok' : 'err'); toast(r.msg, r.ok ? 'ok' : 'err'); }
+  else { const r = await api('/api/reserve', {code:s.code}); sfx(r.ok ? 'ok' : 'err'); toast(r.msg, r.ok ? 'ok' : 'err'); if (r.ok && $('#searchOv').classList.contains('mini')) closeOverlay(); return; }
+  if ($('#searchOv').classList.contains('mini')) closeOverlay();
+}
+$('#results').addEventListener('click', e => { const st = e.target.closest('[data-fstar]'); if (st) { e.stopPropagation(); const s = results[+st.closest('li').dataset.i]; toggleTvFav(s.code || '', s.kind === 'yt' ? s.id : '', s.title, s.artist || s.channel).then(() => renderResults()); return; } const li = e.target.closest('li[data-i]'); if (li) { sel = +li.dataset.i; reserveSel(); } });
+$('#searchInput').addEventListener('input', () => { if (src !== 'youtube') doSearch(); });
+/* favoritos desta TV (guardados pelo nome configurado, iguais aos do celular) */
+let TVFAV = [], favName = '';
+const isTvFav = (code, yt) => TVFAV.some(f => code ? f.code === code : f.yt === yt);
+const favStar = (code, yt) => `<span class="fstar${isTvFav(code, yt) ? ' on' : ''}" data-fstar="1" title="Favorito">${isTvFav(code, yt) ? '★' : '☆'}</span>`;
+async function loadTvFav(){ try { const r = await api('/api/fav?name=' + encodeURIComponent(favName || 'TV')); TVFAV = r.items || []; } catch {} updFavBtn(); }
+async function toggleTvFav(code, yt, title, artist){
+  const r = await api('/api/fav', {name:favName || 'TV', op:'toggle', code, yt, title, artist});
+  if (r.ok) { TVFAV = r.items; toast(r.fav ? '⭐ Guardada nos favoritos' : 'Tirada dos favoritos', 'ok'); } else toast(r.msg, 'err'); updFavBtn();
+}
+function updFavBtn(){ const c = ST?.current, b = $('#ctlFav'); if (!b) return; const on = c && isTvFav(c.code || '', c.type === 'yt' && !c.code ? c.yt : '');
+  b.firstChild.textContent = on ? '★' : '☆'; b.classList.toggle('on', !!on); }
+function openSearch(first){
+  openOverlay('search'); $('#searchOv').classList.toggle('mini', !!ST?.current || !!ST?.waiting); // tocando: busca compacta no alto, sem tapar o vídeo
+  const i = $('#searchInput'); i.value = first || ''; ytQuery = ''; ytAutoQ = ''; src = 'catalogo'; i.focus(); i.setSelectionRange(i.value.length, i.value.length); doSearch(); }
+
+/* configurações */
+function renderKeys(){
+  $('#keyList').innerHTML = ACTIONS.map(([id, lbl]) => `<div class="keyrow"><span>${lbl}</span><button data-k="${id}" class="${capture === id ? 'cap' : ''}">${capture === id ? 'aperte a tecla…' : keyLabel(KEYS[id])}</button></div>`).join('');
+  renderHints();
+}
+$('#keyList').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) { capture = b.dataset.k; renderKeys(); b.blur(); } });
+let draftDirs = [], dirStat = [];
+function renderDirs(){
+  $('#dirList').innerHTML = draftDirs.length ? draftDirs.map((d, i) => { const st = dirStat.find(x => x.path === d);
+      const n = !st ? '<span class="n">nova — salve para ler</span>' : !st.exists ? '<span class="n bad">pasta não encontrada</span>' : `<span class="n">${st.video.toLocaleString('pt-BR')} vídeos${st.rps ? ` · ${st.rps.toLocaleString('pt-BR')} .rps` : ''}</span>`;
+      return `<div class="dirRow"><span class="p" title="${esc(d)}">\u200e${esc(d)}</span>${n}<button class="iconBtn" data-rm="${i}" title="Remover">✕</button></div>`; }).join('')
+    : '<div class="dirRow" style="grid-template-columns:1fr;color:var(--muted)">Nenhuma pasta — clique em “Adicionar pasta”.</div>';
+}
+$('#dirList').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { draftDirs.splice(+b.dataset.rm, 1); renderDirs(); } });
+function renderUpd(c){
+  const u = c.update || {}; $('#cfAutoUpd').checked = c.autoUpdate;
+  $('#updInfo').textContent = `Versão ${c.version}${u.msg ? ' · ' + u.msg : ''}`;
+  $('#btnUpd').textContent = u.state === 'ready' ? `Instalar ${u.readyVer} agora` : 'Procurar atualização';
+}
+async function openSetup(keepDraft){
+  const c = await api('/api/config');
+  if (!keepDraft) { draftDirs = [...c.videoDirs]; $('#cfTitle').value = c.title; $('#cfVol').value = c.volume; $('#cfCat').value = c.catalogPath; $('#cfYt').value = c.youtubeApiKey; $('#cfResetTom').checked = c.resetTom; $('#cfPin').value = c.pin || ''; $('#cfGap').value = c.gapSeconds ?? 30; $('#cfFair').checked = c.fairQueue !== false; $('#cfYtFb').checked = c.ytFallback !== false; }
+  dirStat = c.dirs || []; renderDirs(); renderUpd(c); renderLearn(c.learn, c.bad);
+  if (!keepDraft) { $('#cfScreen').value = c.screenFormat || 'auto'; $('#cfFit').value = c.videoFit || 'contain'; }
+  if (!keepDraft) { $('#cfTvName').value = c.tvName || 'TV'; $('#cfDelay').value = c.audioDelayMs || 0; $('#cfRemote').value = c.remoteServer || ''; }
+  document.querySelector('.remoteBox').style.display = c.remote?.active || c.android ? 'grid' : 'none'; $('#remoteInfo').textContent = c.remote?.msg || '';
+  if (!keepDraft) { $('#cfLearnTime').value = c.learnTime || '23:30'; $('#cfGh').value = c.githubToken || ''; }
+  if (!keepDraft) { $('#cfLearn').checked = c.learn?.enabled !== false; $('#cfExtra').checked = c.extraCatalog !== false; }
+  $('#cfInfo').innerHTML = `Total: ${c.counts.video.toLocaleString('pt-BR')} vídeos · ${c.counts.rps.toLocaleString('pt-BR')} .rps · ${c.counts.other} outros formatos · catálogo: <b>${c.catalogSize.toLocaleString('pt-BR')} músicas</b>${c.catalogFound ? '' : ' — nenhum catálogo encontrado'}`
+    + (c.catalogFiles || []).slice().reverse().map(f => f.extra ? `<br>· catálogo do programa — ${f.songs.toLocaleString('pt-BR')} músicas${f.added !== f.songs ? `, ${f.added.toLocaleString('pt-BR')} que não estão nos seus arquivos` : ''}` : `<br>· ${esc(f.path)} — ${f.songs.toLocaleString('pt-BR')} músicas, ${new Date(f.date).toLocaleDateString('pt-BR')}${f.added ? ` (+${f.added.toLocaleString("pt-BR")} que os mais antigos não tinham)` : ''}`).join('');
+  renderKeys(); if (overlay !== 'setup') openOverlay('setup');
+}
+async function saveSetup(){
+  toast('Salvando e lendo as pastas…');
+  const r = await api('/api/config', {title:$('#cfTitle').value, volume:+$('#cfVol').value, videoDirs:draftDirs, catalogPath:$('#cfCat').value, youtubeApiKey:$('#cfYt').value, resetTom:$('#cfResetTom').checked, autoUpdate:$('#cfAutoUpd').checked, pin:$('#cfPin').value, gapSeconds:+$('#cfGap').value, fairQueue:$('#cfFair').checked, ytFallback:$('#cfYtFb').checked, learn:$('#cfLearn').checked, learnTime:$('#cfLearnTime').value, tvName:$('#cfTvName').value, audioDelayMs:+$('#cfDelay').value, remoteServer:$('#cfRemote').value, githubToken:$('#cfGh').value, extraCatalog:$('#cfExtra').checked, screenFormat:$('#cfScreen').value, videoFit:$('#cfFit').value});
+  toast(`Salvo: ${r.counts.video.toLocaleString('pt-BR')} vídeos · ${r.catalog.toLocaleString('pt-BR')} músicas no catálogo`, r.counts.video ? 'ok' : 'err'); openSetup();
+}
+$('#btnSave').onclick = saveSetup;
+$('#btnRemote').onclick = async () => { toast('Procurando o computador da casa…'); const r = await api('/api/remote-scan', {remoteServer:$('#cfRemote').value}); $('#remoteInfo').textContent = r.msg || ''; toast(r.msg || 'Pronto', r.ok ? 'ok' : 'err'); };
+// formato da tela e ajuste dos vídeos: valem na hora, sem precisar clicar em Salvar
+['#cfScreen', '#cfFit'].forEach(id => $(id).addEventListener('change', async () => {
+  await api('/api/config', {screenFormat:$('#cfScreen').value, videoFit:$('#cfFit').value});
+  SCREEN = $('#cfScreen').value; FIT = $('#cfFit').value; applyScreen(); applyFit(); toast('Formato aplicado e salvo', 'ok'); }));
+function renderLearn(L, bad){
+  if (L) { $('#learnInfo').textContent = `Buscas no YouTube hoje: ${L.used} de ~${L.quota} · ${L.cached.toLocaleString('pt-BR')} músicas já com versão guardada`
+      + (L.running ? ' · aprendendo agora…' : L.lastRun ? ` · última vez ${new Date(L.lastRun).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'})}: ${L.msg}` : '');
+    $('#shareInfo').textContent = `Versões do YouTube compartilhadas por todos: ${(L.shared || 0).toLocaleString('pt-BR')} músicas` + (L.share?.msg ? ` · ${L.share.msg}` : '');
+    const b = $('#btnLearnTask'); b.textContent = L.task ? 'Remover a tarefa agendada do Windows' : `Agendar no Windows às ${L.time} (mesmo com o programa fechado)`; b.dataset.on = L.task ? '1' : ''; }
+  if (bad) $('#badInfo').textContent = bad.yt || bad.local ? `👎 Não gostei: ${bad.yt} versões do YouTube descartadas · ${bad.local} vídeos da pasta trocados pelo YouTube` : '👎 Nenhuma versão descartada (tecla X ou botão no celular durante a música)';
+}
+let learnPoll = null;
+$('#btnLearnNow').onclick = async () => { const r = await api('/api/learn', {run:true}); toast(r.msg, r.ok ? 'ok' : 'err'); renderLearn(r.learn);
+  clearInterval(learnPoll); learnPoll = setInterval(async () => { const x = await api('/api/learn', {}); renderLearn(x.learn); if (!x.learn.running) { clearInterval(learnPoll); toast(x.learn.msg, 'ok'); } }, 3000); };
+$('#btnLearnTask').onclick = async () => { const on = !$('#btnLearnTask').dataset.on; toast(on ? 'Criando a tarefa agendada…' : 'Removendo…'); const r = await api('/api/learn', {task:on}); toast(r.msg, r.ok ? 'ok' : 'err'); renderLearn(r.learn); };
+$('#btnShare').onclick = async () => { const tk = $('#cfGh').value.trim(); if (tk && !tk.startsWith('••••')) await api('/api/config', {githubToken:tk}); // salva o token colado antes
+  toast('Compartilhando…'); const r = await api('/api/share', {}); toast(r.msg, r.ok ? 'ok' : 'err'); renderLearn(r.learn); };
+$('#btnBadReset').onclick = async () => { const r = await api('/api/naogostei-reset', {}); renderLearn(null, r.bad); toast('Lista de “não gostei” zerada', 'ok'); };
+$('#btnAddDir').onclick = () => openBrowse('dir', '', p => { if (!draftDirs.includes(p)) draftDirs.push(p); renderDirs(); saveSetup(); });
+$('#btnPickCat').onclick = () => { const cur = $('#cfCat').value.trim(); openBrowse('file', cur ? cur.replace(/[\\/][^\\/]*\.ini$/i, '') : (draftDirs[0] || ''), p => { $('#cfCat').value = p; saveSetup(); }); };
+$('#btnUpd').onclick = async () => {
+  const c0 = await api('/api/config');
+  if (c0.update?.state === 'ready') { const r = await api('/api/update', {install:true}); toast(r.installing ? 'Instalando… o karaokê reinicia em segundos' : r.msg, r.installing ? 'ok' : 'err'); return; }
+  $('#updInfo').textContent = 'Procurando atualização…'; const r = await api('/api/update', {}); renderUpd(await api('/api/config')); toast(r.update.msg || 'Pronto'); };
+
+/* navegador de pastas (lado do servidor, funciona em tela cheia) */
+let BR = null;
+async function openBrowse(mode, start, done){
+  BR = {mode, done, items:[], sel:0, path:''};
+  $('#bTitle').firstChild.textContent = mode === 'dir' ? 'Escolher pasta ' : 'Escolher catálogo ';
+  $('#browseOv').classList.remove('hidden');
+  await browseTo(start);
+}
+function closeBrowse(){ BR = null; $('#browseOv').classList.add('hidden'); }
+async function browseTo(p){
+  const r = await api('/api/browse?mode=' + BR.mode + '&path=' + encodeURIComponent(p || ''));
+  if (!BR) return;
+  if (!r.ok && p) { toast(r.msg, 'err'); if (r.parent !== undefined && r.parent !== p) return browseTo(r.parent); }
+  BR.path = r.path; const it = [];
+  if (r.path && BR.mode === 'dir') it.push({k:'use', name:`✔ Usar esta pasta${r.videos ? ` (${r.videos.toLocaleString('pt-BR')} vídeos aqui)` : ' (as subpastas também são lidas)'}`, path:r.path});
+  if (r.path && BR.mode === 'file') it.push({k:'use', name:'✔ Usar esta pasta: junta todos os catálogos desta pasta e das subpastas', path:r.path});
+  for (const f of r.files) it.push({k:'file', name:f.name, path:f.path});
+  if (r.path) it.push({k:'up', name:'.. voltar', path:r.parent || ''});
+  for (const d of r.dirs) it.push({k:'dir', name:d.name, path:d.path});
+  BR.items = it; BR.sel = 0;
+  $('#bPath').textContent = r.path || 'Este computador';
+  renderBrowse();
+}
+function renderBrowse(){
+  const ul = $('#bList'), per = clamp(Math.floor((ul.clientHeight || window.innerHeight * .6) / (window.innerHeight * .058)), 4, 16);
+  const start = clamp(BR.sel - Math.floor(per / 2), 0, Math.max(0, BR.items.length - per));
+  const ic = {use:'✔', up:'↩', file:'📄', dir:'📁'};
+  ul.innerHTML = BR.items.slice(start, start + per).map((x, k) => { const i = start + k;
+    return `<li class="${i === BR.sel ? 'sel' : ''} ${x.k === 'use' ? 'use' : ''}" data-i="${i}"><span class="ic">${x.k === 'use' ? '' : ic[x.k]}</span>${esc(x.name)}</li>`; }).join('')
+    || '<li style="color:var(--muted)">Pasta vazia</li>';
+}
+function browsePick(i){
+  const x = BR.items[i]; if (!x) return;
+  if (x.k === 'use' || x.k === 'file') { const done = BR.done; closeBrowse(); done(x.path); }
+  else browseTo(x.path);
+}
+$('#bList').addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) { BR.sel = +li.dataset.i; browsePick(BR.sel); } });
+function browseKey(e, k){
+  e.preventDefault();
+  if (k === 'ESC') closeBrowse();
+  else if (k === 'ARROWDOWN') { BR.sel = Math.min(BR.sel + 1, BR.items.length - 1); renderBrowse(); }
+  else if (k === 'ARROWUP') { BR.sel = Math.max(BR.sel - 1, 0); renderBrowse(); }
+  else if (k === 'PAGEDOWN') { BR.sel = Math.min(BR.sel + 10, BR.items.length - 1); renderBrowse(); }
+  else if (k === 'PAGEUP') { BR.sel = Math.max(BR.sel - 10, 0); renderBrowse(); }
+  else if (k === 'ENTER') browsePick(BR.sel);
+  else if (k === 'BACKSPACE') { const up = BR.items.find(x => x.k === 'up'); if (up) browseTo(up.path); }
+  else if (k.length === 1 && /[A-Z0-9]/.test(k)) { const i = BR.items.findIndex((x, j) => j > BR.sel && x.k === 'dir' && x.name.toUpperCase().startsWith(k)); const j = i >= 0 ? i : BR.items.findIndex(x => x.k === 'dir' && x.name.toUpperCase().startsWith(k)); if (j >= 0) { BR.sel = j; renderBrowse(); } }
+}
+$('#btnRescan').onclick = async () => { toast('Lendo as pastas…'); const r = await api('/api/rescan', {}); toast(`${r.counts.video.toLocaleString('pt-BR')} vídeos · ${r.catalog.toLocaleString('pt-BR')} músicas no catálogo`, 'ok'); openSetup(true); };
+$('#btnFull').onclick = () => toggleFullscreen();
+async function doQuit(){ closeOverlay();
+  toast('Fechando…'); try { await api('/api/quit', {}); } catch {} setTimeout(() => { try { window.close(); } catch {} document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;color:#a9a6d6;font:24px system-ui">Karaokê fechado. Pode fechar esta janela (Alt+F4).</div>'; }, 1500); }
+$('#btnQuit').onclick = () => openOverlay('quit');
+$('#qYes').onclick = doQuit; $('#qNo').onclick = () => closeOverlay();
+$('#btnResetKeys').onclick = () => { KEYS = {...DEFKEYS}; saveKeys(); renderKeys(); toast('Teclas padrão restauradas', 'ok'); };
+
+function openStats(){
+  const c = ST.counts, s = ST.stats;
+  $('#statsBox').innerHTML = [[s.total, 'Músicas tocadas (geral)'], [s.partial, 'Músicas tocadas (parcial)'], [ST.queue.length, 'Na fila agora'],
+    [c.video, 'Vídeos na pasta'], [c.rps, 'Arquivos .rps (não tocam)'], [CAT.size, 'Músicas no catálogo']]
+    .map(([n, l]) => `<div class="stat"><b>${Number(n).toLocaleString('pt-BR')}</b><span>${l}</span></div>`).join('');
+  if (overlay !== 'stats') openOverlay('stats');
+}
+
+/* ---------- teclado ---------- */
+const keyName = e => e.key === ' ' || e.key === 'Spacebar' ? 'SPACE' : e.key === 'Escape' || e.key === 'Esc' ? 'ESC' : e.key.toUpperCase();
+function digitOf(e){ const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code); return m ? m[1] : (/^\d$/.test(e.key) ? e.key : null); }
+function toggleFullscreen(){ if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
+document.addEventListener('pointerdown', unlock);
+document.addEventListener('keydown', async e => {
+  const k = keyName(e), K = KEYS;
+  if (actx && actx.state !== 'running') { e.preventDefault(); unlock(); return; }
+  if (e.repeat && !['ARROWUP', 'ARROWDOWN'].includes(k) && k !== K.volUp && k !== K.volDown) { if (overlay !== 'search' && overlay !== 'setup') e.preventDefault(); return; }
+
+  if (capture) { e.preventDefault(); if (k === 'ESC') { capture = null; renderKeys(); return; }
+    if (isLetter(k)) { toast('As letras ficam livres para a busca pelo nome — escolha outra tecla', 'err'); return; }
+    if (digitOf(e)) { toast('Os números são usados para o código', 'err'); return; }
+    for (const id in KEYS) if (KEYS[id] === k && id !== capture) KEYS[id] = '';
+    KEYS[capture] = k; capture = null; saveKeys(); renderKeys(); return; }
+
+  if (BR) { browseKey(e, k); return; }
+  if (overlay === 'search') {
+    if (k === 'ESC') { e.preventDefault(); closeOverlay(); }
+    else if (k === 'ARROWDOWN') { e.preventDefault(); sel = Math.min(sel + 1, results.length - 1); renderResults(); }
+    else if (k === 'ARROWUP') { e.preventDefault(); sel = Math.max(sel - 1, 0); renderResults(); }
+    else if (k === 'PAGEDOWN') { e.preventDefault(); sel = Math.min(sel + 8, results.length - 1); renderResults(); }
+    else if (k === 'PAGEUP') { e.preventDefault(); sel = Math.max(sel - 8, 0); renderResults(); }
+    else if (k === 'TAB') { e.preventDefault(); src = src === 'catalogo' ? 'fav' : src === 'fav' ? 'pasta' : src === 'pasta' ? 'youtube' : 'catalogo'; ytQuery = ''; results = []; doSearch(); }
+    else if (k === 'ENTER') { e.preventDefault(); if (src === 'youtube' && $('#searchInput').value.trim() !== ytQuery) ytSearch(); else reserveSel(); }
+    return;
+  }
+  if (overlay === 'keypad') { const d0 = digitOf(e); e.preventDefault();
+    if (d0 !== null) typeDigit(d0); else if (k === 'BACKSPACE') { codeBuf = codeBuf.slice(0, -1); renderCode(); }
+    else if (k === 'ENTER' && codeBuf) { const c = codeBuf; codeBuf = ''; renderCode(); reserveCode(c); } else if (k === 'ESC') closeOverlay();
+    renderKeypad(); return; }
+  if (overlay === 'vers') { e.preventDefault();
+    if (k === 'ESC') versBack(); else if (k === 'END') versSkip();
+    else if (VERS?.items.length && k === 'ARROWDOWN') { VERS.sel = Math.min(VERS.sel + 1, VERS.items.length - 1); renderVersions(); }
+    else if (VERS?.items.length && k === 'ARROWUP') { VERS.sel = Math.max(VERS.sel - 1, 0); renderVersions(); }
+    else if (k === 'ENTER') pickVersion(VERS?.sel ?? 0);
+    return; }
+  if (overlay === 'quit') { e.preventDefault(); if (k === 'ENTER' || k === K.quit) doQuit(); else if (k === 'ESC') closeOverlay(); return; }
+  if (overlay === 'setup') { if (k === 'ESC') { e.preventDefault(); closeOverlay(); } return; }
+  if (overlay === 'stats') { e.preventDefault();
+    if (k === 'Z') { await cmd('zeroPartial'); toast('Contador parcial zerado', 'ok'); }
+    else if (k === 'ESC' || k === K.stats || k === K.confirm || k === K.exit) closeOverlay(); return; }
+
+  const d = digitOf(e);
+  if (d !== null && !e.ctrlKey && !e.altKey) { e.preventDefault(); typeDigit(d); return; }
+  if (k === 'BACKSPACE') { e.preventDefault(); codeBuf = codeBuf.slice(0, -1); renderCode(); return; }
+  const act = Object.keys(K).find(id => K[id] === k) || (k === '+' ? 'tomUp' : k === '-' ? 'tomDown' : null);
+  if (!act && !overlay && !e.ctrlKey && !e.altKey && !e.metaKey && e.key.length === 1 && /\p{L}/u.test(e.key)) { e.preventDefault(); openSearch(e.key); return; } // começou a digitar um nome: abre a busca
+  if (!act) return;
+  e.preventDefault();
+  doAction(act);
+});
+/* trocar a versão do YouTube: escolhe outra na hora */
+let VERS = null;
+async function openVersions(){
+  const cur = ST.current.id; VERS = {cur, items:[], sel:0};
+  openOverlay('vers'); $('#vCount').textContent = 'Procurando outras versões…'; $('#vNow').textContent = ST.current.title || ''; $('#vList').innerHTML = '';
+  const r = await api('/api/cmd', {cmd:'versions'});
+  if (!VERS || VERS.cur !== cur) return;
+  if (!r.ok) { $('#vCount').textContent = r.msg || 'Não foi possível'; return; }
+  VERS.items = r.items; $('#vCount').textContent = r.items.length ? `${r.items.length} outras versões${r.msg ? ' · ' + r.msg : ''}` : (r.msg || 'Não achei outras versões — talvez essa música não tenha karaokê bom no YouTube'); renderVersions();
+}
+function renderVersions(){
+  const per = 5, it = VERS.items, start = clamp(VERS.sel - 2, 0, Math.max(0, it.length - per));
+  $('#vList').innerHTML = it.slice(start, start + per).map((v, k) => { const i = start + k;
+    return `<li class="${i === VERS.sel ? 'sel' : ''}" data-i="${i}"><img src="${esc(v.thumb)}" alt=""><div style="min-width:0"><div class="rt">${esc(v.title || 'Versão ' + (i + 1))}</div><div class="ra">${esc(v.channel)}</div></div><span class="rs st-ok">tocar</span></li>`; }).join('');
+}
+async function pickVersion(i){ const v = VERS?.items[i]; if (!v) return; const r = await api('/api/cmd', {cmd:'swap', arg:{cur:VERS.cur, yt:v.id, title:v.title, channel:v.channel}}); VERS = null; closeOverlay(); if (!r.ok) toast(r.msg, 'err'); }
+function versBack(){ VERS = null; closeOverlay(); cmd('swapResume'); }
+function versSkip(){ const c = VERS?.cur; VERS = null; closeOverlay(); api('/api/cmd', {cmd:'swapCancel', arg:{cur:c}}); }
+$('#vList').addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) pickVersion(+li.dataset.i); });
+$('#vBack').onclick = versBack; $('#vSkip').onclick = versSkip;
+function doAction(act){
+  switch (act) {
+    case 'keypad': openKeypad(); break;
+    case 'confirm': if (codeBuf) { const c = codeBuf; codeBuf = ''; renderCode(); reserveCode(c); } else if (ST?.waiting) cmd('go'); else if (!isPlaying() && ST?.queue.length) cmd('play'); break;
+    case 'clear': codeBuf = ''; renderCode(); break;
+    case 'next': if (ST?.waiting) cmd('go'); else if (ST?.current) cmd('skip'); else if (ST?.queue.length) cmd('play'); break;
+    case 'restart': {
+      const now = Date.now();
+      if (now - lastLeft < 600) { lastLeft = 0; cmd('prev'); }       // 2× rápido: música anterior
+      else { lastLeft = now; if (ST?.current) cmd('restart'); }        // 1×: reinicia a atual
+      break;
+    }
+    case 'cancel': if (isPlaying()) cmd('skip'); else if (ST?.queue.length) { cmd('removeLast'); toast('Última reserva removida da fila'); } break;
+    case 'pause': if (ST?.waiting) cmd('go'); else if (isPlaying()) cmd('pause'); break;
+    case 'volUp': cmd('volUp'); break;
+    case 'volDown': cmd('volDown'); break;
+    case 'tomUp': cmd('tomUp'); break;
+    case 'tomDown': cmd('tomDown'); break;
+    case 'dislike': if (ST?.current?.type === 'yt') openVersions(); break; // só para música do YouTube
+    case 'search': openSearch(); break;
+    case 'fav': { const c = ST?.current; if (c) toggleTvFav(c.code || '', c.type === 'yt' && !c.code ? c.yt : '', c.title, c.artist); break; }
+    case 'favs': openSearch(); src = 'fav'; doSearch(); break;
+    case 'random': api('/api/random', {}).then(r => { sfx(r.ok ? 'ok' : 'err'); toast(r.msg, r.ok ? 'ok' : 'err'); }); break;
+    case 'stats': openStats(); break;
+    case 'setup': openSetup(); break;
+    case 'fullscreen': toggleFullscreen(); break;
+    case 'quit': openOverlay('quit'); break;
+    case 'exit': if (isPlaying()) { cmd('stop'); toast(ST.queue.length ? 'Parado. Enter continua a fila.' : 'Parado.'); } else if (codeBuf) { codeBuf = ''; renderCode(); } break;
+  }
+}
+document.addEventListener('dblclick', e => { if (!e.target.closest('button,kbd,.hints,.ctlBar,.panel,#digits')) toggleFullscreen(); });
+
+function renderHints(){
+  const K = KEYS;
+  // [[tecla, ação], ...], rótulo, ação do rótulo
+  const h = [[[['0–9', 'keypad']], 'Código', 'keypad'], [[[K.confirm, 'confirm']], 'Tocar / reservar', 'confirm'], [[[K.search, 'search']], 'Buscar', 'search'], [[[K.random, 'random']], 'Aleatória', 'random'],
+    [[[K.tomUp, 'tomUp'], [K.tomDown, 'tomDown']], 'Tom'], [[[K.volUp, 'volUp'], [K.volDown, 'volDown']], 'Volume'],
+    [[[K.pause, 'pause']], 'Pausar', 'pause'], [[[K.restart, 'restart']], 'Reiniciar (2× anterior)', 'restart'], [[[K.next, 'next']], 'Próxima', 'next'],
+    [[[K.exit, 'exit']], 'Parar', 'exit'], [[[K.setup, 'setup']], 'Config.', 'setup'], [[[K.quit, 'quit']], 'Fechar', 'quit']];
+  $('#hints').innerHTML = h.filter(([keys]) => keys.every(([k]) => k)).map(([keys, l, la]) =>
+    `<span class="hint"${la ? ` data-act="${la}"` : ''}>${keys.map(([k, a]) => `<kbd data-act="${a}">${keyLabel(k)}</kbd>`).join('')} ${l}</span>`).join('');
+}
+$('#digits').addEventListener('click', () => { unlock(); openKeypad(); });
+$('#hints').addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) { unlock(); doAction(el.dataset.act); } });
+let ctlT = 0;
+function showCtl(){ const b = $('#ctlBar'), pl = $('#player'); b.classList.add('show'); $('#nowCard').classList.add('out'); $('#nextBar').classList.add('hid'); pl.classList.add('mouse'); pl.classList.remove('nomouse');
+  clearTimeout(ctlT); ctlT = setTimeout(() => { if (!b.matches(':hover')) { b.classList.remove('show'); $('#nextBar').classList.remove('hid'); pl.classList.add('nomouse'); pl.classList.remove('mouse'); } else showCtl(); }, 3000); }
+document.addEventListener('mousemove', () => { if (!$('#player').classList.contains('hidden') && !overlay) showCtl(); });
+$('#player').addEventListener('click', e => { if (!e.target.closest('#ctlBar')) showCtl(); });
+$('#ctlBar').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { unlock(); doAction(b.dataset.act); showCtl(); } });
+function tick(){ $('#clock').textContent = new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}); }
+renderHints(); renderQueue(); renderCode(); tick(); setInterval(tick, 10000);
+initAudio().then(connect);
+</script>
+</body>
+</html>

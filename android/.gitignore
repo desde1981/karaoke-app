@@ -1,0 +1,7 @@
+app/libnode/
+app/build/
+build/
+.gradle/
+app/src/main/assets/nodejs-project/
+app/.cxx/
+karaoke.keystore

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+public/
+data/
+karaoke-config.json
+karaoke-stats.json
+*.exe
+test_ui.py
+*.keystore

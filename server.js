@@ -1,0 +1,1128 @@
+'use strict';
+/*  Karaokê — servidor local
+ *  - Serve a tela da TV (/) e o controle do celular (/m)
+ *  - Lê os vídeos da pasta (nome do arquivo = código) e o catálogo Dados_Ct.Ini
+ *  - Mantém a fila compartilhada e avisa todas as telas em tempo real (SSE)
+ */
+const http = require('http'), https = require('https'), fs = require('fs'), fsp = fs.promises;
+const path = require('path'), os = require('os'), zlib = require('zlib'), crypto = require('crypto');
+const { spawn } = require('child_process');
+const QR = require('qrcode-generator');
+
+const BASE = process.pkg ? path.dirname(process.execPath) : __dirname;
+const ASSETS = __dirname;
+const CFG_FILE = path.join(BASE, 'karaoke-config.json');
+const STATS_FILE = path.join(BASE, 'karaoke-stats.json');
+
+/* ---------------- configuração ---------------- */
+const VERSION = require('./package.json').version;
+const RESTARTED = process.argv.includes('--restarted');
+const LEARN_MODE = process.argv.includes('--aprender');
+const IS_ANDROID = process.argv.includes('--android'); // app do celular (Node embutido)
+const ARG_IP = (process.argv.find(a => a.startsWith('--lan-ip=')) || '').slice(9); // chamado pela tarefa agendada do Windows
+const DEF_CFG = { port: 8080, title: 'Karaokê', videoDirs: [], catalogPath: '', youtubeApiKey: '', autoUpdate: true, updateRepo: 'desde1981/karaoke-app', pin: '', authSalt: '', gapSeconds: 30, fairQueue: true, ytFallback: true, githubToken: '', tvName: 'TV', remoteServer: '', audioDelayMs: 0, learn: true, learnMax: 90, learnTime: '23:30', learnReserve: 20, quotaPerDay: 100, extraCatalog: true, screenFormat: 'auto', videoFit: 'contain',
+  openBrowser: true, kiosk: true, lanIp: '', volume: 80, resetTom: true };
+function readJSON(f, d) { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch { return d; } }
+let CFG = { ...DEF_CFG, ...readJSON(CFG_FILE, {}) };
+if (CFG.videoDir && !CFG.videoDirs.length) CFG.videoDirs = [CFG.videoDir];
+delete CFG.videoDir;
+if (!Array.isArray(CFG.videoDirs)) CFG.videoDirs = [];
+if (!CFG.authSalt) CFG.authSalt = crypto.randomBytes(16).toString('hex');
+function saveCfg() { try { fs.writeFileSync(CFG_FILE, JSON.stringify(CFG, null, 2)); } catch (e) { log('Não consegui salvar a configuração:', e.message); } }
+let STATS = { total: 0, partial: 0, ...readJSON(STATS_FILE, {}) };
+function saveStats() { try { fs.writeFileSync(STATS_FILE, JSON.stringify(STATS)); } catch {} }
+const LOG_FILE = path.join(BASE, 'karaoke-log.txt');
+const log = (...a) => {
+  const line = `${new Date().toISOString()} ${a.map(x => x instanceof Error ? x.stack || x.message : typeof x === 'object' ? JSON.stringify(x) : x).join(' ')}`;
+  console.log(new Date().toLocaleTimeString('pt-BR'), ...a);
+  try { const st = fs.existsSync(LOG_FILE) ? fs.statSync(LOG_FILE).size : 0; if (st > 512 * 1024) fs.renameSync(LOG_FILE, LOG_FILE + '.old'); fs.appendFileSync(LOG_FILE, line + '\r\n'); } catch {}
+};
+log(`Iniciando a versão ${VERSION}${RESTARTED ? ' (reinício automático após atualizar)' : ''}${LEARN_MODE ? ' (aprender)' : ''} — ${process.execPath}`);
+
+/* ---------------- catálogo (Dados_Ct.Ini, Windows-1252) ---------------- */
+const CP1252 = { 0x80: 0x20AC, 0x82: 0x201A, 0x83: 0x0192, 0x84: 0x201E, 0x85: 0x2026, 0x86: 0x2020, 0x87: 0x2021, 0x88: 0x02C6, 0x89: 0x2030, 0x8A: 0x0160,
+  0x8B: 0x2039, 0x8C: 0x0152, 0x8E: 0x017D, 0x91: 0x2018, 0x92: 0x2019, 0x93: 0x201C, 0x94: 0x201D, 0x95: 0x2022, 0x96: 0x2013, 0x97: 0x2014, 0x98: 0x02DC,
+  0x99: 0x2122, 0x9A: 0x0161, 0x9B: 0x203A, 0x9C: 0x0153, 0x9E: 0x017E, 0x9F: 0x0178 };
+function decodeText(buf) {
+  if (buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) return buf.slice(3).toString('utf8');
+  const u = buf.toString('utf8');
+  if (!u.includes('\uFFFD')) return u;
+  let s = ''; const CH = 8192;
+  for (let i = 0; i < buf.length; i += CH) {
+    const part = buf.subarray(i, i + CH), codes = new Array(part.length);
+    for (let j = 0; j < part.length; j++) { const b = part[j]; codes[j] = b >= 0x80 && b < 0xA0 ? (CP1252[b] || b) : b; }
+    s += String.fromCharCode.apply(null, codes);
+  }
+  return s;
+}
+let CAT = new Map(), catJSON = null, catGz = null, catV = 0, catSource = '', catMtime = 0;
+function parseCatalog(text) {
+  const m = new Map(); let cur = null;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    const h = /^\[(\d{1,6})\]$/.exec(line);
+    if (h) { const code = h[1].slice(-5).padStart(5, '0'); cur = m.get(code) || { code, artist: '', title: '', start: '', file: '' }; m.set(code, cur); continue; }
+    if (!cur) continue;
+    const eq = line.indexOf('='); if (eq < 0) continue;
+    const k = line.slice(0, eq).trim().toLowerCase(), v = line.slice(eq + 1).trim();
+    if (k === 'artista') cur.artist = v; else if (k === 'musica' || k === 'música') cur.title = v;
+    else if (k === 'inicio' || k === 'início') cur.start = v; else if (k === 'arquivo') cur.file = v;
+  }
+  return m;
+}
+/* Catálogo: junta TODOS os Dados_Ct*.Ini encontrados (pasta/arquivo do catálogo + pastas das músicas e subpastas).
+   Os arquivos são lidos do mais antigo para o mais novo; o mais novo prevalece, e os campos vazios são completados pelos outros. */
+const INI_RE = /^dados[ _-]?ct.*\.ini$/i;
+let INI_LIST = [], INI_FROM_SCAN = new Set(), CAT_FILES = [];
+const EXTRA_DIR = path.join(BASE, 'catalogo-extra'), EXTRA_NAMES = ['musicas.ini'];
+const EXTRA_INI = /^[\w.-]+\.ini$/i;
+/* ritmos (sertanejo, pagode…) por artista: catalogo/ritmos.json */
+const ACC = { á:'a', à:'a', â:'a', ã:'a', ä:'a', é:'e', è:'e', ê:'e', ë:'e', í:'i', ì:'i', î:'i', ï:'i', ó:'o', ò:'o', ô:'o', õ:'o', ö:'o', ú:'u', ù:'u', û:'u', ü:'u', ç:'c', ñ:'n', ý:'y' };
+const fold = s => String(s || '').toLowerCase().replace(/[áàâãäéèêëíìîïóòôõöúùûüçñý]/g, c => ACC[c]).replace(/[^a-z0-9]+/g, ' ').trim();
+let RITMOS = { ordem: [], artistas: {} };
+function loadRitmos() { const f = [path.join(BASE, 'catalogo-extra', 'ritmos.json'), path.join(__dirname, 'catalogo', 'ritmos.json')].find(p => { try { return fs.statSync(p).isFile(); } catch { return false; } });
+  RITMOS = f ? readJSON(f, RITMOS) : RITMOS; }
+function ritmoOf(artist) {
+  const A = RITMOS.artistas || {}, k = fold(artist);
+  if (A[k]) return A[k];
+  const acc = []; // dueto ou participação: junta os ritmos de cada artista
+  for (const part of String(artist).split(/\s+-\s+|\s+(?:part\.?|feat\.?|ft\.?)\s+/i)) { const r = A[fold(part)]; for (const x of (Array.isArray(r) ? r : r ? [r] : [])) if (!acc.includes(x)) acc.push(x); }
+  if (acc.length) return acc.length === 1 ? acc[0] : acc;
+  if (/infantil|crian[cç]a/i.test(artist)) return 'Infantil';
+  return 'Outros';
+} // arquivos do catálogo do programa (pasta catalogo-extra)
+const BUNDLED_DIR = path.join(__dirname, 'catalogo'); // cópia que vem dentro do programa
+/* Na primeira vez (ou se algum arquivo sumiu), copia o catálogo e as versões do YouTube que vêm dentro do programa.
+   Depois eles são mantidos atualizados pelo GitHub. */
+function seedBundled() {
+  try {
+    fs.mkdirSync(EXTRA_DIR, { recursive: true });
+    let keep = EXTRA_NAMES; try { const l = fs.readFileSync(path.join(BUNDLED_DIR, 'lista.txt'), 'utf8').split(/\r?\n/).map(x => x.trim()).filter(Boolean); if (l.length) keep = l; } catch {}
+    for (const f of fs.readdirSync(EXTRA_DIR)) if (EXTRA_INI.test(f) && !keep.some(n => n.toLowerCase() === f.toLowerCase())) { fs.rmSync(path.join(EXTRA_DIR, f), { force: true }); log('Catálogo antigo removido:', f); }
+    for (const name of fs.readdirSync(BUNDLED_DIR)) {
+      if (!EXTRA_INI.test(name) && !/^(youtube|ritmos)\.json$/i.test(name)) continue;
+      const dst = path.join(EXTRA_DIR, name);
+      if (!fs.existsSync(dst)) { fs.writeFileSync(dst, fs.readFileSync(path.join(BUNDLED_DIR, name))); log('Catálogo embutido copiado:', name); }
+    }
+  } catch (e) { log('Catálogo embutido:', e.message); }
+}
+const isExtra = f => path.resolve(f).toLowerCase().startsWith(path.resolve(EXTRA_DIR).toLowerCase() + path.sep);
+function refreshIniList() {
+  const set = new Set();
+  if (CFG.catalogPath) {
+    try { const st = fs.statSync(CFG.catalogPath); if (st.isDirectory()) findIni(CFG.catalogPath, 6).forEach(f => set.add(f)); else set.add(CFG.catalogPath); } catch {}
+  }
+  for (const f of INI_FROM_SCAN) set.add(f);
+  if (!set.size) findIni(BASE, 2).forEach(f => set.add(f));
+  for (const f of [...set]) if (isExtra(f) || path.resolve(f).toLowerCase().startsWith(path.resolve(BUNDLED_DIR).toLowerCase() + path.sep)) set.delete(f);
+  if (CFG.extraCatalog !== false) { try { for (const f of fs.readdirSync(EXTRA_DIR)) if (EXTRA_INI.test(f)) set.add(path.join(EXTRA_DIR, f)); } catch {} } // catálogo complementar baixado do GitHub
+  INI_LIST = [...set].filter(f => { try { return fs.statSync(f).isFile(); } catch { return false; } });
+}
+function findIni(dir, depth) {
+  const out = [];
+  try {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isFile() && INI_RE.test(e.name)) out.push(p);
+      else if (e.isDirectory() && depth > 0 && !/^(\$|node_modules|windows$)/i.test(e.name)) out.push(...findIni(p, depth - 1));
+    }
+  } catch {}
+  return out;
+}
+let catSig = '';
+function loadCatalog(force) {
+  if (force) refreshIniList();
+  const files = INI_LIST.map(f => { try { const st = fs.statSync(f); return { f, mtime: st.mtimeMs, size: st.size, extra: isExtra(f) }; } catch { return null; } }).filter(Boolean)
+    .sort((a, b) => (b.extra - a.extra) || a.mtime - b.mtime); // o complementar entra primeiro: os seus arquivos sempre prevalecem
+  const sig = files.map(x => x.f + '|' + x.mtime + '|' + x.size).join('\n');
+  if (!force && sig === catSig) return false;
+  const merged = new Map(), info = [];
+  for (const x of files) {
+    let m; try { m = parseCatalog(decodeText(fs.readFileSync(x.f))); } catch (e) { log('Erro lendo', x.f, e.message); continue; }
+    let novas = 0;
+    for (const [code, e] of m) {
+      const cur = merged.get(code);
+      if (!cur) { merged.set(code, { ...e }); novas++; continue; }
+      for (const k of ['artist', 'title', 'start', 'file']) if (e[k]) cur[k] = e[k];
+    }
+    info.push({ path: x.f, songs: m.size, added: novas, date: new Date(x.mtime).toISOString(), extra: x.extra, keys0: [...m.keys()] });
+  }
+  { const ownCodes = new Set(); for (const x of info) if (!x.extra) for (const k of x.keys0) ownCodes.add(k); // complementar: conta só o que falta nos seus arquivos
+    for (const x of info) { if (x.extra) x.added = x.keys0.filter(k => !ownCodes.has(k)).length; delete x.keys0; } }
+  CAT = merged; CAT_FILES = info;
+  const src = !files.length ? '' : files.length === 1 ? files[0].f : `${files.length} arquivos Dados_Ct mesclados`, mtime = 0;
+  catSig = sig;
+  const artists = [], aIdx = new Map(), rows = [];
+  for (const s of CAT.values()) {
+    if (!aIdx.has(s.artist)) { aIdx.set(s.artist, artists.length); artists.push(s.artist); }
+    const r = [s.code, aIdx.get(s.artist), s.title]; if (s.start) r.push(s.start); rows.push(r);
+  }
+  catV++; catSource = src; catMtime = mtime;
+  const G = RITMOS.ordem && RITMOS.ordem.length ? RITMOS.ordem : ['Outros'];
+  const gi = r => { const i = G.indexOf(r); return i < 0 ? Math.max(0, G.indexOf('Outros')) : i; };
+  const g = artists.map(a => { const r = ritmoOf(a); return Array.isArray(r) ? r.map(gi) : gi(r); }); // um artista pode estar em mais de um ritmo
+  catJSON = Buffer.from(JSON.stringify({ v: catV, a: artists, s: rows, G, g }));
+  catGz = zlib.gzipSync(catJSON, { level: 6 });
+  if (src) { log(`Catálogo: ${CAT.size} músicas — ${src}`); for (const i of info) log(`  ${i.path}: ${i.songs} músicas (${i.added} novas)`); }
+  else if (lastScan || !CFG.videoDirs.length) log('Catálogo Dados_Ct.Ini não encontrado — informe nas configurações (tecla E)');
+  return true;
+}
+
+/* ---------------- vídeos da pasta ---------------- */
+const PLAY_EXT = new Set(['mp4', 'm4v', 'webm', 'mov', 'mkv', 'ogv']);
+const OTHER_EXT = new Set(['avi', 'mpg', 'mpeg', 'wmv', 'vob', 'flv', '3gp', 'ts', 'divx']);
+const RANK = { video: 3, other: 2, rps: 1 };
+const MIME = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mkv: 'video/x-matroska', ogv: 'video/ogg',
+  avi: 'video/x-msvideo', mpg: 'video/mpeg', mpeg: 'video/mpeg', wmv: 'video/x-ms-wmv', ts: 'video/mp2t' };
+let FILES = new Map(), filesV = 0, filesJSON = '{}', scanning = false, lastScan = 0, DIRSTAT = [];
+async function scanVideos() {
+  if (scanning) return; scanning = true;
+  const m = new Map();
+  let cnt = null; const inis = new Set();
+  async function walk(dir, depth) {
+    let ents; try { ents = await fsp.readdir(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) { if (depth < 5 && !e.name.startsWith('$')) await walk(p, depth + 1); continue; }
+      if (INI_RE.test(e.name)) { inis.add(p); continue; }
+      const mm = /(\d+)\.([a-z0-9]+)$/i.exec(e.name); if (!mm) continue;
+      const ext = mm[2].toLowerCase();
+      const kind = ext === 'rps' ? 'rps' : PLAY_EXT.has(ext) ? 'video' : OTHER_EXT.has(ext) ? 'other' : null;
+      if (!kind) continue;
+      cnt[kind]++;
+      const code = mm[1].slice(-5).padStart(5, '0'), prev = m.get(code);
+      if (!prev || RANK[kind] > RANK[prev.kind]) m.set(code, { path: p, kind, ext, name: e.name });
+    }
+  }
+  /* vídeos do computador de casa (app do celular): entram depois dos locais */
+  for (const [code, f] of REMOTE.files) if (!m.has(code) || RANK[f.kind] > RANK[m.get(code).kind]) m.set(code, f);
+  const ds = [];
+  for (const d of CFG.videoDirs) {
+    cnt = { video: 0, rps: 0, other: 0 };
+    let exists = false; try { exists = fs.statSync(d).isDirectory(); } catch {}
+    if (exists) await walk(d, 0);
+    ds.push({ path: d, exists, ...cnt });
+  }
+  DIRSTAT = ds;
+  const iniChanged = inis.size !== INI_FROM_SCAN.size || [...inis].some(f => !INI_FROM_SCAN.has(f));
+  INI_FROM_SCAN = inis;
+  if (iniChanged) { refreshIniList(); if (loadCatalog(false)) broadcastState(); }
+  const changed = m.size !== FILES.size || [...m].some(([k, v]) => FILES.get(k)?.path !== v.path || FILES.get(k)?.kind !== v.kind);
+  FILES = m; lastScan = Date.now(); scanning = false;
+  if (changed || filesJSON === '{}') {
+    filesV++;
+    const v = [], r = [], o = [];
+    for (const [c, f] of FILES) (f.kind === 'video' ? v : f.kind === 'rps' ? r : o).push(c);
+    filesJSON = JSON.stringify({ v: filesV, video: v.join(','), rps: r.join(','), other: o.join(',') });
+    log(`Pasta: ${v.length} vídeos, ${r.length} .rps, ${o.length} outros — ${CFG.videoDirs.join(' | ') || '(nenhuma pasta definida)'}`);
+    broadcastState();
+  }
+}
+function counts() { let v = 0, r = 0, o = 0; for (const f of FILES.values()) f.kind === 'video' ? v++ : f.kind === 'rps' ? r++ : o++; return { video: v, rps: r, other: o }; }
+
+/* ---------------- computador de casa (app do celular toca os vídeos dele pela rede) ---------------- */
+const REMOTE = { base: '', files: new Map(), fails: 0, at: 0, msg: '', scanning: false };
+function httpGetText(url, ms = 1500) {
+  return new Promise((res, rej) => {
+    const rq = http.get(url, { timeout: ms }, r => { if (r.statusCode !== 200) { r.resume(); return rej(new Error('HTTP ' + r.statusCode)); } let b = ''; r.setEncoding('utf8'); r.on('data', d => b += d); r.on('end', () => res(b)); });
+    rq.on('error', rej); rq.on('timeout', () => rq.destroy(new Error('tempo esgotado')));
+  });
+}
+async function remoteRefresh() {
+  if (!REMOTE.base) return false;
+  try {
+    const j = JSON.parse(await httpGetText(REMOTE.base + '/api/files', 6000));
+    if (typeof j.video !== 'string') throw new Error('não é um karaokê');
+    const m = new Map();
+    for (const [k, list] of [['video', j.video], ['other', j.other], ['rps', j.rps]]) for (const c of (list ? list.split(',') : [])) if (c) m.set(c, { remote: true, path: 'remoto:' + c, kind: k, ext: 'mp4', name: c });
+    const before = REMOTE.files.size; REMOTE.files = m; REMOTE.fails = 0; REMOTE.at = Date.now();
+    REMOTE.msg = `Conectado ao computador ${REMOTE.base.replace(/^http:\/\//, '')} — ${[...m.values()].filter(f => f.kind === 'video').length.toLocaleString('pt-BR')} vídeos`;
+    if (before !== m.size) { log(REMOTE.msg); await scanVideos(); }
+    return true;
+  } catch (e) {
+    if (++REMOTE.fails >= 3 && REMOTE.files.size) { REMOTE.files = new Map(); REMOTE.msg = 'Computador da casa desconectado'; log(REMOTE.msg); await scanVideos(); }
+    return false;
+  }
+}
+/* procura o karaokê do computador na mesma rede (porta 8080) */
+async function remoteDiscover() {
+  if (REMOTE.scanning) return; REMOTE.scanning = true;
+  try {
+    if (CFG.remoteServer) { REMOTE.base = /^https?:/.test(CFG.remoteServer) ? CFG.remoteServer.replace(/\/+$/, '') : `http://${CFG.remoteServer}${/:\d+$/.test(CFG.remoteServer) ? '' : ':8080'}`; await remoteRefresh(); return; }
+    const me = lanIp(); const m = /^(\d+\.\d+\.\d+)\.(\d+)$/.exec(me); if (!m) { REMOTE.msg = 'Sem rede Wi-Fi para procurar o computador'; return; }
+    REMOTE.msg = 'Procurando o computador da casa…';
+    const hosts = []; for (let i = 1; i < 255; i++) if (String(i) !== m[2]) hosts.push(`${m[1]}.${i}`);
+    let found = '';
+    for (let i = 0; i < hosts.length && !found; i += 64) {
+      await Promise.all(hosts.slice(i, i + 64).map(async h => { try { const t = await httpGetText(`http://${h}:8080/api/state-ping`, 900); if (t.includes('"karaoke"')) found = found || h; } catch {} }));
+    }
+    if (found) { REMOTE.base = `http://${found}:8080`; await remoteRefresh(); } else { REMOTE.msg = 'Computador da casa não encontrado nesta rede (o karaokê precisa estar aberto nele)'; }
+  } finally { REMOTE.scanning = false; }
+}
+function remoteActive() { return IS_ANDROID || !!CFG.remoteServer; }
+function proxyRemoteVideo(req, res, code) {
+  const headers = {}; if (req.headers.range) headers.range = req.headers.range;
+  const rq = http.get(`${REMOTE.base}/video/${code}`, { headers }, r => {
+    const h = {}; for (const k of ['content-type', 'content-length', 'content-range', 'accept-ranges']) if (r.headers[k]) h[k] = r.headers[k];
+    h['cache-control'] = 'no-store'; res.writeHead(r.statusCode, h); r.pipe(res);
+  });
+  rq.on('error', () => { if (!res.headersSent) { res.writeHead(502); } res.end(); });
+  req.on('close', () => rq.destroy());
+}
+
+/* ---------------- rede / QR ---------------- */
+function lanIp() {
+  if (CFG.lanIp) return CFG.lanIp;
+  if (ARG_IP) return ARG_IP;
+  const cands = [];
+  let ifs = {}; try { ifs = os.networkInterfaces(); } catch {}
+  for (const [name, list] of Object.entries(ifs)) {
+    if (/vethernet|virtualbox|vmware|wsl|docker|hyper-v|loopback|tailscale|zerotier|hamachi/i.test(name)) continue;
+    for (const a of list || []) if (a.family === 'IPv4' && !a.internal) cands.push(a.address);
+  }
+  const score = ip => /^192\.168\./.test(ip) ? 3 : /^10\./.test(ip) ? 2 : /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ? 1 : 0;
+  cands.sort((a, b) => score(b) - score(a));
+  return cands[0] || 'localhost';
+}
+const phoneUrl = () => `http://${lanIp()}:${CFG.port}/m`;
+function qrSvg(text) {
+  const q = QR(0, 'M'); q.addData(text); q.make();
+  const n = q.getModuleCount(), m = 2; let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + m * 2} ${n + m * 2}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#0b0820"/></svg>`;
+}
+
+/* ---------------- estado da fila ---------------- */
+const S = { queue: [], current: null, paused: false, stopped: false, volume: CFG.volume, tom: 0, startedAt: 0, waitUntil: 0 };
+let waitTimer = null;
+const HISTORY = []; // músicas já tocadas (para voltar à anterior)
+function retire() { if (S.current) { const { startedAt, ...it } = S.current; HISTORY.push(it); if (HISTORY.length > 30) HISTORY.shift(); } }
+const uid = () => crypto.randomBytes(5).toString('hex');
+function songInfo(code) { const s = CAT.get(code); return s ? { title: s.title, artist: s.artist } : { title: '', artist: '' }; }
+function publicState() {
+  if (S.waitUntil && !S.queue.length) cancelWait();
+  const pub = it => it && (({ owner, ...rest }) => rest)(it);
+  return { type: 'state', queue: S.queue.map(pub), current: pub(S.current), paused: S.paused, stopped: S.stopped,
+    waiting: S.waitUntil ? { remainMs: Math.max(0, S.waitUntil - Date.now()), totalMs: (CFG.gapSeconds || 0) * 1000 } : null, volume: S.volume, tom: S.tom,
+    title: CFG.title, version: VERSION, locked: !!CFG.pin, ytFallback: ytFallbackOn(), tvName: CFG.tvName || 'TV', android: IS_ANDROID, audioDelayMs: +CFG.audioDelayMs || 0, screenFormat: CFG.screenFormat, videoFit: CFG.videoFit, canQuit: !!CFG.pin, catalogOk: !!catSource, phoneUrl: phoneUrl(), catV, filesV, yt: !!CFG.youtubeApiKey, counts: counts(), stats: STATS, resetTom: CFG.resetTom };
+}
+const clients = new Set();
+function send(res, obj) { try { res.write(`data: ${JSON.stringify(obj)}\n\n`); } catch {} }
+function broadcast(obj) { for (const c of clients) send(c.res, obj); }
+let bTimer = null;
+function broadcastState() { if (bTimer) return; bTimer = setTimeout(() => { bTimer = null; broadcast(publicState()); }, 15); }
+function toastAll(msg, kind = '') { broadcast({ type: 'toast', msg, kind }); }
+function startNext() {
+  cancelWait(); retire();
+  S.current = S.queue.shift() || null; S.paused = false;
+  if (S.current) {
+    S.current.startedAt = Date.now(); STATS.total++; STATS.partial++;
+    if (S.current.code) { STATS.plays = STATS.plays || {}; STATS.plays[S.current.code] = (STATS.plays[S.current.code] || 0) + 1; } // mais cantadas
+    saveStats();
+    if (CFG.resetTom) S.tom = 0;
+  } else maybeStartIdle();
+  broadcastState();
+}
+function cancelWait() { if (waitTimer) clearTimeout(waitTimer); waitTimer = null; S.waitUntil = 0; }
+/* fim de uma música: mostra a próxima com contagem regressiva (intervalo configurável) */
+function nextAfterSong() {
+  const gap = Math.max(0, Math.min(300, +CFG.gapSeconds || 0));
+  if (!gap || !S.queue.length || S.stopped) { startNext(); return; }
+  cancelWait(); retire(); S.current = null; S.paused = false; S.waitUntil = Date.now() + gap * 1000;
+  waitTimer = setTimeout(() => { cancelWait(); startNext(); }, gap * 1000);
+  broadcastState();
+}
+function startNow() { if (S.waitUntil) { cancelWait(); startNext(); return true; } return false; }
+function maybeStartIdle() { if (!S.current && !S.queue.length) setTimeout(tryApplyUpdate, 3000); }
+function maybeStart() { if (!S.current && !S.waitUntil && !S.stopped && S.queue.length) startNext(); }
+const posOf = it => S.current && S.current.id === it.id ? 0 : S.queue.indexOf(it) + 1;
+function label(it) { return it.type === 'yt' ? `${it.code ? it.code + ' · ' : ''}${it.title} (YouTube)` : `${it.code} · ${it.title || 'sem nome'}`; }
+
+/* Fila justa: a 1ª música de cada cantor vem antes da 2ª de qualquer um, e assim por diante.
+   O cantor é identificado pelo nome (sem acento/maiúscula); reservas sem nome formam um grupo só. */
+const singerKey = it => String(it.by || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+function enqueue(it) {
+  if (!CFG.fairQueue) { S.queue.push(it); return; }
+  const cnt = new Map(), key = singerKey(it);
+  if (S.current) cnt.set(singerKey(S.current), 1); // quem está cantando agora já usou a rodada 0
+  const roundOf = q => { const k = singerKey(q), r = cnt.get(k) || 0; cnt.set(k, r + 1); return r; };
+  const rounds = S.queue.map(roundOf);
+  const mine = cnt.get(key) || 0; // rodada em que a nova música entra
+  const at = rounds.findIndex(r => r > mine);
+  if (at < 0) S.queue.push(it); else S.queue.splice(at, 0, it);
+}
+/* Música do catálogo sem vídeo tocável na pasta (.rps ou ausente): procura a versão karaokê no YouTube.
+   O resultado fica guardado em karaoke-youtube.json para não gastar a cota da API de novo. */
+const YTC_FILE = path.join(BASE, 'karaoke-youtube.json');
+let YTC = readJSON(YTC_FILE, {});
+const saveYtc = () => { try { fs.writeFileSync(YTC_FILE, JSON.stringify(YTC)); } catch {} };
+const ytFallbackOn = () => !!(CFG.ytFallback && CFG.youtubeApiKey);
+/* “Não gostei”: versões do YouTube descartadas e códigos cujo vídeo da pasta é ruim (esses passam a tocar pelo YouTube) */
+const BAD_FILE = path.join(BASE, 'karaoke-naogostei.json');
+let BAD = { yt: {}, local: {}, ...readJSON(BAD_FILE, {}) };
+const saveBad = () => { try { fs.writeFileSync(BAD_FILE, JSON.stringify(BAD)); } catch {} };
+const badCounts = () => ({ yt: Object.keys(BAD.yt).length, local: Object.keys(BAD.local).length });
+/* Versões do YouTube compartilhadas (catalogo/youtube.json no GitHub): o que um karaokê aprende serve para todos */
+const SHARED_FILE = path.join(EXTRA_DIR, 'youtube.json');
+let SHARED = {};
+function loadShared() { SHARED = readJSON(SHARED_FILE, {}); filesV++; if (typeof broadcastState === 'function') try { broadcastState(); } catch {} return SHARED; }
+/* códigos que já têm versão do YouTube conhecida (aprendida aqui ou compartilhada): tocam mesmo sem chave */
+function ytKnownCodes() { const set = new Set(Object.keys(SHARED)); for (const [c, h] of Object.entries(YTC)) if (h && h.ids && h.ids.length) set.add(c); return [...set].join(','); }
+function sharedFor(code) { const v = SHARED[code]; if (!v) return null; const ids = String(v).split(',').filter(id => /^[\w-]{11}$/.test(id) && !BAD.yt[id]); return ids.length ? ids : null; }
+async function ytForCode(code) {
+  const hit = YTC[code];
+  if (!(hit && hit.ids && hit.ids.length)) { const sh = sharedFor(code); if (sh) { const s0 = CAT.get(code); return { ids: sh.map(id => ({ id, title: s0 ? s0.title : '' })), shared: true }; } }
+  if (hit && hit.ids) { const ok = hit.ids.filter(x => !BAD.yt[x.id]); if (ok.length !== hit.ids.length) { hit.ids = ok; saveYtc(); } }
+  if (hit && hit.ids && hit.ids.length) return hit;
+  const s = CAT.get(code); if (!s) return { error: `Código ${code} não encontrado` };
+  const r = await ytSearch(`${s.title} ${s.artist}`.trim());
+  if (!r.ok) return { error: r.msg };
+  const norm = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const words = norm(s.title).split(/\W+/).filter(w => w.length > 2);
+  const score = it => { const t = norm(it.title); return (/karaok|videok|playback|instrumental/.test(t) ? 10 : 0) + words.filter(w => t.includes(w)).length; };
+  const ids = r.items.filter(it => !BAD.yt[it.id]).map((it, i) => ({ it, sc: score(it) - i * 0.01 })).sort((a, b) => b.sc - a.sc).slice(0, 5).map(x => ({ id: x.it.id, title: x.it.title, channel: x.it.channel }));
+  if (!ids.length) { YTC[code] = { ids: [], at: Date.now(), none: true }; saveYtc(); return { error: `Não achei versão karaokê no YouTube para ${code} · ${s.title}` }; }
+  YTC[code] = { ids, at: Date.now() }; saveYtc();
+  log(`YouTube: ${code} · ${s.title} → ${ids[0].id} (${ids[0].title})`);
+  return YTC[code];
+}
+/* Favoritos por pessoa (ligados ao nome do celular), guardados em karaoke-favoritos.json */
+const FAV_FILE = path.join(BASE, 'karaoke-favoritos.json');
+let FAV = readJSON(FAV_FILE, {});
+const saveFav = () => { try { fs.writeFileSync(FAV_FILE, JSON.stringify(FAV)); } catch (e) { log('Favoritos: erro ao salvar', e.message); } };
+function favList(name) { const k = singerKey({ by: name }); return k && FAV[k] ? FAV[k].items : []; }
+function favOp(b) {
+  const name = String(b.name || '').trim().slice(0, 24), k = singerKey({ by: name });
+  if (!k) return { ok: false, msg: 'Preencha “Seu nome” para guardar favoritos' };
+  const rec = FAV[k] || (FAV[k] = { name, items: [] }); rec.name = name;
+  const code = b.code ? String(b.code).replace(/\D/g, '').slice(-5).padStart(5, '0') : '';
+  const yt = b.yt ? ytIdFrom(b.yt) : '';
+  const key = code ? code : yt ? 'yt:' + yt : '';
+  if (!key) return { ok: false, msg: 'Música inválida' };
+  const i = rec.items.findIndex(x => x.key === key);
+  if (b.op === 'remove' || (b.op === 'toggle' && i >= 0)) { if (i >= 0) rec.items.splice(i, 1); saveFav(); return { ok: true, fav: false, items: rec.items }; }
+  if (i < 0) {
+    const s = code ? CAT.get(code) : null;
+    rec.items.unshift({ key, code, yt, title: String((s && s.title) || b.title || '').slice(0, 140), artist: String((s && s.artist) || b.artist || '').slice(0, 80), at: Date.now() });
+    if (rec.items.length > 500) rec.items.length = 500;
+    saveFav();
+  }
+  return { ok: true, fav: true, items: rec.items };
+}
+async function reserveLocal(rawCode, by, cid) {
+  const code = String(rawCode || '').replace(/\D/g, '').slice(-5).padStart(5, '0');
+  if (!/^\d{5}$/.test(code) || code === '00000') return { ok: false, msg: 'Código inválido' };
+  const f = FILES.get(code), s = CAT.get(code);
+  if ((!f || f.kind === 'rps' || BAD.local[code]) && s && (ytFallbackOn() || (CFG.ytFallback !== false && (sharedFor(code) || (YTC[code] && YTC[code].ids && YTC[code].ids.length))))) {
+    const y = await ytForCode(code);
+    if ((!y.ids || !y.ids.length) && f && f.kind !== 'rps') return reserveFile(code, f, s, by, cid); // sem outra opção: usa o vídeo da pasta mesmo
+    if (!y.ids || !y.ids.length) return { ok: false, msg: y.error || 'Não foi possível buscar no YouTube' };
+    const it = { id: uid(), type: 'yt', yt: y.ids[0].id, alts: y.ids.map(x => x.id), code, title: s.title, artist: s.artist,
+      by: String(by || '').slice(0, 24), owner: String(cid || '').slice(0, 64) };
+    enqueue(it); S.stopped = S.stopped && !!S.current; maybeStart(); broadcastState();
+    if (it.by) toastAll(`${it.by} reservou ${code} · ${s.title} (YouTube)`, 'ok');
+    return { ok: true, msg: `Reservada pelo YouTube: ${code} · ${s.title}`, pos: posOf(it), id: it.id };
+  }
+  if (!f) return { ok: false, msg: s ? `Sem vídeo na pasta: ${code} · ${s.title}${CFG.youtubeApiKey ? '' : ' (configure a chave do YouTube para tocar pela internet)'}` : `Código ${code} não encontrado` };
+  if (f.kind === 'rps') return { ok: false, msg: `${code} · ${s?.title || ''} é .rps protegido — não toca aqui${CFG.youtubeApiKey ? '' : ' (configure a chave do YouTube para tocar pela internet)'}` };
+  return reserveFile(code, f, s, by, cid);
+}
+function reserveFile(code, f, s, by, cid) {
+  const it = { id: uid(), type: 'local', code, ...songInfo(code), by: String(by || '').slice(0, 24), ext: f.ext, owner: String(cid || '').slice(0, 64) };
+  enqueue(it); S.stopped = S.stopped && !!S.current; maybeStart(); broadcastState();
+  if (it.by) toastAll(`${it.by} reservou ${label(it)}`, 'ok');
+  return { ok: true, msg: `Reservada: ${label(it)}`, pos: posOf(it), id: it.id };
+}
+/* música aleatória: só entre as que tocam sem gastar cota (vídeo na pasta ou versão do YouTube já conhecida) */
+async function reserveRandom(by, cid) {
+  const recent = new Set([...HISTORY.map(h => h.code), ...S.queue.map(q => q.code), S.current?.code].filter(Boolean));
+  const pool = [];
+  for (const [c, f] of FILES) if (f.kind === 'video' && CAT.has(c) && !BAD.local[c] && !recent.has(c)) pool.push(c);
+  if (CFG.ytFallback !== false) { const known = new Set(Object.keys(SHARED)); for (const [c, h] of Object.entries(YTC)) if (h && h.ids && h.ids.length) known.add(c);
+    for (const c of known) if (CAT.has(c) && !recent.has(c) && !(FILES.get(c)?.kind === 'video')) pool.push(c); }
+  if (!pool.length) return { ok: false, msg: 'Não há músicas disponíveis para sortear' };
+  const code = pool[crypto.randomInt(pool.length)];
+  const r = await reserveLocal(code, String(by || '').trim() || '🎲 Aleatória', cid);
+  if (r.ok) r.msg = '🎲 ' + r.msg; return { ...r, code };
+}
+function ytIdFrom(s) {
+  s = String(s || '').trim();
+  if (/^[\w-]{11}$/.test(s)) return s;
+  const m = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([\w-]{11})/i.exec(s);
+  return m ? m[1] : null;
+}
+function getJSON(url, redirects = 5) {
+  return new Promise((res, rej) => {
+    https.get(url, { headers: { 'User-Agent': 'Karaoke-Local/1.0' } }, r => {
+      if ([301, 302, 307, 308].includes(r.statusCode) && r.headers.location && redirects > 0) { r.resume(); return getJSON(new URL(r.headers.location, url).href, redirects - 1).then(res, rej); }
+      let b = ''; r.setEncoding('utf8'); r.on('data', d => b += d);
+      r.on('end', () => { try { const j = JSON.parse(b); r.statusCode >= 400 ? rej(new Error(j.error?.message || `HTTP ${r.statusCode}`)) : res(j); } catch (e) { rej(new Error(`HTTP ${r.statusCode}`)); } });
+    }).on('error', rej).setTimeout(8000, function () { this.destroy(new Error('tempo esgotado')); });
+  });
+}
+async function reserveYt(body) {
+  const id = ytIdFrom(body.id || body.url);
+  if (!id) return { ok: false, msg: 'Link do YouTube inválido' };
+  let title = String(body.title || ''), channel = String(body.channel || '');
+  if (!title) { try { const j = await getJSON(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}`); title = j.title || ''; channel = j.author_name || ''; } catch { title = 'Vídeo do YouTube'; } }
+  const it = { id: uid(), type: 'yt', yt: id, title: title.slice(0, 140), artist: channel.slice(0, 80), by: String(body.by || '').slice(0, 24), owner: String(body.cid || '').slice(0, 64) };
+  enqueue(it); maybeStart(); broadcastState();
+  if (it.by) toastAll(`${it.by} reservou ${label(it)}`, 'ok');
+  return { ok: true, msg: `Reservada: ${label(it)}`, pos: posOf(it), id: it.id };
+}
+const decodeHtml = s => String(s || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+async function ytSearch(q) {
+  if (!CFG.youtubeApiKey) return { ok: false, nokey: true, msg: 'Busca no YouTube precisa da chave da API (Configurações na TV). Você ainda pode colar um link.' };
+  const query = /karaok|videok/i.test(q) ? q : `${q} karaoke`;
+  countSearch();
+  const u = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=15&safeSearch=none&regionCode=BR&relevanceLanguage=pt&q=${encodeURIComponent(query)}&key=${encodeURIComponent(CFG.youtubeApiKey)}`;
+  try {
+    const j = await getJSON(u);
+    return { ok: true, items: (j.items || []).filter(i => i.id?.videoId).map(i => ({ id: i.id.videoId, title: decodeHtml(i.snippet.title), channel: decodeHtml(i.snippet.channelTitle), thumb: i.snippet.thumbnails?.medium?.url || i.snippet.thumbnails?.default?.url || '' })) };
+  } catch (e) { return { ok: false, msg: 'Erro na busca do YouTube: ' + e.message }; }
+}
+/* Trocar versão: lista outras versões do YouTube da música que está tocando, para escolher na hora */
+const thumbOf = id => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+async function versionsFor() {
+  const c = S.current; if (!c || c.type !== 'yt') return { ok: false, msg: 'Só dá para trocar a versão de música do YouTube' };
+  S.paused = true; broadcastState(); // pausa enquanto escolhe
+  const out = [], seen = new Set([c.yt]); const add = (id, title, channel) => { if (!id || seen.has(id) || BAD.yt[id]) return; seen.add(id); out.push({ id, title: title || '', channel: channel || '', thumb: thumbOf(id) }); };
+  const s0 = c.code ? CAT.get(c.code) : null;
+  if (c.code && YTC[c.code]) for (const x of YTC[c.code].ids || []) add(x.id, x.title, x.channel);
+  if (c.code) for (const id of sharedFor(c.code) || []) add(id, '', '');
+  let msg = '';
+  if (CFG.youtubeApiKey) {
+    const q = s0 ? `${s0.title} ${s0.artist}` : String(c.title || '').replace(/\b(karaok\w*|videok\w*|playback|instrumental|vers[aã]o)\b/gi, ' ').replace(/[|()\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+    const r = await ytSearch(q || c.title || '');
+    if (r.ok) for (const it of r.items) add(it.id, it.title, it.channel); else msg = r.msg;
+  } else if (!out.length) msg = 'Para procurar outras versões, configure a chave do YouTube';
+  return { ok: true, current: { id: c.yt, title: c.title }, items: out.slice(0, 15), msg };
+}
+function swapVersion(curId, yt, info) {
+  const c = S.current; if (!c || c.id !== curId || c.type !== 'yt') return { ok: false, msg: 'A música mudou — tente de novo' };
+  if (!/^[\w-]{11}$/.test(yt || '')) return { ok: false, msg: 'Versão inválida' };
+  BAD.yt[c.yt] = { code: c.code || '', title: c.title || '', at: Date.now() }; saveBad();
+  if (c.code) { const old = (YTC[c.code]?.ids || []).filter(x => x.id !== yt && !BAD.yt[x.id]);
+    YTC[c.code] = { ids: [{ id: yt, title: String(info?.title || '').slice(0, 140), channel: String(info?.channel || '').slice(0, 80) }, ...old].slice(0, 5), at: Date.now() }; saveYtc(); filesV++; }
+  log(`Trocar versão: ${c.code || ''} ${c.yt} → ${yt}`);
+  S.current = { ...c, id: uid(), yt, alts: [yt], startedAt: Date.now(), ...(c.code ? {} : { title: String(info?.title || c.title).slice(0, 140), artist: String(info?.channel || c.artist).slice(0, 80) }) };
+  S.paused = false; toastAll('🔁 Versão trocada', 'ok'); broadcastState(); return { ok: true };
+}
+function swapCancel(curId) {
+  const c = S.current; if (!c || c.id !== curId) return { ok: false, msg: 'A música mudou' };
+  if (c.type === 'yt') { BAD.yt[c.yt] = { code: c.code || '', title: c.title || '', at: Date.now() }; saveBad(); }
+  toastAll(`Pulada: ${label(c)}`); S.paused = false; nextAfterSong(); return { ok: true };
+}
+async function dislike() {
+  const c = S.current; if (!c) return { ok: false, msg: 'Nada tocando agora' };
+  const swapTo = (y, msg) => { S.current = { ...c, ext: undefined, type: 'yt', id: uid(), yt: y.ids[0].id, alts: y.ids.map(x => x.id), startedAt: Date.now() }; S.paused = false; toastAll(msg, 'ok'); broadcastState(); return { ok: true, msg }; };
+  if (c.type === 'yt') {
+    BAD.yt[c.yt] = { code: c.code || '', title: c.title || '', at: Date.now() }; saveBad();
+    log(`Não gostei: YouTube ${c.yt} (${c.code || ''} ${c.title})`);
+    if (c.code && CAT.get(c.code) && CFG.youtubeApiKey) {
+      const y = await ytForCode(c.code);
+      if (y.ids && y.ids.length) return swapTo(y, '👎 Versão descartada — tocando outra');
+      toastAll(`👎 Descartada. ${y.error || 'Não achei outra versão.'}`, 'err');
+    } else toastAll(`👎 Descartada: ${label(c)}`);
+    nextAfterSong(); return { ok: true, msg: 'Descartada' };
+  }
+  BAD.local[c.code] = Date.now(); saveBad(); log(`Não gostei: vídeo da pasta ${c.code} (${c.title})`);
+  if (ytFallbackOn() && CAT.get(c.code)) {
+    const y = await ytForCode(c.code);
+    if (y.ids && y.ids.length) return swapTo(y, '👎 Vídeo da pasta descartado — tocando a versão do YouTube');
+    toastAll(`👎 Anotado. ${y.error || ''}`, 'err');
+  } else toastAll(`👎 Anotado: ${c.code} vai pelo YouTube quando a chave estiver configurada`);
+  nextAfterSong(); return { ok: true, msg: 'Anotado' };
+}
+/* Cota do YouTube: zera à meia-noite do horário do Pacífico (04h ou 05h em Brasília). Cada busca gasta 1 das ~100 do dia. */
+function quotaDay() {
+  try { return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
+  catch { return new Date(Date.now() - 8 * 3600000).toISOString().slice(0, 10); }
+}
+const USAGE_FILE = path.join(BASE, 'karaoke-cota.json');
+let USAGE = readJSON(USAGE_FILE, { day: '', n: 0 });
+function usedToday() { if (USAGE.day !== quotaDay()) USAGE = { day: quotaDay(), n: 0 }; return USAGE.n; }
+function countSearch() { usedToday(); USAGE.n++; try { fs.writeFileSync(USAGE_FILE, JSON.stringify(USAGE)); } catch {} }
+function quotaExhausted() { usedToday(); USAGE.n = Math.max(USAGE.n, +CFG.quotaPerDay || 100); try { fs.writeFileSync(USAGE_FILE, JSON.stringify(USAGE)); } catch {} }
+/* Aprender sozinho: usa a cota que sobrou do dia para já deixar guardada a versão do YouTube das músicas sem vídeo na pasta.
+   Roda no horário escolhido (padrão 23:30) pelo programa aberto ou pela tarefa agendada do Windows; sempre deixa uma reserva de buscas para o uso normal. */
+const LEARN_TASK = 'Karaoke - aprender YouTube';
+let LEARN = { running: false, lastDay: '', lastRun: 0, learned: 0, tried: 0, msg: '', ...readJSON(path.join(BASE, 'karaoke-aprender.json'), {}), running: false };
+const saveLearn = () => { try { const { running, ...r } = LEARN; fs.writeFileSync(path.join(BASE, 'karaoke-aprender.json'), JSON.stringify(r)); } catch {} };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+function learnQueue() {
+  const need = c => { const f = FILES.get(c); if (f && f.kind !== 'rps' && !BAD.local[c]) return false;
+    const h = YTC[c]; if (h && h.ids && h.ids.length) return false; if (sharedFor(c)) return false; if (h && h.none && Date.now() - h.at < 30 * 864e5) return false; return CAT.has(c); };
+  const fav = new Set(); for (const r of Object.values(FAV)) for (const it of r.items || []) if (it.code && need(it.code)) fav.add(it.code);
+  const rest = [...CAT.keys()].filter(c => !fav.has(c) && need(c)).sort((a, b) => b.localeCompare(a)); // favoritos primeiro, depois as mais novas
+  return [...fav, ...rest];
+}
+async function learn(manual) {
+  if (LEARN.running) return { ok: false, msg: 'Já está aprendendo' };
+  if (!CFG.youtubeApiKey) return { ok: false, msg: 'Configure a chave do YouTube primeiro' };
+  if (!manual && LEARN.lastDay === today()) return { ok: true, msg: 'Já rodou hoje' };
+  const free = (+CFG.quotaPerDay || 100) - usedToday() - Math.max(0, +CFG.learnReserve || 0);
+  const max = Math.min(Math.max(1, +CFG.learnMax || 90), free);
+  if (max <= 0) { LEARN = { ...LEARN, lastRun: Date.now(), lastDay: today(), msg: `Sem sobra de cota hoje (${usedToday()} buscas usadas; reserva de ${CFG.learnReserve}) — tenta de novo amanhã` }; saveLearn(); return { ok: true, msg: LEARN.msg }; }
+  LEARN.running = true; let tried = 0, ok = 0, stop = '';
+  const list = learnQueue(); log(`Aprender: ${list.length} músicas sem vídeo e sem versão guardada; buscando até ${max}.`);
+  for (const code of list) {
+    if (tried >= max) break;
+    const y = await ytForCode(code); tried++;
+    if (y.ids && y.ids.length) ok++;
+    else if (/quota|cota/i.test(y.error || '')) { quotaExhausted(); stop = 'cota do dia acabou'; break; }
+    else if (/API key|chave|forbidden|HTTP 4/i.test(y.error || '')) { stop = y.error; break; }
+    await new Promise(r => setTimeout(r, 250));
+  }
+  LEARN = { ...LEARN, running: false, lastDay: today(), lastRun: Date.now(), learned: ok, tried, left: Math.max(0, list.length - ok),
+    msg: `Aprendeu ${ok} de ${tried}${stop ? ' (' + stop + ')' : ''} · faltam ${Math.max(0, list.length - ok).toLocaleString('pt-BR')}` };
+  saveLearn(); log('Aprender: ' + LEARN.msg);
+  if (ok) { filesV++; broadcastState(); }
+  if (ok && CFG.githubToken) await shareYoutube();
+  return { ok: true, msg: LEARN.msg };
+}
+function learnStatus() { return { ...LEARN, shared: Object.keys(SHARED).length, share: SHARE, canShare: !!CFG.githubToken, used: usedToday(), quota: +CFG.quotaPerDay || 100, time: CFG.learnTime, reserve: +CFG.learnReserve || 0, cached: Object.values(YTC).filter(h => h.ids && h.ids.length).length, enabled: CFG.learn !== false, task: LEARN_TASK_ON }; }
+let LEARN_TASK_ON = null;
+const learnMinutes = () => { const m = /^(\d{1,2}):(\d{2})$/.exec(CFG.learnTime || ''); return m ? +m[1] * 60 + +m[2] : 23 * 60 + 30; };
+function psRun(script) {
+  return new Promise(res => {
+    if (process.platform !== 'win32') return res({ ok: false, out: 'Só no Windows' });
+    const ch = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], { windowsHide: true });
+    let out = ''; ch.stdout.on('data', d => out += d); ch.stderr.on('data', d => out += d);
+    ch.on('error', e => res({ ok: false, out: e.message })); ch.on('exit', code => res({ ok: code === 0, out: out.trim() }));
+  });
+}
+async function checkLearnTask() { const r = await psRun(`if (Get-ScheduledTask -TaskName '${LEARN_TASK}' -ErrorAction SilentlyContinue) { 'sim' } else { 'nao' }`); LEARN_TASK_ON = r.ok ? r.out === 'sim' : null; return LEARN_TASK_ON; }
+async function setLearnTask(on) {
+  if (!process.pkg) return { ok: false, msg: 'A tarefa agendada funciona só no Karaoke.exe do Windows' };
+  const q = v => "'" + String(v).replace(/'/g, "''") + "'";
+  let script;
+  if (on) {
+    const inner = `Start-Process -FilePath ${q(process.execPath)} -ArgumentList '--aprender' -WorkingDirectory ${q(BASE)} -WindowStyle Hidden`;
+    const arg = `-NoProfile -WindowStyle Hidden -Command "${inner}"`;
+    script = `$a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ${q(arg)}; $t = New-ScheduledTaskTrigger -Daily -At '${/^\d{1,2}:\d{2}$/.test(CFG.learnTime) ? CFG.learnTime : '23:30'}';`
+      + ` $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2);`
+      + ` Register-ScheduledTask -TaskName '${LEARN_TASK}' -Description 'Karaokê: guarda as versões do YouTube das músicas sem vídeo, usando a cota que sobrou do dia.' -Action $a -Trigger $t -Settings $s -Force | Out-Null`;
+  } else script = `Unregister-ScheduledTask -TaskName '${LEARN_TASK}' -Confirm:$false -ErrorAction SilentlyContinue`;
+  const r = await psRun(script); await checkLearnTask(); log('Tarefa agendada', on ? 'criar' : 'remover', r.ok ? 'ok' : r.out);
+  return { ok: r.ok, msg: r.ok ? (on ? `Tarefa agendada criada: todo dia às ${CFG.learnTime}` : 'Tarefa agendada removida') : 'Não consegui: ' + r.out.slice(0, 200) };
+}
+/* Catálogo do programa: baixado do GitHub de tempos em tempos, só substitui se mudou */
+function getBuf(url) {
+  return new Promise((res, rej) => {
+    https.get(url, { headers: { 'User-Agent': 'Karaoke-Local/' + VERSION } }, r => {
+      if (r.statusCode !== 200) { r.resume(); return rej(new Error('HTTP ' + r.statusCode)); }
+      const ch = []; r.on('data', d => ch.push(d)); r.on('end', () => res(Buffer.concat(ch))); r.on('error', rej);
+    }).on('error', rej).setTimeout(20000, function () { this.destroy(new Error('tempo esgotado')); });
+  });
+}
+async function syncExtraCatalog() {
+  if (CFG.extraCatalog === false || !/^[\w.-]+\/[\w.-]+$/.test(CFG.updateRepo || '')) return;
+  let changed = false, names = EXTRA_NAMES;
+  try { // a lista de arquivos complementares fica no GitHub: novos catálogos chegam sem precisar de versão nova
+    const l = (await getBuf(`https://raw.githubusercontent.com/${CFG.updateRepo}/main/catalogo/lista.txt`)).toString('utf8').split(/\r?\n/).map(x => x.trim()).filter(x => EXTRA_INI.test(x));
+    if (l.length) names = l;
+  } catch {}
+  try { for (const f of fs.readdirSync(EXTRA_DIR)) if (EXTRA_INI.test(f) && !names.some(n => n.toLowerCase() === f.toLowerCase())) { fs.rmSync(path.join(EXTRA_DIR, f), { force: true }); changed = true; log('Catálogo antigo removido:', f); } } catch {}
+  for (const name of names) {
+    try {
+      const buf = await getBuf(`https://raw.githubusercontent.com/${CFG.updateRepo}/main/catalogo/${name}`);
+      if (buf.length < 30 || !/^\[\d{3,5}\]/m.test(buf.toString('utf8'))) continue;
+      const dst = path.join(EXTRA_DIR, name); let old = null; try { old = fs.readFileSync(dst); } catch {}
+      if (old && old.equals(buf)) continue;
+      fs.mkdirSync(EXTRA_DIR, { recursive: true }); fs.writeFileSync(dst, buf); changed = true;
+      log(`Catálogo complementar atualizado: ${name} (${buf.length} bytes)`);
+    } catch (e) { log('Catálogo complementar:', name, e.message); }
+  }
+  try {
+    const buf = await getBuf(`https://raw.githubusercontent.com/${CFG.updateRepo}/main/catalogo/youtube.json`);
+    const j = JSON.parse(buf.toString('utf8'));
+    if (j && typeof j === 'object') { let old = null; try { old = fs.readFileSync(SHARED_FILE); } catch {}
+      if (!old || !old.equals(buf)) { fs.mkdirSync(EXTRA_DIR, { recursive: true }); fs.writeFileSync(SHARED_FILE, buf); loadShared(); log(`Versões do YouTube compartilhadas: ${Object.keys(SHARED).length}`); } }
+  } catch (e) { if (!/404/.test(e.message)) log('YouTube compartilhado:', e.message); }
+  try { // ritmos
+    const buf = await getBuf(`https://raw.githubusercontent.com/${CFG.updateRepo}/main/catalogo/ritmos.json`); JSON.parse(buf.toString('utf8'));
+    const dst = path.join(EXTRA_DIR, 'ritmos.json'); let old = null; try { old = fs.readFileSync(dst); } catch {}
+    if (!old || !old.equals(buf)) { fs.mkdirSync(EXTRA_DIR, { recursive: true }); fs.writeFileSync(dst, buf); loadRitmos(); changed = true; log('Ritmos atualizados'); }
+  } catch (e) { if (!/404/.test(e.message)) log('Ritmos:', e.message); }
+  if (changed && loadCatalog(true)) { broadcastState(); toastAll('Catálogo atualizado com músicas novas', 'ok'); }
+}
+/* Dono do repositório: com um token do GitHub configurado, manda as versões que este karaokê aprendeu para o arquivo compartilhado. */
+let SHARE = { at: 0, msg: '' };
+function ghApi(method, url, body) {
+  return new Promise((res, rej) => {
+    const data = body ? Buffer.from(JSON.stringify(body)) : null;
+    const rq = https.request(url, { method, headers: { 'User-Agent': 'Karaoke-Local/' + VERSION, Accept: 'application/vnd.github.object+json', Authorization: 'Bearer ' + CFG.githubToken,
+      'X-GitHub-Api-Version': '2022-11-28', ...(data ? { 'Content-Type': 'application/json', 'Content-Length': data.length } : {}) } }, r => {
+      let b = ''; r.setEncoding('utf8'); r.on('data', d => b += d);
+      r.on('end', () => { let j = {}; try { j = JSON.parse(b); } catch {} r.statusCode >= 400 ? rej(Object.assign(new Error(j.message || 'HTTP ' + r.statusCode), { status: r.statusCode })) : res(j); });
+    });
+    rq.on('error', rej); rq.setTimeout(30000, () => rq.destroy(new Error('tempo esgotado'))); if (data) rq.write(data); rq.end();
+  });
+}
+async function shareYoutube() {
+  if (!CFG.githubToken || !/^[\w.-]+\/[\w.-]+$/.test(CFG.updateRepo || '')) return { ok: false, msg: 'Sem token do GitHub' };
+  const url = `https://api.github.com/repos/${CFG.updateRepo}/contents/catalogo/youtube.json`;
+  try {
+    let sha, remote = {};
+    try { const f = await ghApi('GET', url + '?ref=main'); sha = f.sha; if (f.content) remote = JSON.parse(Buffer.from(f.content, 'base64').toString('utf8'));
+      else if (f.download_url) remote = JSON.parse((await getBuf(f.download_url)).toString('utf8')); } catch (e) { if (e.status !== 404) throw e; }
+    const merged = { ...remote }; let added = 0;
+    for (const [code, h] of Object.entries(YTC)) {
+      if (!h || !h.ids || !h.ids.length) continue;
+      const v = h.ids.filter(x => !BAD.yt[x.id]).slice(0, 3).map(x => x.id).join(',');
+      if (v && merged[code] !== v) { if (!merged[code]) added++; merged[code] = v; }
+    }
+    for (const code of Object.keys(merged)) { const ids = String(merged[code]).split(',').filter(id => !BAD.yt[id]); if (ids.length) merged[code] = ids.join(','); else delete merged[code]; }
+    const sorted = {}; for (const k of Object.keys(merged).sort()) sorted[k] = merged[k];
+    const text = JSON.stringify(sorted).replace(/","/g, '",\n"');
+    if (JSON.stringify(sorted) === JSON.stringify(remote)) { SHARE = { at: Date.now(), msg: 'Nada novo para compartilhar' }; return { ok: true, msg: SHARE.msg }; }
+    await ghApi('PUT', url, { message: `YouTube compartilhado: ${Object.keys(sorted).length} músicas (+${added})`, content: Buffer.from(text).toString('base64'), branch: 'main', ...(sha ? { sha } : {}) });
+    fs.mkdirSync(EXTRA_DIR, { recursive: true }); fs.writeFileSync(SHARED_FILE, text); loadShared();
+    SHARE = { at: Date.now(), msg: `Compartilhadas ${Object.keys(sorted).length.toLocaleString('pt-BR')} músicas (+${added} novas)` }; log('YouTube compartilhado:', SHARE.msg);
+    return { ok: true, msg: SHARE.msg };
+  } catch (e) { SHARE = { at: Date.now(), msg: 'Não consegui compartilhar: ' + e.message }; log(SHARE.msg); return { ok: false, msg: SHARE.msg }; }
+}
+function command(cmd, arg) {
+  switch (cmd) {
+    case 'pause': if (startNow()) return true; if (S.current) { S.paused = !S.paused; } break;
+    case 'go': if (startNow()) return true; S.stopped = false; maybeStart(); break;
+    case 'skip': if (startNow()) return true; if (S.current) { toastAll(`Pulada: ${label(S.current)}`); nextAfterSong(); return true; } break;
+    case 'stop': cancelWait(); retire(); S.stopped = true; S.current = null; S.paused = false; break;
+    case 'restart': if (S.current) { S.paused = false; broadcast({ type: 'cmd', cmd: 'restart', id: S.current.id }); } break;
+    case 'prev': {
+      if (!HISTORY.length) { toastAll('Não há música anterior'); return true; }
+      const prev = HISTORY.pop();
+      cancelWait();
+      if (S.current) { const { startedAt, ...cur } = S.current; S.queue.unshift(cur); } // a atual volta para o 1º lugar da fila
+      S.current = { ...prev, id: uid(), startedAt: Date.now() }; S.paused = false; S.stopped = false;
+      if (CFG.resetTom) S.tom = 0;
+      toastAll(`Voltando: ${label(S.current)}`); break;
+    }
+    case 'play': if (startNow()) return true; S.stopped = false; maybeStart(); break;
+    case 'volUp': S.volume = Math.min(100, S.volume + 5); break;
+    case 'volDown': S.volume = Math.max(0, S.volume - 5); break;
+    case 'vol': S.volume = Math.max(0, Math.min(100, Math.round(+arg || 0))); break;
+    case 'tomUp': S.tom = Math.min(7, S.tom + 1); break;
+    case 'tomDown': S.tom = Math.max(-7, S.tom - 1); break;
+    case 'tomReset': S.tom = 0; break;
+    case 'remove': { const i = S.queue.findIndex(q => q.id === arg); if (i >= 0) S.queue.splice(i, 1); break; }
+    case 'removeLast': S.queue.pop(); break;
+    case 'up': { const i = S.queue.findIndex(q => q.id === arg); if (i > 0) [S.queue[i - 1], S.queue[i]] = [S.queue[i], S.queue[i - 1]]; break; }
+    case 'top': { const i = S.queue.findIndex(q => q.id === arg); if (i > 0) S.queue.unshift(...S.queue.splice(i, 1)); break; }
+    case 'clearQueue': S.queue.length = 0; break;
+    case 'reorder': {
+      const order = Array.isArray(arg?.order) ? arg.order : [], removed = new Set(Array.isArray(arg?.removed) ? arg.removed : []);
+      const byId = new Map(S.queue.map(q => [q.id, q])), seen = new Set(), next = [];
+      for (const id of order) { const q = byId.get(id); if (q && !removed.has(id) && !seen.has(id)) { next.push(q); seen.add(id); } }
+      for (const q of S.queue) if (!seen.has(q.id) && !removed.has(q.id)) next.push(q); // reservas feitas enquanto alguém organizava vão para o fim
+      S.queue = next; break;
+    }
+    case 'zeroPartial': STATS.partial = 0; saveStats(); break;
+    default: return false;
+  }
+  broadcastState(); return true;
+}
+
+/* ---------------- senha dos comandos ---------------- */
+const isLocal = req => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+const authToken = () => crypto.createHmac('sha256', CFG.authSalt).update(String(CFG.pin)).digest('hex').slice(0, 32);
+const canControl = (req, b) => isLocal(req) || !CFG.pin || (b && b.token === authToken());
+const FAILS = new Map();
+async function auth(req, b) {
+  if (!CFG.pin) return { ok: true, token: '', open: true };
+  if (b.token) return { ok: b.token === authToken(), token: b.token === authToken() ? b.token : '' };
+  const ip = req.socket.remoteAddress, f = FAILS.get(ip) || { n: 0, until: 0 };
+  if (Date.now() < f.until) return { ok: false, msg: `Muitas tentativas. Espere ${Math.ceil((f.until - Date.now()) / 1000)} s.` };
+  await new Promise(r => setTimeout(r, 600));
+  if (String(b.pin || '') === String(CFG.pin)) { FAILS.delete(ip); return { ok: true, token: authToken() }; }
+  f.n++; if (f.n >= 5) { f.until = Date.now() + 60000; f.n = 0; } FAILS.set(ip, f);
+  return { ok: false, msg: 'Senha incorreta' };
+}
+
+/* ---------------- HTTP ---------------- */
+const PAGES = {};
+function page(name) {
+  if (!PAGES[name] || !process.pkg) PAGES[name] = fs.readFileSync(path.join(ASSETS, 'public', name));
+  return PAGES[name];
+}
+function body(req) {
+  return new Promise(res => { let b = ''; req.on('data', d => { b += d; if (b.length > 1e6) req.destroy(); }); req.on('end', () => { try { res(JSON.parse(b || '{}')); } catch { res({}); } }); });
+}
+function json(res, obj, code = 200) { const b = Buffer.from(JSON.stringify(obj)); res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': b.length, 'Cache-Control': 'no-store' }); res.end(b); }
+function serveVideo(req, res, code) {
+  const f = FILES.get(code);
+  if (!f || f.kind === 'rps') { res.writeHead(404); return res.end(); }
+  if (f.remote) return proxyRemoteVideo(req, res, code);
+  fs.stat(f.path, (err, st) => {
+    if (err) { res.writeHead(404); return res.end(); }
+    const type = MIME[f.ext] || 'application/octet-stream', size = st.size, range = req.headers.range;
+    if (range) {
+      const m = /bytes=(\d*)-(\d*)/.exec(range); let start = m && m[1] ? +m[1] : 0, end = m && m[2] ? +m[2] : size - 1;
+      if (m && !m[1] && m[2]) { start = size - +m[2]; end = size - 1; }
+      if (start >= size || end >= size || start > end) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
+      res.writeHead(206, { 'Content-Type': type, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' });
+      fs.createReadStream(f.path, { start, end }).pipe(res);
+    } else {
+      res.writeHead(200, { 'Content-Type': type, 'Content-Length': size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' });
+      fs.createReadStream(f.path).pipe(res);
+    }
+  });
+}
+const server = http.createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://x'), p = u.pathname;
+  try {
+    if (req.method === 'GET') {
+      if (p === '/api/explore-top') { // mais cantadas e favoritos da galera
+        const plays = Object.entries(STATS.plays || {}).sort((a, b) => b[1] - a[1]).slice(0, 150);
+        const fc = {}; for (const r of Object.values(FAV)) for (const it of r.items || []) if (it.code) fc[it.code] = (fc[it.code] || 0) + 1;
+        const favs = Object.entries(fc).sort((a, b) => b[1] - a[1]).slice(0, 150);
+        return json(res, { ok: true, plays, favs });
+      }
+      if (p === '/api/state-ping') return json(res, { karaoke: true, version: VERSION, title: CFG.title, android: IS_ANDROID });
+      if (p === '/' || p === '/tv') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(page('tv.html')); }
+      if (p === '/m' || p === '/m/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(page('m.html')); }
+      if (p === '/api/catalog') {
+        const gz = /gzip/.test(req.headers['accept-encoding'] || '');
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(gz ? { 'Content-Encoding': 'gzip' } : {}) });
+        return res.end(gz ? catGz : catJSON);
+      }
+      if (p === '/api/files') { if (Date.now() - lastScan > 120000) scanVideos(); res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); const o = JSON.parse(filesJSON); o.v = filesV; o.yt = ytKnownCodes(); return res.end(JSON.stringify(o)); }
+      if (p === '/api/state') return json(res, publicState());
+      if (p === '/api/qr.svg') { res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' }); return res.end(qrSvg(phoneUrl())); }
+      if (p === '/api/fav') return json(res, { ok: true, items: favList(u.searchParams.get('name')) });
+      if (p === '/api/preview') { // prévia no celular: vídeo da pasta ou versão do YouTube
+        const code = String(u.searchParams.get('code') || '').replace(/\D/g, '').slice(-5).padStart(5, '0'), f = FILES.get(code);
+        if (f && f.kind === 'video' && !BAD.local[code]) return json(res, { ok: true, type: 'local', url: '/video/' + code });
+        if (!CAT.get(code)) return json(res, { ok: false, msg: 'Código não encontrado' });
+        if (!ytFallbackOn() && !sharedFor(code) && !(YTC[code] && YTC[code].ids && YTC[code].ids.length)) return json(res, { ok: false, msg: 'Sem prévia: não tem vídeo na pasta nem versão do YouTube' });
+        const y = await ytForCode(code); return json(res, y.ids && y.ids.length ? { ok: true, type: 'yt', id: y.ids[0].id } : { ok: false, msg: y.error || 'Sem prévia' });
+      }
+      if (p === '/api/yt') return json(res, await ytSearch(String(u.searchParams.get('q') || '').slice(0, 120)));
+      if ((p === '/api/config' || p === '/api/browse') && !isLocal(req)) return json(res, { ok: false, msg: 'Só no computador do karaokê' }, 403);
+      if (p === '/api/config') return json(res, { ...CFG, authSalt: undefined, youtubeApiKey: CFG.youtubeApiKey ? '••••' + CFG.youtubeApiKey.slice(-4) : '', githubToken: CFG.githubToken ? '••••' + CFG.githubToken.slice(-4) : '', catalogFound: catSource, catalogSize: CAT.size, catalogFiles: CAT_FILES, counts: counts(), android: IS_ANDROID, remote: { active: remoteActive(), base: REMOTE.base, msg: REMOTE.msg }, learn: learnStatus(), bad: badCounts(), dirs: DIRSTAT, base: BASE, version: VERSION, update: UPD });
+      if (p === '/api/browse') return json(res, await browse(u.searchParams.get('path') || '', u.searchParams.get('mode') || 'dir'));
+      if (p.startsWith('/video/')) return serveVideo(req, res, p.slice(7, 12));
+      if (p === '/api/events') {
+        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+        res.write('retry: 2000\n\n');
+        const c = { res, tv: u.searchParams.get('tv') === '1' }; clients.add(c); send(res, publicState());
+        req.on('close', () => clients.delete(c)); return;
+      }
+      if (p === '/favicon.ico') { res.writeHead(204); return res.end(); }
+    }
+    if (req.method === 'POST') {
+      const b = await body(req);
+      if (p === '/api/quit' && !isLocal(req)) {
+        // desligar pelo celular: só com senha configurada e digitada de novo nesta hora
+        if (!CFG.pin) return json(res, { ok: false, msg: 'Configure uma senha na TV para poder desligar pelo celular' }, 403);
+        const a = await auth(req, { pin: b.pin });
+        if (!a.ok) return json(res, { ok: false, msg: a.msg || 'Senha incorreta' }, 403);
+        log('Desligado pelo celular (' + req.socket.remoteAddress + ')'); json(res, { ok: true }); setTimeout(quitAll, 300); return;
+      }
+      if (['/api/config', '/api/rescan', '/api/update', '/api/quit', '/api/learn', '/api/naogostei-reset', '/api/share', '/api/remote-scan'].includes(p) && !isLocal(req)) return json(res, { ok: false, msg: 'Só no computador do karaokê' }, 403);
+      if (p === '/api/auth') return json(res, await auth(req, b));
+      if ((p === '/api/cmd' || p === '/api/ended') && !canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Comandos protegidos por senha' }, 403);
+      if (p === '/api/reserve') return json(res, await reserveLocal(b.code, b.by, b.cid));
+      if (p === '/api/random') return json(res, await reserveRandom(b.by, b.cid));
+      if (p === '/api/fav') return json(res, favOp(b));
+      if (p === '/api/remove-own') {
+        const i = S.queue.findIndex(q => q.id === b.id);
+        if (i < 0) return json(res, { ok: false, msg: 'Essa música já não está na fila' });
+        const q = S.queue[i];
+        if (!(q.owner && q.owner === String(b.cid || '')) && !canControl(req, b)) return json(res, { ok: false, msg: 'Só quem reservou (ou quem tem a senha) pode remover' }, 403);
+        S.queue.splice(i, 1); broadcastState(); return json(res, { ok: true, msg: `Removida: ${label(q)}` });
+      }
+      if (p === '/api/reserve-yt') return json(res, await reserveYt(b));
+      if (p === '/api/cmd' && b.cmd === 'dislike') return json(res, await dislike());
+      if (p === '/api/cmd' && b.cmd === 'versions') return json(res, await versionsFor());
+      if (p === '/api/cmd' && b.cmd === 'swap') return json(res, swapVersion(b.arg?.cur, b.arg?.yt, b.arg));
+      if (p === '/api/cmd' && b.cmd === 'swapCancel') return json(res, swapCancel(b.arg?.cur));
+      if (p === '/api/cmd' && b.cmd === 'swapResume') { S.paused = false; broadcastState(); return json(res, { ok: true }); }
+      if (p === '/api/cmd') return json(res, { ok: command(b.cmd, b.arg) });
+      if (p === '/api/learn') {
+        if (b.task != null) return json(res, { ...(await setLearnTask(!!b.task)), learn: learnStatus() });
+        if (b.run) { const r = learn(true); if (b.wait) return json(res, { ...(await r), learn: learnStatus() }); return json(res, { ok: true, msg: 'Aprendendo… acompanhe aqui', learn: { ...learnStatus(), running: true } }); }
+        if (b.scheduled) { learn(false); return json(res, { ok: true }); }
+        return json(res, { ok: true, learn: learnStatus() });
+      }
+      if (p === '/api/remote-scan') { CFG.remoteServer = String(b.remoteServer || '').trim(); saveCfg(); REMOTE.base = ''; await remoteDiscover(); return json(res, { ok: !!REMOTE.files.size, msg: REMOTE.msg }); }
+      if (p === '/api/share') return json(res, { ...(await shareYoutube()), learn: learnStatus() });
+      if (p === '/api/naogostei-reset') { BAD = { yt: {}, local: {} }; saveBad(); return json(res, { ok: true, bad: badCounts() }); }
+      if (p === '/api/ended') {
+        if (S.current && S.current.id === b.id) {
+          const c = S.current;
+          if (b.error && c.type === 'yt' && c.alts && c.alts.indexOf(c.yt) + 1 < c.alts.length) {
+            const next = c.alts[c.alts.indexOf(c.yt) + 1];
+            if (c.code && YTC[c.code]) { YTC[c.code].ids = YTC[c.code].ids.filter(x => x.id !== c.yt); saveYtc(); } // descarta a versão que falhou
+            log(`YouTube: ${c.code || ''} ${c.yt} falhou (${b.error}); tentando ${next}`);
+            toastAll('Essa versão do YouTube não toca aqui — tentando outra…');
+            S.current = { ...c, id: uid(), yt: next }; broadcastState(); return json(res, { ok: true });
+          }
+          if (b.error && c.type === 'yt' && c.code && YTC[c.code]) { delete YTC[c.code]; saveYtc(); } // todas falharam: busca de novo na próxima vez
+          if (b.error) toastAll(`Não foi possível tocar ${label(S.current)}: ${b.error}`, 'err');
+          nextAfterSong();
+        }
+        return json(res, { ok: true });
+      }
+      if (p === '/api/quit') { json(res, { ok: true }); setTimeout(quitAll, 300); return; }
+      if (p === '/api/update') {
+        if (b.install && UPD.state === 'ready') { if (S.current) return json(res, { ok: false, update: UPD, version: VERSION, msg: 'Espere a música terminar para instalar.' }); tryApplyUpdate(true); return json(res, { ok: true, installing: true, update: UPD, version: VERSION }); }
+        await checkUpdate(true); return json(res, { ok: true, update: UPD, version: VERSION });
+      }
+      if (p === '/api/rescan') { await scanVideos(); loadCatalog(true); broadcastState(); return json(res, { ok: true, counts: counts(), catalog: CAT.size }); }
+      if (p === '/api/config') {
+        for (const k of ['title', 'catalogPath', 'lanIp']) if (typeof b[k] === 'string') CFG[k] = b[k].trim().replace(/^"|"$/g, '');
+        if (Array.isArray(b.videoDirs)) CFG.videoDirs = [...new Set(b.videoDirs.map(d => { d = String(d).trim().replace(/^"|"$/g, ''); return d.length > 3 ? d.replace(/[\\/]+$/, '') : d; }).filter(Boolean))];
+        if (typeof b.autoUpdate === 'boolean') { CFG.autoUpdate = b.autoUpdate; if (CFG.autoUpdate) setTimeout(() => checkUpdate(false), 1000); }
+        if (typeof b.youtubeApiKey === 'string' && !b.youtubeApiKey.startsWith('••••')) CFG.youtubeApiKey = b.youtubeApiKey.trim();
+        if (typeof b.resetTom === 'boolean') CFG.resetTom = b.resetTom;
+        if (typeof b.pin === 'string') CFG.pin = b.pin.trim().slice(0, 20);
+        if (typeof b.fairQueue === 'boolean') CFG.fairQueue = b.fairQueue;
+        if (typeof b.ytFallback === 'boolean') CFG.ytFallback = b.ytFallback;
+        if (b.onlyIp && typeof b.lanIp === 'string') { CFG.lanIp = b.lanIp.trim(); saveCfg(); broadcastState(); return json(res, { ok: true }); } // app do celular: IP mudou
+        if (typeof b.remoteServer === 'string' && b.remoteServer.trim() !== CFG.remoteServer) { CFG.remoteServer = b.remoteServer.trim(); REMOTE.base = ''; REMOTE.files = new Map(); setTimeout(remoteDiscover, 300); }
+        if (b.audioDelayMs != null) CFG.audioDelayMs = Math.max(0, Math.min(2000, Math.round(+b.audioDelayMs || 0)));
+        if (typeof b.learn === 'boolean') CFG.learn = b.learn;
+        if (typeof b.tvName === 'string') CFG.tvName = b.tvName.trim().slice(0, 24) || 'TV';
+        if (typeof b.githubToken === 'string' && !b.githubToken.startsWith('••••')) CFG.githubToken = b.githubToken.trim();
+        if (typeof b.learnTime === 'string' && /^\d{1,2}:\d{2}$/.test(b.learnTime) && b.learnTime !== CFG.learnTime) { CFG.learnTime = b.learnTime; if (LEARN_TASK_ON) setTimeout(() => setLearnTask(true), 500); } // muda o horário da tarefa do Windows também
+        if (['auto', '16:9', '4:3', '21:9'].includes(b.screenFormat)) CFG.screenFormat = b.screenFormat;
+        if (['contain', 'stretchOld', 'zoomOld', 'fill'].includes(b.videoFit)) CFG.videoFit = b.videoFit;
+        if (typeof b.extraCatalog === 'boolean') { CFG.extraCatalog = b.extraCatalog; if (b.extraCatalog) setTimeout(syncExtraCatalog, 500); }
+        if (b.gapSeconds != null) CFG.gapSeconds = Math.max(0, Math.min(300, Math.round(+b.gapSeconds || 0)));
+        if (b.volume != null) CFG.volume = Math.max(0, Math.min(100, +b.volume || 0));
+        saveCfg(); await scanVideos(); loadCatalog(true); broadcastState();
+        return json(res, { ok: true, counts: counts(), catalog: CAT.size, catalogFound: catSource });
+      }
+    }
+    res.writeHead(404); res.end('não encontrado');
+  } catch (e) { log('Erro:', e); try { json(res, { ok: false, msg: e.message }, 500); } catch {} }
+});
+
+/* ---------------- navegador de pastas ---------------- */
+const VID_RE = /\d+\.(mp4|m4v|webm|mov|mkv|ogv|avi|mpg|mpeg|wmv|vob|rps)$/i;
+async function browse(p, mode) {
+  if (!p) {
+    const roots = [];
+    if (process.platform === 'win32') {
+      for (let c = 67; c <= 90; c++) { const d = String.fromCharCode(c) + ':\\'; try { fs.accessSync(d); roots.push({ name: d, path: d }); } catch {} }
+      const h = os.homedir();
+      for (const [n, sub] of [['Área de Trabalho', 'Desktop'], ['Vídeos', 'Videos'], ['Músicas', 'Music'], ['Downloads', 'Downloads'], ['Documentos', 'Documents']]) {
+        const d = path.join(h, sub); try { if (fs.statSync(d).isDirectory()) roots.push({ name: n, path: d }); } catch {}
+      }
+    } else roots.push({ name: '/', path: '/' }, { name: 'Pasta pessoal', path: os.homedir() });
+    for (const d of CFG.videoDirs) roots.push({ name: '★ ' + d, path: d });
+    return { ok: true, path: '', parent: null, dirs: roots, files: [], videos: 0 };
+  }
+  let ents;
+  try { ents = await fsp.readdir(p, { withFileTypes: true }); }
+  catch (e) { return { ok: false, msg: 'Não consegui abrir: ' + e.message, path: p, parent: parentOf(p), dirs: [], files: [], videos: 0 }; }
+  const dirs = [], files = []; let videos = 0;
+  for (const e of ents) {
+    let isDir = e.isDirectory(), isFile = e.isFile();
+    if (e.isSymbolicLink()) { try { const st = fs.statSync(path.join(p, e.name)); isDir = st.isDirectory(); isFile = st.isFile(); } catch {} }
+    if (isDir) { if (!/^(\$|System Volume Information$|Recovery$|Config\.Msi$)/i.test(e.name) && !e.name.startsWith('.')) dirs.push({ name: e.name, path: path.join(p, e.name) }); }
+    else if (isFile) { if (VID_RE.test(e.name)) videos++; else if (mode === 'file' && /\.ini$/i.test(e.name)) files.push({ name: e.name, path: path.join(p, e.name) }); }
+  }
+  const coll = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
+  dirs.sort((a, b) => coll.compare(a.name, b.name)); files.sort((a, b) => (/dados_ct/i.test(b.name) - /dados_ct/i.test(a.name)) || coll.compare(a.name, b.name));
+  return { ok: true, path: p, parent: parentOf(p), dirs, files, videos };
+}
+function parentOf(p) { const d = path.dirname(p); return d === p ? '' : d; }
+
+/* ---------------- atualização automática (GitHub Releases) ---------------- */
+let UPD = { state: 'idle', latest: '', msg: '', checkedAt: 0 };
+const NEW_EXE = () => process.execPath.replace(/\.exe$/i, '') + '.new.exe';
+const OLD_EXE = () => process.execPath.replace(/\.exe$/i, '') + '.old.exe';
+function cmpVer(a, b) { const x = String(a).split('.').map(n => +n || 0), y = String(b).split('.').map(n => +n || 0); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; }
+function download(url, dest, redirects = 6) {
+  return new Promise((res, rej) => {
+    https.get(url, { headers: { 'User-Agent': 'Karaoke-Local/' + VERSION, Accept: 'application/octet-stream' } }, r => {
+      if ([301, 302, 303, 307, 308].includes(r.statusCode) && r.headers.location) { r.resume(); if (!redirects) return rej(new Error('redirecionamentos demais')); return download(new URL(r.headers.location, url).href, dest, redirects - 1).then(res, rej); }
+      if (r.statusCode !== 200) { r.resume(); return rej(new Error('HTTP ' + r.statusCode)); }
+      const tmp = dest + '.part', w = fs.createWriteStream(tmp);
+      r.pipe(w); r.on('error', rej); w.on('error', rej);
+      w.on('finish', () => w.close(() => { try { fs.renameSync(tmp, dest); res(fs.statSync(dest).size); } catch (e) { rej(e); } }));
+    }).on('error', rej);
+  });
+}
+let checking = false;
+/* Se o repositório mudar de dono ou de nome, o GitHub redireciona: aprende o endereço novo e passa a usá-lo */
+async function learnRepo() {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(CFG.updateRepo || '')) return;
+  try {
+    const j = await getJSON(`https://api.github.com/repos/${CFG.updateRepo}`);
+    if (j && j.full_name && j.full_name.toLowerCase() !== CFG.updateRepo.toLowerCase() && /^[\w.-]+\/karaoke[\w.-]*$/i.test(j.full_name)) {
+      log(`Repositório mudou de endereço: ${CFG.updateRepo} → ${j.full_name}`); CFG.updateRepo = j.full_name; saveCfg();
+    }
+  } catch (e) { log('Repositório:', e.message); }
+}
+async function checkUpdate(manual) {
+  if (checking || UPD.state === 'restart' || UPD.state === 'restarting') return; if (!manual && !CFG.autoUpdate) return;
+  if (IS_ANDROID) { UPD = { ...UPD, state: 'off', msg: 'No celular, o app avisa quando tem versão nova (baixar o .apk).' }; return; }
+  if (!process.pkg || process.platform !== 'win32') { UPD = { ...UPD, state: 'off', msg: process.pkg ? `No Mac/Linux, baixe a versão nova em github.com/${CFG.updateRepo}/releases` : 'A atualização automática funciona só no Karaoke.exe do Windows.' }; return; }
+  if (!/^[\w.-]+\/[\w.-]+$/.test(CFG.updateRepo || '')) { UPD = { ...UPD, state: 'off', msg: 'Repositório de atualização não configurado.' }; return; }
+  checking = true;
+  try {
+    await learnRepo();
+    const rel = await getJSON(`https://api.github.com/repos/${CFG.updateRepo}/releases/latest`);
+    const latest = String(rel.tag_name || '').replace(/^v/i, '');
+    UPD.checkedAt = Date.now(); UPD.latest = latest;
+    if (!latest || cmpVer(latest, VERSION) <= 0) { UPD = { ...UPD, state: 'uptodate', msg: `Você já está na versão mais nova (${VERSION}).` }; return; }
+    const asset = (rel.assets || []).find(a => /\.exe$/i.test(a.name));
+    if (!asset) { UPD = { ...UPD, state: 'error', msg: `A versão ${latest} não tem o .exe publicado.` }; return; }
+    if (UPD.state === 'ready' && UPD.readyVer === latest && fs.existsSync(NEW_EXE())) return;
+    UPD = { ...UPD, state: 'downloading', msg: `Baixando a versão ${latest}…` }; log(UPD.msg);
+    const size = await download(asset.browser_download_url, NEW_EXE());
+    if (asset.size && size !== asset.size) { try { fs.rmSync(NEW_EXE(), { force: true }); } catch {} throw new Error('download incompleto'); }
+    UPD = { ...UPD, state: 'ready', readyVer: latest, msg: `Versão ${latest} baixada — instala sozinha quando nada estiver tocando.` }; log(UPD.msg);
+    toastAll(`Nova versão ${latest} baixada. Ela será instalada quando a fila terminar.`, 'ok');
+    tryApplyUpdate();
+  } catch (e) { UPD = { ...UPD, state: 'error', msg: 'Não consegui verificar a atualização: ' + e.message }; if (manual) log(UPD.msg); }
+  finally { checking = false; }
+}
+function tryApplyUpdate(force) {
+  if (UPD.state !== 'ready' || S.current || (S.queue.length && !force) || (S.waitUntil && !force)) return;
+  const exe = process.execPath, old = OLD_EXE(), nw = NEW_EXE();
+  try { fs.rmSync(old, { force: true }); } catch {}
+  try { fs.renameSync(exe, old); fs.renameSync(nw, exe); }
+  catch (e) { try { if (!fs.existsSync(exe) && fs.existsSync(old)) fs.renameSync(old, exe); } catch {} UPD = { ...UPD, state: 'error', msg: 'Não consegui instalar a atualização: ' + e.message }; log(UPD.msg); return; }
+  log(`Instalando a versão ${UPD.readyVer} e reiniciando…`);
+  toastAll(`Atualizando para a versão ${UPD.readyVer}…`, 'ok');
+  UPD = { ...UPD, state: 'restarting' }; // evita instalar de novo enquanto reinicia
+  setTimeout(() => relaunch(exe).catch(e => log('Erro ao reiniciar:', e)), 800);
+}
+/* Reinício depois de atualizar: o programa antigo para de atender, abre o novo e SÓ fecha quando o novo responder.
+   1º pelo Agendador de Tarefas do Windows (o novo nasce independente deste), depois Start-Process, depois direto.
+   Se nada funcionar, este volta a atender e avisa para fechar e abrir. */
+const RESTART_TASK = 'Karaoke - reiniciar';
+function newIsUp() {
+  return new Promise(res => {
+    const rq = http.get({ host: '127.0.0.1', port: CFG.port, path: '/api/config', timeout: 1500 }, r => {
+      let b = ''; r.setEncoding('utf8'); r.on('data', d => b += d); r.on('end', () => { try { res(JSON.parse(b).version !== VERSION); } catch { res(false); } }); });
+    rq.on('error', () => res(false)); rq.on('timeout', () => { rq.destroy(); res(false); });
+  });
+}
+async function waitNew(ms) { const end = Date.now() + ms; while (Date.now() < end) { if (await newIsUp()) return true; await new Promise(r => setTimeout(r, 1000)); } return false; }
+async function relaunch(exe) {
+  const q = v => "'" + String(v).replace(/'/g, "''") + "'";
+  await new Promise(r => { server.close(() => r()); for (const c of clients) try { c.res.end(); } catch {} setTimeout(r, 2500); });
+  log('Servidor antigo parou de atender; abrindo a versão nova…');
+  const ways = [
+    ['agendador de tarefas', () => psRun(`$a = New-ScheduledTaskAction -Execute ${q(exe)} -Argument '--restarted' -WorkingDirectory ${q(BASE)};`
+      + ` $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew;`
+      + ` Register-ScheduledTask -TaskName '${RESTART_TASK}' -Action $a -Settings $s -Force | Out-Null; Start-ScheduledTask -TaskName '${RESTART_TASK}'`)],
+    ['Start-Process', () => psRun(`Start-Process -FilePath ${q(exe)} -ArgumentList '--restarted' -WorkingDirectory ${q(BASE)}`)],
+    ['direto', async () => { try { const ch = spawn(exe, ['--restarted'], { detached: true, stdio: 'ignore', cwd: BASE }); ch.unref(); return { ok: true }; } catch (e) { return { ok: false, out: e.message }; } }],
+  ];
+  for (const [name, run] of ways) {
+    const r = await run();
+    log(`Reinício (${name}): ${r.ok ? 'comando aceito' : 'falhou — ' + String(r.out || '').slice(0, 300)}`);
+    if (!r.ok) continue;
+    if (await waitNew(25000)) { log(`A versão nova respondeu (${name}). Encerrando a antiga.`); setTimeout(() => process.exit(0), 300); return; }
+    log(`A versão nova não respondeu em 25 s (${name}).`);
+  }
+  log('Não consegui abrir a versão nova sozinho. Voltando a atender com esta; a nova abre na próxima vez que o programa for aberto.');
+  UPD = { ...UPD, state: 'restart', msg: `Versão ${UPD.readyVer} instalada — feche e abra o karaokê para usar` };
+  server.listen(CFG.port, '0.0.0.0');
+  setTimeout(() => toastAll(UPD.msg, 'err'), 4000);
+}
+function cleanupOld(n = 0) { if (!process.pkg) return; try { fs.rmSync(OLD_EXE(), { force: true }); fs.rmSync(NEW_EXE() + '.part', { force: true }); } catch { if (n < 10) setTimeout(() => cleanupOld(n + 1), 3000); } }
+
+/* ---------------- início ---------------- */
+function guessVideoDir() {
+  if (CFG.videoDirs.length) return;
+  const tries = [BASE, path.join(BASE, 'Musicas'), path.join(BASE, 'Músicas'), path.join(BASE, 'Videos'), path.join(BASE, 'Vídeos')];
+  for (const d of tries) { try { if (fs.readdirSync(d).some(n => /\d+\.(mp4|rps|mkv|webm|avi)$/i.test(n))) { CFG.videoDirs = [d]; saveCfg(); return; } } catch {} }
+}
+let browserPid = 0;
+function quitAll() {
+  if (IS_ANDROID) { broadcast({ type: 'cmd', cmd: 'androidExit' }); return; } // o app fecha a si mesmo
+  log('Fechando o karaokê…');
+  const done = () => { server.close(); setTimeout(() => process.exit(0), 200); };
+  if (process.platform === 'win32') {
+    const dir = path.join(process.env.LOCALAPPDATA || BASE, 'KaraokeTV').replace(/'/g, "''");
+    // fecha só o navegador do karaokê (perfil KaraokeTV), sem mexer no Chrome/Edge normal
+    const ps = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${dir}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
+    const k = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { stdio: 'ignore', windowsHide: true });
+    k.on('exit', done); k.on('error', () => { if (browserPid) spawn('taskkill', ['/PID', String(browserPid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }).on('exit', done); else done(); });
+    setTimeout(done, 6000);
+  } else done();
+}
+function openBrowserUnix() {
+  const url = `http://localhost:${CFG.port}/`, prof = path.join(os.homedir(), '.karaoke-tv');
+  const flags = [`--user-data-dir=${prof}`, '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check', CFG.kiosk ? '--kiosk' : '--start-fullscreen', url];
+  if (process.platform === 'darwin') {
+    const apps = ['/Applications/Google Chrome.app', '/Applications/Microsoft Edge.app', '/Applications/Chromium.app', path.join(os.homedir(), 'Applications/Google Chrome.app')];
+    const app = apps.find(a => { try { return fs.statSync(a).isDirectory(); } catch { return false; } });
+    const ch = app ? spawn('open', ['-na', app, '--args', ...flags], { detached: true, stdio: 'ignore' }) : spawn('open', [url], { detached: true, stdio: 'ignore' });
+    ch.on('error', () => {}); ch.unref(); return;
+  }
+  const tryRun = list => { if (!list.length) { const x = spawn('xdg-open', [url], { detached: true, stdio: 'ignore' }); x.on('error', () => {}); x.unref(); return; }
+    const ch = spawn(list[0], flags, { detached: true, stdio: 'ignore' }); ch.on('error', () => tryRun(list.slice(1))); ch.unref(); };
+  tryRun(['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge']);
+}
+function openBrowser() {
+  if (!CFG.openBrowser || IS_ANDROID) return;
+  if (process.platform !== 'win32') return openBrowserUnix();
+  const L = process.env.LOCALAPPDATA || '', PF = process.env.ProgramFiles || 'C:\\Program Files', PF86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+  const cands = [path.join(PF, 'Google\\Chrome\\Application\\chrome.exe'), path.join(PF86, 'Google\\Chrome\\Application\\chrome.exe'), path.join(L, 'Google\\Chrome\\Application\\chrome.exe'),
+    path.join(PF86, 'Microsoft\\Edge\\Application\\msedge.exe'), path.join(PF, 'Microsoft\\Edge\\Application\\msedge.exe')];
+  const exe = cands.find(f => { try { return fs.statSync(f).isFile(); } catch { return false; } });
+  const url = `http://localhost:${CFG.port}/`;
+  if (!exe) { spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore' }).unref(); return; }
+  const args = [`--user-data-dir=${path.join(L || BASE, 'KaraokeTV')}`, '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check',
+    '--disable-features=Translate,TranslateUI', '--overscroll-history-navigation=0', '--disable-pinch'];
+  args.push(CFG.kiosk ? '--kiosk' : '--start-fullscreen', url);
+  const ch = spawn(exe, args, { detached: true, stdio: 'ignore' }); ch.unref(); browserPid = ch.pid;
+}
+guessVideoDir();
+if (CFG.extraCatalog !== false) seedBundled();
+loadRitmos();
+loadShared();
+loadCatalog(true);
+saveCfg();
+let listenTries = 0;
+server.on('error', e => {
+  if (e.code === 'EADDRINUSE') {
+    if (RESTARTED && listenTries++ < 20) { setTimeout(() => server.listen(CFG.port, '0.0.0.0'), 1000); return; }
+    if (RESTARTED) { log(`Porta ${CFG.port} ainda ocupada após atualizar — outra cópia já está rodando. Encerrando esta.`); setTimeout(() => process.exit(0), 300); return; }
+    log(`A porta ${CFG.port} já está em uso — o karaokê provavelmente já está aberto. Abrindo a tela…`); openBrowser(); setTimeout(() => process.exit(0), 1500);
+  } else { log('Erro no servidor:', e.message); }
+});
+if (LEARN_MODE) runLearnCli(); else server.listen(CFG.port, '0.0.0.0');
+async function runLearnCli() {
+  log('Tarefa agendada: aprender YouTube');
+  // se o karaokê estiver aberto, pede para ele mesmo fazer (assim não disputam os arquivos)
+  const viaServer = await new Promise(res => { const rq = http.request({ host: '127.0.0.1', port: CFG.port, path: '/api/learn', method: 'POST', headers: { 'Content-Type': 'application/json' } },
+    r => { r.resume(); res(r.statusCode === 200); }); rq.on('error', () => res(false)); rq.setTimeout(5000, () => { rq.destroy(); res(false); }); rq.end('{"scheduled":true}'); });
+  if (viaServer) { log('O karaokê está aberto; ele mesmo vai aprender.'); return setTimeout(() => process.exit(0), 300); }
+  await syncExtraCatalog(); await scanVideos(); loadCatalog(true);
+  await learn(false); setTimeout(() => process.exit(0), 500);
+}
+let started = false;
+server.on('listening', async () => {
+  if (started) { log('Servidor voltou a atender.'); return; } started = true;
+  if (RESTARTED) psRun(`Unregister-ScheduledTask -TaskName '${RESTART_TASK}' -Confirm:$false -ErrorAction SilentlyContinue`);
+  console.log('\n  ==============================================');
+  console.log(`   ${CFG.title} ${VERSION} — servidor ligado`);
+  console.log(`   TV:       http://localhost:${CFG.port}/`);
+  console.log(`   Celular:  ${phoneUrl()}`);
+  console.log('   Deixe esta janela aberta enquanto usa o karaokê.');
+  console.log('  ==============================================\n');
+  await scanVideos();
+  if (!RESTARTED) openBrowser(); else log(`Atualizado para a versão ${VERSION}.`);
+  cleanupOld();
+  setTimeout(() => checkUpdate(false), 60000);
+  setInterval(() => checkUpdate(false), 6 * 3600000);
+  setInterval(tryApplyUpdate, 60000);
+  setInterval(() => { if (loadCatalog(false)) broadcastState(); }, 30000);
+  setInterval(() => scanVideos(), 300000);
+  setTimeout(() => learnRepo().then(syncExtraCatalog), 20000); setInterval(() => learnRepo().then(syncExtraCatalog), 12 * 3600000);
+  if (remoteActive()) { setTimeout(remoteDiscover, 2000); setInterval(() => { if (REMOTE.base && REMOTE.fails < 3) remoteRefresh(); else remoteDiscover(); }, 60000); }
+  if (CFG.githubToken) { setTimeout(shareYoutube, 90000); setInterval(shareYoutube, 12 * 3600000); }
+  checkLearnTask();
+  setInterval(() => { const d = new Date(); if (CFG.learn !== false && d.getHours() * 60 + d.getMinutes() >= learnMinutes() && LEARN.lastDay !== today()) learn(false); }, 60000);
+  setInterval(() => { for (const c of clients) try { c.res.write(': ping\n\n'); } catch {} }, 20000);
+});

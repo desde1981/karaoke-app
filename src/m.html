@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#0b0820">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Karaokê · controle</title>
+<style>
+:root{--bg:#0b0820;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.12);--ink:#f4f3ff;--muted:#a9a6d6;--dim:#6f6ca3;--pink:#ff3d8b;--cyan:#3de0ff;--violet:#8a5cff;--ok:#3dffa8;--err:#ff5a6e;--warn:#ffcf5a}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100%}
+body{background:radial-gradient(120% 60% at 0% 0%,rgba(255,61,139,.22),transparent 60%),radial-gradient(120% 60% at 100% 10%,rgba(138,92,255,.25),transparent 60%),var(--bg);background-attachment:fixed;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.hidden{display:none!important}
+header{position:sticky;top:0;z-index:5;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:rgba(11,8,32,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{font-weight:800;font-size:20px;background:linear-gradient(90deg,#fff,var(--cyan) 50%,var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);display:inline-block;margin-right:6px}
+.dot.off{background:var(--err);box-shadow:0 0 8px var(--err)}
+.name{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.name input{width:110px;font:inherit;font-size:14px;color:var(--ink);background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:10px;padding:6px 9px;outline:none}
+.now{margin:12px 16px 0;padding:14px;border-radius:18px;background:linear-gradient(135deg,rgba(255,61,139,.18),rgba(138,92,255,.14));border:1px solid rgba(255,61,139,.3)}
+.nowL{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--pink);font-weight:700}
+.nowT{font-size:18px;font-weight:750;margin-top:3px;line-height:1.2}
+.nowA{font-size:14px;color:var(--cyan);margin-top:2px}
+.lockBar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.lockBar button{font:inherit;font-size:12.5px;font-weight:700;color:var(--ink);padding:6px 10px;border-radius:99px;border:1px solid var(--line);background:rgba(0,0,0,.25)}
+.locked .ctrls button{opacity:.45}
+.modal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(5,3,18,.7);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:20px}
+.modal .card{width:min(340px,100%);padding:20px;border-radius:20px;background:#18123a;border:1px solid var(--line)}
+.modal h3{font-size:18px;margin-bottom:6px}.modal p{font-size:13px;color:var(--muted);margin-bottom:12px}
+.modal input{width:100%;font:inherit;font-size:24px;letter-spacing:.3em;text-align:center;color:var(--ink);background:rgba(0,0,0,.35);border:1.5px solid rgba(61,224,255,.45);border-radius:14px;padding:12px;outline:none}
+.modal .row{display:flex;gap:8px;margin-top:14px}.modal .row .btn{flex:1}
+.pv{display:inline-block;font:inherit;font-size:11px;font-weight:600;color:var(--cyan);background:rgba(61,224,255,.1);border:1px solid rgba(61,224,255,.35);border-radius:99px;padding:3px 9px;margin-top:5px;white-space:nowrap}
+.modal .err{color:var(--err);font-size:13px;min-height:18px;margin-top:8px;text-align:center}
+.ctrls{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px}
+.ctrls button{font:inherit;font-size:17px;min-width:0;color:var(--ink);background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:12px;height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.ctrls button small{font-size:9px;white-space:nowrap;color:var(--muted);margin-top:3px}
+.ctrls button:active{transform:scale(.95);background:rgba(255,255,255,.12)}
+.ctrls button:disabled{opacity:.35}
+.vals{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:8px}
+main{padding:14px 16px}
+.view{animation:fade .2s}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+.digits{display:flex;justify-content:center;gap:8px;margin:6px 0 10px}
+.digits b{width:15vw;max-width:62px;height:19vw;max-height:78px;display:grid;place-items:center;font-size:min(11vw,46px);font-weight:700;border-radius:14px;background:rgba(0,0,0,.3);border:2px solid rgba(255,255,255,.1);font-variant-numeric:tabular-nums}
+.digits b.on{border-color:var(--cyan);box-shadow:0 0 14px rgba(61,224,255,.3)}
+.digits b.z{color:rgba(255,255,255,.2);border-color:rgba(61,224,255,.25)}
+.digits b.cur{border-color:rgba(255,61,139,.7)}
+.prev{text-align:center;min-height:74px;padding:4px 8px}
+.prev .t{font-size:19px;font-weight:750}.prev .a{font-size:14px;color:var(--cyan);margin-top:2px}.prev .s{font-size:13px;margin-top:6px;font-weight:600}
+.prev .h{color:var(--dim);font-size:14px;padding-top:18px}
+.st-ok{color:var(--ok)}.st-err{color:var(--err)}.st-rps{color:var(--warn)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}
+.pad button{font:inherit;font-size:28px;font-weight:650;color:var(--ink);height:64px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.pad button:active{background:rgba(255,255,255,.16);transform:scale(.97)}
+.pad .go{background:linear-gradient(135deg,var(--pink),var(--violet));border:0;font-size:22px}
+.search{display:flex;gap:8px}
+.search input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,.35);border:1.5px solid rgba(61,224,255,.4);border-radius:14px;padding:12px 14px;outline:none}
+.search input:focus{border-color:var(--cyan)}
+.btn{font:inherit;font-size:15px;font-weight:700;color:#fff;border:0;border-radius:14px;padding:12px 16px;background:linear-gradient(135deg,var(--pink),var(--violet));white-space:nowrap}
+.btn.sec{background:var(--card);border:1px solid var(--line)}
+.meta{display:flex;justify-content:space-between;align-items:center;margin:10px 2px;font-size:13px;color:var(--muted);gap:8px}
+.xcard{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:22px;text-align:center}
+.xcard b{font-size:13px;font-weight:700}.xcard small{font-size:11px;color:var(--muted)}
+.xcard.xg{flex-direction:row;justify-content:flex-start;gap:10px;text-align:left;padding:12px}.xcard.xg span{font-size:24px}.xcard.xg b{display:block}
+.chip{font:inherit;font-size:12px;color:var(--ink);padding:6px 10px;border-radius:99px;border:1px solid var(--line);background:var(--card)}
+.chip.on{border-color:var(--cyan);color:var(--cyan)}
+.list{list-style:none;display:flex;flex-direction:column;gap:8px}
+.list li{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:11px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.list li:active{background:rgba(255,255,255,.12)}
+.list .c{font-weight:750;color:var(--cyan);font-variant-numeric:tabular-nums;font-size:15px}
+.list .t{font-weight:650;font-size:15px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.list .a{font-size:12.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list .b{font-size:11px;font-weight:700;padding:4px 8px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.list img{width:88px;height:50px;object-fit:cover;border-radius:9px}
+.list .acts{display:flex;gap:6px}
+.list .acts button{font:inherit;font-size:16px;width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--ink)}
+.qTools{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:13px;color:var(--muted)}
+.mine{display:inline-block;font-size:10.5px;font-weight:800;color:#0b0820;background:var(--cyan);border-radius:5px;padding:1px 5px;margin-left:4px;vertical-align:1px}
+.editing .list li{border-color:rgba(61,224,255,.35)}
+.editing .list{padding-bottom:90px}
+.saveBar{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom));display:flex;gap:8px;margin-top:12px;padding:10px;border-radius:16px;background:rgba(24,18,56,.95);border:1px solid rgba(61,224,255,.4)}
+.saveBar .btn{flex:1}
+.singer{margin:12px 16px 0;padding:10px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;font-size:14px}
+.singer .lb{color:var(--muted);font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700}
+.singer label{display:flex;align-items:center;gap:7px;font-weight:650}
+.singer input[type=checkbox]{width:20px;height:20px;accent-color:var(--pink)}
+.singer input[type=text]{flex:1 1 150px;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,.35);border:1.5px solid rgba(255,61,139,.5);border-radius:10px;padding:8px 10px;outline:none}
+.recent{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.recent button{font:inherit;font-size:12.5px;color:var(--ink);padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:rgba(0,0,0,.25)}
+.lockBar>span:last-child{display:flex;gap:6px;flex:none}
+.lockBar .qb{color:#ffb3bd;border-color:rgba(255,90,110,.45)}
+.star{font:inherit;font-size:20px;line-height:1;width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--dim);flex:none}
+.star.on{color:#ffcf5a;border-color:rgba(255,207,90,.55);background:rgba(255,207,90,.12)}
+.list li.wst{grid-template-columns:auto 1fr auto auto}
+.nowRow{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.prevStar{margin-top:8px;font:inherit;font-size:14px;font-weight:700;color:var(--ink);padding:7px 14px;border-radius:99px;border:1px solid var(--line);background:rgba(0,0,0,.25)}
+.prevStar.on{color:#ffcf5a;border-color:rgba(255,207,90,.55)}
+.list .b.bl{color:var(--ok);border-color:rgba(61,255,168,.55)}
+.list .b.by2{color:#fff;background:#e62117;border-color:#e62117}
+.list .b.bn{color:var(--dim);border-color:var(--line)}
+.empty{text-align:center;color:var(--dim);padding:28px 10px;font-size:14px;line-height:1.5}
+.ytTag{display:inline-block;font-size:10px;font-weight:800;padding:1px 5px;border-radius:4px;background:#ff2a2a;color:#fff;vertical-align:2px}
+.by{color:var(--pink);font-weight:600}
+.box{margin-top:16px;padding:14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.box h4{font-size:14px;margin-bottom:8px}
+.box p{font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:10px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(6,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:rgba(11,8,32,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+nav button{font:inherit;font-size:11px;color:var(--muted);background:none;border:0;padding:6px 0;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:3px;position:relative}
+nav button span{font-size:21px;line-height:1}
+nav button.on{color:var(--ink);background:rgba(255,255,255,.07)}
+nav .badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;height:18px;border-radius:9px;background:var(--pink);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
+#toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translate(-50%,16px);z-index:9;padding:11px 16px;border-radius:14px;font-size:14px;font-weight:600;background:rgba(24,18,56,.96);border:1px solid var(--line);opacity:0;transition:.25s;width:max-content;max-width:90vw;text-align:center;pointer-events:none}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.ok{border-color:rgba(61,255,168,.55)}#toast.err{border-color:rgba(255,90,110,.6)}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow"><div><span class="dot off" id="dot"></span><span class="brand" id="brand">Karaokê</span></div>
+    <label class="name">Seu nome <input id="by" maxlength="20" placeholder="opcional" autocomplete="nickname"></label></div>
+</header>
+
+<section class="now" id="now">
+  <div class="nowL" id="nowL">Nada tocando</div>
+  <div class="nowRow"><div class="nowT" id="nowT">Escolha uma música 🎤</div><button class="star hidden" id="nowStar" title="Favorito">☆</button></div>
+  <div class="nowA" id="nowA"></div>
+  <div class="ctrls">
+    <button data-c="restart">⏮<small>início</small></button>
+    <button data-c="pause" id="bPause">⏯<small>pausa</small></button>
+    <button data-c="skip">⏭<small>pular</small></button>
+    <button data-c="volDown">🔉<small>vol −</small></button>
+    <button data-c="volUp">🔊<small>vol +</small></button>
+    <button data-c="tomDown" id="bTd">♭<small>tom −</small></button>
+    <button data-c="tomUp" id="bTu">♯<small>tom +</small></button>
+    <button data-c="dislike" id="bDis" class="hidden" title="Não gostei desta versão do YouTube">👎<small>trocar</small></button>
+  </div>
+  <div class="vals"><span id="vVol">Volume 80%</span><span id="vTom">Tom normal</span></div>
+  <div class="lockBar hidden" id="lockBar"><span id="lockTxt">🔒 Comandos protegidos por senha</span><span><button id="lockBtn">Desbloquear</button><button class="qb hidden" id="mQuit" title="Desligar o karaokê">⏻</button></span></div>
+</section>
+
+<section class="singer" id="singer">
+  <span class="lb">Cantor</span>
+  <label><input type="checkbox" id="meChk" checked> <span id="meLbl">Eu</span></label>
+  <input type="text" id="other" class="hidden" maxlength="20" placeholder="Nome de quem vai cantar" autocomplete="off">
+  <div class="recent hidden" id="recent"></div>
+</section>
+
+<main>
+  <div class="view" id="v-code">
+    <div class="digits" id="digits"></div>
+    <div class="prev" id="prev"></div>
+    <div class="pad" id="pad">
+      <button>1</button><button>2</button><button>3</button><button>4</button><button>5</button><button>6</button>
+      <button>7</button><button>8</button><button>9</button><button data-k="del">⌫</button><button>0</button><button data-k="go" class="go">Reservar</button>
+    </div>
+  </div>
+
+  <div class="view hidden" id="v-search">
+    <div class="search"><input id="q" type="search" placeholder="Música, artista ou trecho da letra" autocomplete="off" enterkeyhint="search"></div>
+    <div class="meta"><span id="sCount">Digite para buscar</span><span style="display:flex;gap:6px"><button class="chip" id="rndBtn">🎲 Aleatória</button><button class="chip on" id="onlyAvail">Só as que tocam</button></span></div>
+    <ul class="list" id="sList"></ul>
+    <div id="sYt" class="hidden" style="margin-top:12px"><button class="btn sec" style="width:100%" id="toYt">Procurar no YouTube ▸</button></div>
+  </div>
+
+  <div class="view hidden" id="v-yt">
+    <div class="search"><input id="yq" type="search" placeholder="Nome da música no YouTube" autocomplete="off" enterkeyhint="search"><button class="btn" id="ybtn">Buscar</button></div>
+    <div class="meta"><span id="yCount"></span></div>
+    <ul class="list" id="yList"></ul>
+    <div class="box">
+      <h4>Colar link do YouTube</h4>
+      <p>Abra o YouTube, escolha o vídeo de karaokê, toque em <b>Compartilhar → Copiar link</b> e cole aqui.</p>
+      <div class="search"><input id="ylink" type="url" placeholder="https://youtu.be/…" autocomplete="off"><button class="btn" id="ylinkBtn">Adicionar</button></div>
+      <p style="margin:10px 0 0"><a id="ytOpen" href="https://www.youtube.com/results?search_query=karaoke" target="_blank" rel="noopener" style="color:var(--cyan)">Abrir o YouTube ↗</a></p>
+    </div>
+  </div>
+
+  <div class="view hidden" id="v-explore">
+    <div class="meta"><span id="xPath" style="display:flex;gap:6px;align-items:center;min-width:0"></span><span style="display:flex;gap:6px"><button class="chip on" id="xAvail">Só as que tocam</button></span></div>
+    <input id="xq" class="hidden" type="search" placeholder="Filtrar artistas…" autocomplete="off" style="width:100%;font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px">
+    <div id="xHome"></div>
+    <ul class="list" id="xList"></ul>
+  </div>
+
+  <div class="view hidden" id="v-fav">
+    <div class="meta"><span id="fInfo"></span></div>
+    <ul class="list" id="fList"></ul>
+  </div>
+
+  <div class="view hidden" id="v-queue">
+    <div class="qTools" id="qTools"><span id="qInfo"></span><button class="chip hidden" id="qEdit">↕ Organizar fila</button></div>
+    <ul class="list" id="qList"></ul>
+    <div class="saveBar hidden" id="saveBar"><button class="btn sec" id="qCancel">Cancelar</button><button class="btn" id="qSave">Salvar ordem</button></div>
+    <div class="empty hidden" id="qEmpty">A fila está vazia.<br>Reserve pelo código ou pela busca.</div>
+  </div>
+</main>
+
+<nav id="nav">
+  <button data-v="code" class="on"><span>🔢</span>Código</button>
+  <button data-v="search"><span>🔎</span>Buscar</button>
+  <button data-v="explore"><span>🧭</span>Explorar</button>
+  <button data-v="fav"><span>⭐</span>Favoritos</button>
+  <button data-v="yt"><span>▶️</span>YouTube</button>
+  <button data-v="queue"><span>📋</span>Fila<i class="badge hidden" id="qBadge">0</i></button>
+</nav>
+<div id="toast"></div>
+<div class="modal hidden" id="pvModal"><div class="card" style="width:min(460px,100%)">
+  <h3>🎧 Prévia</h3><p id="pvT"></p>
+  <div id="pvBox" style="aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden"></div>
+  <div class="row"><button class="btn sec" id="pvClose">Fechar</button><button class="btn" id="pvRes">Reservar</button></div>
+</div></div>
+<div class="modal hidden" id="versModal"><div class="card" style="width:min(420px,100%);max-height:86vh;display:flex;flex-direction:column">
+  <h3>🔁 Trocar a versão</h3><p id="versP">Procurando outras versões…</p>
+  <ul id="versList" style="list-style:none;overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:0"></ul>
+  <div class="row"><button class="btn sec" id="versBack">Continuar a atual</button><button class="btn" id="versSkip" style="background:linear-gradient(90deg,#ff5a6e,#c2185b)">Nenhuma — próxima</button></div>
+</div></div>
+<div class="modal hidden" id="pinModal"><div class="card">
+  <h3 id="pinH">🔒 Senha dos comandos</h3><p id="pinP">Reservar música é livre. Para pausar, pular, mudar volume/tom e mexer na fila, digite a senha.</p>
+  <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="20">
+  <div class="err" id="pinErr"></div>
+  <div class="row"><button class="btn sec" id="pinCancel">Cancelar</button><button class="btn" id="pinOk">Entrar</button></div>
+</div></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const api = (p, b) => fetch(p, b ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(b)} : {}).then(r => r.json());
+const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const vib = () => { try { navigator.vibrate?.(12); } catch {} };
+const okMsg = r => `${r.msg} — ${r.pos ? r.pos + 'º na fila' : 'tocando agora'}`;
+let toastT = 0;
+function toast(m, k = ''){ const t = $('#toast'); t.textContent = m; t.className = 'show ' + k; clearTimeout(toastT); toastT = setTimeout(() => t.className = '', 3000); }
+
+/* senha dos comandos */
+let TOKEN = ''; try { TOKEN = localStorage.getItem('karaoke.token') || ''; } catch {}
+const setToken = t => { TOKEN = t || ''; try { TOKEN ? localStorage.setItem('karaoke.token', TOKEN) : localStorage.removeItem('karaoke.token'); } catch {} renderLock(); renderQueue(); };
+const unlocked = () => !ST?.locked || !!TOKEN;
+let pinThen = null;
+let pinMode = 'auth';
+function askPin(then, mode){ pinMode = mode || 'auth'; pinThen = then;
+  $('#pinH').textContent = pinMode === 'quit' ? '⏻ Desligar o karaokê' : '🔒 Senha dos comandos';
+  $('#pinP').textContent = pinMode === 'quit' ? 'A tela da TV e o servidor serão desligados. Digite a senha para confirmar.' : 'Reservar música é livre. Para pausar, pular, mudar volume/tom e mexer na fila, digite a senha.';
+  $('#pinOk').textContent = pinMode === 'quit' ? 'Desligar' : 'Entrar';
+  $('#pinErr').textContent = ''; $('#pinIn').value = ''; $('#pinModal').classList.remove('hidden'); setTimeout(() => $('#pinIn').focus(), 50); }
+async function submitPin(){
+  if (pinMode === 'quit') { const r = await api('/api/quit', {pin:$('#pinIn').value});
+    if (r.ok) { $('#pinModal').classList.add('hidden'); toast('Desligando o karaokê…', 'ok'); } else $('#pinErr').textContent = r.msg || 'Senha incorreta'; return; }
+  const r = await api('/api/auth', {pin:$('#pinIn').value});
+  if (r.ok) { setToken(r.token); $('#pinModal').classList.add('hidden'); toast('Comandos desbloqueados', 'ok'); const t = pinThen; pinThen = null; t && t(); }
+  else $('#pinErr').textContent = r.msg || 'Senha incorreta'; }
+$('#pinOk').addEventListener('click', submitPin);
+$('#pinIn').addEventListener('keydown', e => { if (e.key === 'Enter') submitPin(); });
+$('#pinCancel').addEventListener('click', () => { $('#pinModal').classList.add('hidden'); pinThen = null; });
+$('#lockBtn').addEventListener('click', () => { if (TOKEN) { setToken(''); toast('Comandos bloqueados neste celular'); } else askPin(); });
+function renderLock(){ const lk = !!ST?.locked; $('#lockBar').classList.toggle('hidden', !lk);
+  $('#now').classList.toggle('locked', lk && !TOKEN);
+  $('#lockTxt').textContent = TOKEN ? '🔓 Comandos liberados neste celular' : '🔒 Comandos protegidos por senha';
+  $('#lockBtn').textContent = TOKEN ? 'Bloquear' : 'Desbloquear';
+  $('#mQuit').classList.toggle('hidden', !(ST?.canQuit && TOKEN)); }
+async function cmd(c, arg){
+  if (!unlocked()) { askPin(() => cmd(c, arg)); return; }
+  const r = await api('/api/cmd', {cmd:c, arg, token:TOKEN});
+  if (r.auth) { setToken(''); askPin(() => cmd(c, arg)); }
+}
+
+/* identificação deste celular (para remover as próprias reservas) */
+const rnd = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+let CID = ''; try { CID = localStorage.getItem('karaoke.cid') || ''; if (!CID) { CID = rnd() + rnd(); localStorage.setItem('karaoke.cid', CID); } } catch { CID = rnd() + rnd(); }
+let MINE = []; try { MINE = JSON.parse(localStorage.getItem('karaoke.mine') || '[]'); } catch {}
+function addMine(id){ if (!id) return; MINE = [...MINE.filter(x => x !== id), id].slice(-60); try { localStorage.setItem('karaoke.mine', JSON.stringify(MINE)); } catch {} }
+const isMine = id => MINE.includes(id);
+
+/* nome */
+const byIn = $('#by'); try { byIn.value = localStorage.getItem('karaoke.by') || ''; } catch {}
+byIn.addEventListener('change', () => { try { localStorage.setItem('karaoke.by', byIn.value.trim()); } catch {} });
+const meName = () => byIn.value.trim();
+function singerOk(){ if (!$('#meChk').checked && !$('#other').value.trim()) { toast('Digite o nome de quem vai cantar', 'err'); $('#other').focus(); window.scrollTo({top:0, behavior:'smooth'}); return false; } return true; }
+let RECENT = []; try { RECENT = JSON.parse(localStorage.getItem('karaoke.recent') || '[]'); } catch {}
+function renderSinger(){ const me = $('#meChk').checked, n = meName();
+  $('#meLbl').textContent = n ? `Eu (${n})` : 'Eu (preencha seu nome acima)';
+  $('#other').classList.toggle('hidden', me); $('#recent').classList.toggle('hidden', me || !RECENT.length);
+  $('#recent').innerHTML = RECENT.map(r => `<button data-n="${esc(r)}">${esc(r)}</button>`).join('');
+  $('#singer').style.borderColor = me ? '' : 'rgba(255,61,139,.55)'; }
+const by = () => { if ($('#meChk').checked) return meName(); const o = $('#other').value.trim();
+  if (o) { RECENT = [o, ...RECENT.filter(x => x.toLowerCase() !== o.toLowerCase())].slice(0, 8); try { localStorage.setItem('karaoke.recent', JSON.stringify(RECENT)); } catch {} setTimeout(renderSinger, 0); }
+  return o; };
+$('#meChk').addEventListener('change', () => { renderSinger(); if (!$('#meChk').checked) setTimeout(() => $('#other').focus(), 50); });
+byIn.addEventListener('input', renderSinger);
+$('#recent').addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if (b) { $('#other').value = b.dataset.n; vib(); } });
+
+/* catálogo */
+let CAT = new Map(), NORM = null, KIND = new Map(), catV = -1, filesV = -1, ST = null;
+let GEN = [], AG = [];
+async function loadCatalog(){ const d = await (await fetch('/api/catalog')).json(); GEN = d.G || []; AG = d.g || []; CAT = new Map(); for (const r of d.s) CAT.set(r[0], {code:r[0], ai:r[1], artist:d.a[r[1]] || '', title:r[2] || '', start:r[3] || ''}); NORM = null; renderPrev(); if (view === 'search') doSearch(); }
+async function loadFiles(){ const d = await (await fetch('/api/files')).json(); YTSET = new Set(d.yt ? d.yt.split(',') : []); KIND = new Map(); for (const [k, l] of [['video', d.video], ['rps', d.rps], ['other', d.other]]) for (const c of (l ? l.split(',') : [])) KIND.set(c, k); NORM = null; renderPrev(); }
+
+/* estado */
+function connect(){
+  const es = new EventSource('/api/events');
+  es.onopen = () => $('#dot').classList.remove('off');
+  es.onerror = () => $('#dot').classList.add('off');
+  es.onmessage = ev => { const m = JSON.parse(ev.data); if (m.type === 'state') onState(m); };
+}
+const itTitle = it => it.type === 'yt' ? `${it.code ? `<span style="color:var(--cyan)">${it.code}</span> ` : ''}<span class="ytTag">YouTube</span> ${esc(it.title)}` : esc(it.title || 'Música ' + it.code);
+let LOADED_VER = null, waitEnd = 0, wTimer = 0;
+function onState(m){
+  if (LOADED_VER && m.version && m.version !== LOADED_VER) { location.reload(); return; }
+  LOADED_VER = LOADED_VER || m.version;
+  ST = m;
+  if (m.catV !== catV) { catV = m.catV; loadCatalog(); }
+  if (m.filesV !== filesV) { filesV = m.filesV; loadFiles(); }
+  $('#brand').textContent = m.title; document.title = m.title + ' · controle';
+  const c = m.current;
+  if (!c && m.waiting && m.queue.length) { waitEnd = Date.now() + m.waiting.remainMs; const nx = m.queue[0];
+    $('#nowL').innerHTML = `Próxima em <span id="wSec">${Math.ceil(m.waiting.remainMs / 1000)}</span> s${nx.by ? ` · <span class="by">${esc(nx.by)}</span>` : ''}`;
+    $('#nowT').innerHTML = `${nx.type === 'local' ? `<span style="color:var(--cyan)">${nx.code}</span> ` : ''}${itTitle(nx)}`; $('#nowA').textContent = nx.artist || '';
+    $('#bPause').innerHTML = '▶<small>começar</small>'; clearInterval(wTimer); wTimer = setInterval(() => { const el = $('#wSec'); if (el) el.textContent = Math.max(0, Math.ceil((waitEnd - Date.now()) / 1000)); }, 250);
+  } else { clearInterval(wTimer); $('#bPause').innerHTML = '⏯<small>pausa</small>'; }
+  if (!(!c && m.waiting && m.queue.length)) $('#nowL').innerHTML = c ? `${m.paused ? 'Pausado' : 'Tocando agora'}${c.by ? ` · <span class="by">${esc(c.by)}</span>` : ''}` : (m.queue.length && m.stopped ? 'Parado' : 'Nada tocando');
+  if (!(!c && m.waiting && m.queue.length)) $('#nowT').innerHTML = c ? `${c.type === 'local' ? `<span style="color:var(--cyan)">${c.code}</span> ` : ''}${itTitle(c)}` : (m.queue.length ? `${m.queue.length} na fila` : 'Escolha uma música 🎤');
+  if (!(!c && m.waiting && m.queue.length)) $('#nowA').textContent = c ? c.artist || '' : '';
+  $('#vVol').textContent = `Volume ${m.volume}%`;
+  const yt = c?.type === 'yt';
+  $('#vTom').textContent = yt ? 'Tom: indisponível no YouTube' : m.tom === 0 ? 'Tom normal' : `Tom ${m.tom > 0 ? '+' : ''}${m.tom}`;
+  $('#bTd').disabled = $('#bTu').disabled = yt;
+  const b = $('#qBadge'); b.textContent = m.queue.length; b.classList.toggle('hidden', !m.queue.length);
+  if (!m.locked && TOKEN) setToken('');
+  renderLock(); renderQueue();
+  { const yt = m.current?.type === 'yt'; $('#bDis').classList.toggle('hidden', !yt); document.querySelector('.ctrls').style.gridTemplateColumns = `repeat(${yt ? 8 : 7},1fr)`; }
+  { const c0 = m.current, b0 = $('#nowStar'); b0.classList.toggle('hidden', !c0); if (c0) { const on = isFav(c0.code, c0.type === 'yt' && !c0.code ? c0.yt : ''); b0.classList.toggle('on', on); b0.textContent = on ? '★' : '☆'; } }
+}
+document.querySelectorAll('.ctrls button').forEach(bt => bt.addEventListener('click', () => { vib(); const c = bt.dataset.c;
+  if (c === 'pause' && ST?.waiting) { cmd('go'); return; }
+  if (c === 'pause' && !ST?.current) { if (ST?.queue.length) cmd('play'); return; }
+  if (c === 'skip' && ST?.current && unlocked() && !confirm('Pular a música que está tocando?')) return;
+  if (c === 'dislike') { if (ST?.current?.type !== 'yt') return; if (!unlocked()) { askPin(openVers); return; } openVers(); return; }
+  cmd(c); }));
+
+$('#pvClose').addEventListener('click', closePv);
+$('#pvModal').addEventListener('click', e => { if (e.target.id === 'pvModal') closePv(); });
+$('#pvRes').addEventListener('click', async () => { const p = PV; if (!p || !singerOk()) return; closePv();
+  const r = p.code ? await api('/api/reserve', {code:p.code, by:by(), cid:CID}) : await api('/api/reserve-yt', {id:p.yt, title:p.title, by:by(), cid:CID});
+  if (r.ok) addMine(r.id); toast(r.ok ? okMsg(r) : r.msg, r.ok ? 'ok' : 'err'); });
+/* trocar a versão do YouTube */
+let VCUR = null, VITEMS = [];
+async function openVers(){
+  VCUR = ST.current.id; VITEMS = []; $('#versP').textContent = 'Procurando outras versões…'; $('#versList').innerHTML = ''; $('#versModal').classList.remove('hidden');
+  const r = await api('/api/cmd', {cmd:'versions', token:TOKEN});
+  if (r.auth) { setToken(''); $('#versModal').classList.add('hidden'); askPin(openVers); return; }
+  if (!r.ok) { $('#versP').textContent = r.msg || 'Não foi possível'; return; }
+  VITEMS = r.items;
+  $('#versP').textContent = r.items.length ? 'A música está pausada. Toque na versão que quer cantar:' : (r.msg || 'Não achei outras versões — talvez essa música não tenha karaokê bom no YouTube.');
+  $('#versList').innerHTML = r.items.map((v, i) => `<li data-i="${i}" style="display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center;padding:6px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line)"><img src="${esc(v.thumb)}" alt="" style="width:96px;height:54px;object-fit:cover;border-radius:8px"><div style="min-width:0"><div style="font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(v.title || 'Versão ' + (i + 1))}</div><div style="font-size:12px;color:var(--muted)">${esc(v.channel)}</div>${pvHTML('', v.id, true)}</div></li>`).join('');
+}
+$('#versList').addEventListener('click', async e => { const li = e.target.closest('li[data-i]'); if (!li) return; vib(); const v = VITEMS[+li.dataset.i];
+  const r = await api('/api/cmd', {cmd:'swap', arg:{cur:VCUR, yt:v.id, title:v.title, channel:v.channel}, token:TOKEN}); $('#versModal').classList.add('hidden'); if (!r.ok) toast(r.msg || 'Não foi possível', 'err'); });
+$('#versBack').addEventListener('click', () => { $('#versModal').classList.add('hidden'); api('/api/cmd', {cmd:'swapResume', token:TOKEN}); });
+$('#versSkip').addEventListener('click', () => { $('#versModal').classList.add('hidden'); api('/api/cmd', {cmd:'swapCancel', arg:{cur:VCUR}, token:TOKEN}); });
+
+/* explorar: ritmos → artistas → músicas; lançamentos; mais cantadas; favoritos da galera */
+const GICON = {'Sertanejo':'🤠','Pagode e Samba':'🥁','Forró e Piseiro':'🪗','Axé':'🎉','MPB':'🎼','Rock Nacional':'🎸','Pop Nacional':'🎤','Românticas e Bregas':'💘','Jovem Guarda e Anos 60':'📻','Gospel':'🙏','Funk e Rap':'🔊','Infantil':'🧸','Internacional Pop':'🌎','Internacional Rock':'🤘','Country':'🐎','Latinas':'💃','Clássicos e Standards':'🎷','Japonesas':'🎌','Coreanas (K-pop)':'💜','Italianas':'🍝','Francesas':'🥐','Internacional (vários)':'🌐','Outros':'🎵'};
+let X = {mode:'home', g:-1, ai:-1, list:null, title:''}, xAvail = true;
+const gl = ai => { const v = AG[ai]; return Array.isArray(v) ? v : [v ?? 0]; }; // ritmos do artista (pode ser mais de um)
+const playable = c => localOk(c) || viaYt(c) || YTSET.has(c);
+function xSongs(filter){ const out = []; for (const s of CAT.values()) if (filter(s) && (!xAvail || playable(s.code))) out.push(s); return out; }
+function songLi(s, extra){ const [bc, lbl] = badge(s.code);
+  return `<li class="wst" data-c="${s.code}"><span class="c">${s.code}</span><div style="min-width:0"><div class="t">${esc(s.title)}</div><div class="a">${esc(s.artist)}${extra ? ' · ' + extra : ''}</div>${pvHTML(s.code, '')}</div><span class="b ${bc}">${lbl}</span>${starHTML(s.code)}</li>`; }
+function xCrumb(parts){ $('#xPath').innerHTML = parts.map((p, i) => i < parts.length - 1 ? `<button class="chip" data-x="${p[1]}">${esc(p[0])}</button><span>›</span>` : `<b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p[0])}</b>`).join(''); }
+async function xRender(){
+  const L = $('#xList'), H = $('#xHome'); $('#xq').classList.toggle('hidden', X.mode !== 'artists'); L.innerHTML = ''; H.innerHTML = '';
+  if (!CAT.size) { H.innerHTML = '<div class="empty">Carregando o catálogo…</div>'; return; }
+  if (X.mode === 'home') {
+    xCrumb([['Explorar', 'home']]);
+    const cnt = new Array(GEN.length).fill(0); for (const s of CAT.values()) if (!xAvail || playable(s.code)) for (const j of gl(s.ai)) cnt[j]++;
+    H.innerHTML = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">
+        <button class="xcard" data-xs="new">🆕<b>Lançamentos</b></button><button class="xcard" data-xs="top">🔥<b>Mais cantadas</b></button><button class="xcard" data-xs="favs">💖<b>Favoritos da galera</b></button></div>
+      <div style="font-size:13px;color:var(--muted);margin:4px 2px 8px">Ritmos</div>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">${GEN.map((g, i) => cnt[i] ? `<button class="xcard xg" data-xg="${i}"><span>${GICON[g] || '🎵'}</span><div style="min-width:0"><b>${esc(g)}</b><small>${cnt[i].toLocaleString('pt-BR')} músicas</small></div></button>` : '').join('')}</div>`;
+    return;
+  }
+  if (X.mode === 'artists') {
+    xCrumb([['Explorar', 'home'], [GEN[X.g], 'artists']]);
+    const by = new Map(); for (const s of CAT.values()) if (gl(s.ai).includes(X.g) && (!xAvail || playable(s.code))) { const e = by.get(s.ai) || {ai:s.ai, name:s.artist, n:0}; e.n++; by.set(s.ai, e); }
+    const q = norm($('#xq').value.trim()); let arr = [...by.values()].filter(a => !q || norm(a.name).includes(q)).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+    L.innerHTML = arr.slice(0, 400).map(a => `<li data-xa="${a.ai}" style="grid-template-columns:1fr auto"><div class="t">${esc(a.name)}</div><span class="b bn">${a.n} música${a.n > 1 ? 's' : ''}</span></li>`).join('') || '<li class="empty" style="grid-template-columns:1fr">Nenhum artista com músicas disponíveis. Toque em “Só as que tocam” para ver tudo.</li>';
+    return;
+  }
+  if (X.mode === 'songs') {
+    xCrumb([['Explorar', 'home'], [GEN[X.g], 'artists'], [X.title, 'songs']]);
+    const list = xSongs(s => s.ai === X.ai).sort((a, b) => a.title.localeCompare(b.title));
+    L.innerHTML = list.map(s => songLi(s)).join('') || '<li class="empty" style="grid-template-columns:1fr">Nenhuma música disponível deste artista.</li>'; return;
+  }
+  if (X.mode === 'new') {
+    xCrumb([['Explorar', 'home'], ['Lançamentos', 'new']]);
+    const list = xSongs(s => +s.code < 19000 && !gl(s.ai).some(j => /Japonesas|Coreanas/.test(GEN[j] || ''))).sort((a, b) => b.code.localeCompare(a.code)).slice(0, 300);
+    L.innerHTML = list.map(s => songLi(s)).join(''); return;
+  }
+  if (X.mode === 'top' || X.mode === 'favs') {
+    xCrumb([['Explorar', 'home'], [X.mode === 'top' ? 'Mais cantadas' : 'Favoritos da galera', X.mode]]);
+    L.innerHTML = '<li class="empty" style="grid-template-columns:1fr">Carregando…</li>';
+    const r = await api('/api/explore-top'); const arr = (X.mode === 'top' ? r.plays : r.favs) || [];
+    const rows = arr.map(([c, n]) => CAT.get(c) ? songLi(CAT.get(c), X.mode === 'top' ? `${n}× cantada` : `${n} ⭐`) : '').join('');
+    L.innerHTML = rows || `<li class="empty" style="grid-template-columns:1fr">${X.mode === 'top' ? 'Ainda não há músicas cantadas por aqui. A lista aparece conforme o pessoal canta.' : 'Ninguém guardou favoritos ainda.'}</li>`;
+  }
+}
+$('#xHome').addEventListener('click', e => { const b = e.target.closest('[data-xg],[data-xs]'); if (!b) return; vib();
+  if (b.dataset.xg != null) { X = {mode:'artists', g:+b.dataset.xg}; $('#xq').value = ''; } else X = {mode:b.dataset.xs, g:-1}; xRender(); window.scrollTo({top:0}); });
+$('#xPath').addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b) return; X = {...X, mode:b.dataset.x}; xRender(); });
+$('#xList').addEventListener('click', async e => { if (e.target.closest('.star,.pv')) return;
+  const a = e.target.closest('[data-xa]'); if (a) { vib(); X = {mode:'songs', g:X.g, ai:+a.dataset.xa, title:a.querySelector('.t').textContent}; xRender(); window.scrollTo({top:0}); return; }
+  const li = e.target.closest('li[data-c]'); if (!li) return; vib(); if (!singerOk()) return;
+  if (viaYt(full(li.dataset.c))) toast('Procurando a versão karaokê no YouTube…'); const r = await api('/api/reserve', {code:li.dataset.c, by:by(), cid:CID}); if (r.ok) addMine(r.id); toast(r.ok ? okMsg(r) : r.msg, r.ok ? 'ok' : 'err'); });
+$('#xq').addEventListener('input', () => { clearTimeout(xqT); xqT = setTimeout(xRender, 200); }); let xqT = 0;
+$('#xAvail').addEventListener('click', e => { xAvail = !xAvail; e.target.classList.toggle('on', xAvail); e.target.textContent = xAvail ? 'Só as que tocam' : 'Catálogo inteiro'; xRender(); });
+
+/* abas */
+let view = 'code';
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => go(b.dataset.v)));
+function go(v){ view = v; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  for (const id of ['code', 'search', 'explore', 'fav', 'yt', 'queue']) $('#v-' + id).classList.toggle('hidden', id !== v);
+  if (v === 'search') { doSearch(); } if (v === 'fav') { loadFav(); } if (v === 'explore') xRender(); window.scrollTo({top:0}); }
+
+/* código */
+let buf = '';
+const full = b => b ? b.padStart(5, '0') : '';
+function renderDigits(){ let h = ''; const off = 5 - buf.length;
+  for (let i = 0; i < 5; i++) { const typed = i >= off; h += `<b class="${typed ? 'on' : buf ? 'z' : ''}${i === 4 && !buf ? ' cur' : ''}">${typed ? buf[i - off] : buf ? '0' : ''}</b>`; }
+  $('#digits').innerHTML = h; renderPrev(); }
+let YTSET = new Set();
+const viaYt = code => (!KIND.get(code) || KIND.get(code) === 'rps') && CAT.has(code) && (ST?.ytFallback || YTSET.has(code));
+function status(code){ const k = KIND.get(code); if (viaYt(code)) return ['st-ok', '▶ Vai tocar pelo YouTube']; return !k ? ['st-err', '✕ Sem vídeo na pasta'] : k === 'rps' ? ['st-rps', '🔒 .rps protegido — não toca aqui'] : k === 'other' ? ['st-rps', '▶ Formato antigo, pode não tocar'] : ['st-ok', '▶ Disponível']; }
+function renderPrev(){
+  const p = $('#prev');
+  if (!buf) { p.innerHTML = `<div class="h">Digite o código (o 0 da frente é opcional)</div>`; return; }
+  const s = CAT.get(full(buf)), [c, t] = status(full(buf));
+  if (!s && buf.length < 5) { p.innerHTML = `<div class="h">Continue digitando…</div>`; return; }
+  const fc = full(buf);
+  p.innerHTML = s ? `<div class="t">${esc(s.title)}</div><div class="a">${esc(s.artist)}</div><div class="s ${c}">${t}</div><button class="prevStar${isFav(fc) ? ' on' : ''}" data-fc="${fc}" data-fy="">${isFav(fc) ? '★ Nos favoritos' : '☆ Favoritar'}</button>` : `<div class="t" style="color:var(--muted)">Código fora da lista</div><div class="s ${c}">${t}</div>`;
+}
+$('#pad').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; vib();
+  if (b.dataset.k === 'del') buf = buf.slice(0, -1);
+  else if (b.dataset.k === 'go') { if (!buf) return; if (!$('#meChk').checked && !$('#other').value.trim()) { toast('Digite o nome de quem vai cantar', 'err'); $('#other').focus(); return; } if (viaYt(full(buf))) toast('Procurando a versão karaokê no YouTube…'); const r = await api('/api/reserve', {code:buf, by:by(), cid:CID}); if (r.ok) addMine(r.id); toast(r.ok ? okMsg(r) : r.msg, r.ok ? 'ok' : 'err'); if (r.ok) buf = ''; }
+  else { if (buf.length >= 5) buf = ''; buf += b.textContent; }
+  renderDigits(); });
+
+/* busca no catálogo */
+let onlyAvail = true, sTimer = 0;
+function buildNorm(){ NORM = []; for (const s of CAT.values()) NORM.push([s, norm(`${s.title} ${s.artist} ${s.start}`), norm(s.title)]); NORM.sort((a, b) => a[0].code < b[0].code ? -1 : 1); }
+const localOk = code => ['video', 'other'].includes(KIND.get(code));
+function badge(code){
+  if (localOk(code)) return ['bl', '▶ Na pasta'];
+  if (viaYt(code)) return ['by2', 'YouTube'];
+  if (KIND.get(code) === 'rps') return ['bn', 'só .rps'];
+  return ['bn', 'sem vídeo'];
+}
+function doSearch(){
+  if (!NORM) buildNorm();
+  const raw = $('#q').value.trim(), q = norm(raw), terms = q.split(/\s+/).filter(Boolean), hits = [];
+  if (!terms.length && !onlyAvail) {
+    $('#sList').innerHTML = `<li style="grid-template-columns:1fr" class="empty"><div>Digite o nome da música, o artista ou um trecho da letra para procurar nas ${CAT.size.toLocaleString('pt-BR')} músicas do catálogo.<br><br><b style="color:var(--ok)">▶ Na pasta</b> toca do arquivo · <b style="color:#ff6b6b">YouTube</b> toca pela internet</div></li>`;
+    $('#sCount').textContent = 'Catálogo inteiro'; $('#sYt').classList.add('hidden'); return; }
+  const LIM = onlyAvail ? 400 : 3000;
+  for (const row of NORM) { const s = row[0]; if (onlyAvail && !localOk(s.code) && !YTSET.has(s.code)) continue;
+    if (terms.every(t => row[1].includes(t) || s.code.startsWith(t))) { hits.push(row); if (hits.length >= LIM) break; } }
+  const rank = r => (q && r[2].startsWith(q) ? 4 : 0) + (q && r[2].includes(q) ? 2 : 0) + (localOk(r[0].code) ? 1 : 0);
+  hits.sort((a, b) => rank(b) - rank(a));
+  const show = hits.slice(0, 120);
+  let nLocal = 0, nYt = 0; for (const [s0] of hits) { if (localOk(s0.code)) nLocal++; else if (viaYt(s0.code)) nYt++; }
+  const many = hits.length >= LIM;
+  $('#sCount').innerHTML = onlyAvail ? (many ? 'Muitos resultados — refine' : `${hits.length} disponíveis`)
+    : `${many ? 'Mais de ' : ''}${hits.length.toLocaleString('pt-BR')} · <span style="color:var(--ok)">${nLocal.toLocaleString('pt-BR')} na pasta</span> · <span style="color:#ff6b6b">${nYt.toLocaleString('pt-BR')} YouTube</span>`;
+  $('#sList').innerHTML = show.map(([s]) => { const [bc, lbl] = badge(s.code);
+    return `<li class="wst" data-c="${s.code}"><span class="c">${s.code}</span><div style="min-width:0"><div class="t">${esc(s.title)}</div><div class="a">${esc(s.artist)}</div>${pvHTML(s.code, '')}</div><span class="b ${bc}">${lbl}</span>${starHTML(s.code)}</li>`; }).join('')
+    + (hits.length > show.length ? `<li style="grid-template-columns:1fr" class="empty">Mostrando ${show.length} de ${many ? 'mais de ' : ''}${hits.length.toLocaleString('pt-BR')} — digite mais para refinar.</li>` : '')
+    || `<li style="grid-template-columns:1fr" class="empty">Nada encontrado${onlyAvail ? ' entre as que já tocam. Toque em “Só as que tocam” para procurar no catálogo inteiro' : ''}.</li>`;
+  $('#sYt').classList.toggle('hidden', !raw || hits.length > 5);
+  $('#toYt').textContent = `Procurar “${raw}” no YouTube ▸`;
+}
+$('#q').addEventListener('input', () => { clearTimeout(sTimer); sTimer = setTimeout(doSearch, 150); });
+$('#rndBtn').addEventListener('click', async () => { vib(); if (!singerOk()) return; const r = await api('/api/random', {by:by(), cid:CID}); if (r.ok) addMine(r.id); toast(r.ok ? okMsg(r) : r.msg, r.ok ? 'ok' : 'err'); });
+$('#onlyAvail').addEventListener('click', e => { onlyAvail = !onlyAvail; e.target.classList.toggle('on', onlyAvail); e.target.textContent = onlyAvail ? 'Só as que tocam' : 'Catálogo inteiro'; doSearch(); });
+$('#sList').addEventListener('click', async e => { const li = e.target.closest('li[data-c]'); if (!li) return; vib();
+  if (!singerOk()) return;
+  if (viaYt(full(li.dataset.c))) toast('Procurando a versão karaokê no YouTube…'); const r = await api('/api/reserve', {code:li.dataset.c, by:by(), cid:CID}); if (r.ok) addMine(r.id); toast(r.ok ? okMsg(r) : r.msg, r.ok ? 'ok' : 'err'); });
+$('#toYt').addEventListener('click', () => { $('#yq').value = $('#q').value.trim(); go('yt'); ytSearch(); });
+
+/* YouTube */
+let ytItems = [];
+async function ytSearch(){
+  const q = $('#yq').value.trim(); if (!q) return; $('#yq').blur();
+  $('#ytOpen').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(/karaok/i.test(q) ? q : q + ' karaoke');
+  $('#yCount').textContent = 'Buscando…'; $('#yList').innerHTML = '';
+  const r = await api('/api/yt?q=' + encodeURIComponent(q));
+  if (!r.ok) { $('#yCount').textContent = r.msg; return; }
+  ytItems = r.items; $('#yCount').textContent = `${ytItems.length} vídeos — toque para reservar`;
+  $('#yList').innerHTML = ytItems.map((v, i) => `<li data-i="${i}"><img src="${esc(v.thumb)}" alt="" loading="lazy"><div style="min-width:0"><div class="t">${esc(v.title)}</div><div class="a">${esc(v.channel)}</div>${pvHTML('', v.id)}</div><span class="b st-ok">+</span></li>`).join('');
+}
+$('#ybtn').addEventListener('click', ytSearch);
+$('#yq').addEventListener('keydown', e => { if (e.key === 'Enter') ytSearch(); });
+$('#yq').addEventListener('input', () => { const q = $('#yq').value.trim(); $('#ytOpen').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(/karaok/i.test(q) ? q : (q + ' karaoke').trim()); });
+$('#yList').addEventListener('click', async e => { const li = e.target.closest('li[data-i]'); if (!li) return; vib(); const v = ytItems[+li.dataset.i];
+  if (!singerOk()) return;
+  const r = await api('/api/reserve-yt', {id:v.id, title:v.title, channel:v.channel, by:by(), cid:CID}); if (r.ok) addMine(r.id); toast(r.ok ? okMsg(r) : r.msg, r.ok ? 'ok' : 'err'); });
+$('#ylinkBtn').addEventListener('click', async () => { const u = $('#ylink').value.trim(); if (!u) return; vib();
+  if (!singerOk()) return;
+  const r = await api('/api/reserve-yt', {url:u, by:by(), cid:CID}); if (r.ok) addMine(r.id); toast(r.ok ? okMsg(r) : r.msg, r.ok ? 'ok' : 'err'); if (r.ok) $('#ylink').value = ''; });
+
+/* fila */
+let EDIT = null; // {order:[itens], removed:Set}
+function rowHTML(q, i, acts){
+  return `<li><span class="c">${i + 1}º</span><div style="min-width:0"><div class="t">${q.type === 'local' ? `<span style="color:var(--cyan)">${q.code}</span> ` : ''}${itTitle(q)}</div>
+      <div class="a">${q.by ? `<span class="by">${esc(q.by)}</span>` : ''}${isMine(q.id) ? '<span class="mine">sua</span>' : ''}${q.artist ? ` · ${esc(q.artist)}` : ''}</div></div>
+      <div class="acts">${acts}${q.code || q.yt ? starHTML(q.code || '', q.code ? '' : q.yt) : ''}</div></li>`;
+}
+function renderQueue(){
+  const Q = ST?.queue || [], adm = unlocked();
+  const v = $('#v-queue'); v.classList.toggle('editing', !!EDIT);
+  $('#qEdit').classList.toggle('hidden', !adm || Q.length < 2 || !!EDIT);
+  $('#saveBar').classList.toggle('hidden', !EDIT);
+  if (EDIT) {
+    // reservas novas que chegaram durante a edição entram no fim
+    const known = new Set(EDIT.order.map(q => q.id)); for (const q of Q) if (!known.has(q.id) && !EDIT.removed.has(q.id)) EDIT.order.push(q);
+    const live = new Set(Q.map(q => q.id)); EDIT.order = EDIT.order.filter(q => live.has(q.id));
+    $('#qInfo').textContent = 'Use ▲ ▼ e depois Salvar';
+    $('#qEmpty').classList.toggle('hidden', EDIT.order.length > 0);
+    $('#qList').innerHTML = EDIT.order.map((q, i) => rowHTML(q, i,
+      `${i > 0 ? `<button data-e="up" data-i="${i}">▲</button>` : ''}${i < EDIT.order.length - 1 ? `<button data-e="down" data-i="${i}">▼</button>` : ''}<button data-e="del" data-i="${i}">✕</button>`)).join('');
+    return;
+  }
+  $('#qInfo').textContent = Q.length ? `${Q.length} música${Q.length === 1 ? '' : 's'} na fila` : '';
+  $('#qEmpty').classList.toggle('hidden', Q.length > 0);
+  $('#qList').innerHTML = Q.map((q, i) => rowHTML(q, i,
+    `${adm && i > 0 ? `<button data-a="top" data-id="${q.id}" title="Passar para o início">⤒</button>` : ''}${adm || isMine(q.id) ? `<button data-a="remove" data-id="${q.id}" title="Remover">✕</button>` : ''}`)).join('');
+}
+$('#qList').addEventListener('click', async e => {
+  const eb = e.target.closest('button[data-e]');
+  if (eb && EDIT) { vib(); const i = +eb.dataset.i, o = EDIT.order;
+    if (eb.dataset.e === 'up' && i > 0) [o[i - 1], o[i]] = [o[i], o[i - 1]];
+    else if (eb.dataset.e === 'down' && i < o.length - 1) [o[i + 1], o[i]] = [o[i], o[i + 1]];
+    else if (eb.dataset.e === 'del') { EDIT.removed.add(o[i].id); o.splice(i, 1); }
+    renderQueue(); return; }
+  const b = e.target.closest('button[data-a]'); if (!b) return; vib();
+  if (b.dataset.a === 'remove') {
+    if (!confirm('Remover esta música da fila?')) return;
+    const r = await api('/api/remove-own', {id:b.dataset.id, cid:CID, token:TOKEN}); toast(r.msg, r.ok ? 'ok' : 'err'); return; }
+  cmd(b.dataset.a, b.dataset.id); });
+$('#qEdit').addEventListener('click', () => { if (!unlocked()) { askPin(() => $('#qEdit').click()); return; } EDIT = {order:[...(ST?.queue || [])], removed:new Set()}; renderQueue(); });
+$('#qCancel').addEventListener('click', () => { EDIT = null; renderQueue(); });
+$('#qSave').addEventListener('click', async () => { if (!EDIT) return; vib();
+  const arg = {order:EDIT.order.map(q => q.id), removed:[...EDIT.removed]};
+  if (!unlocked()) { askPin(() => $('#qSave').click()); return; }
+  const r = await api('/api/cmd', {cmd:'reorder', arg, token:TOKEN});
+  if (r.auth) { setToken(''); askPin(() => $('#qSave').click()); return; }
+  EDIT = null; renderQueue(); toast(r.ok ? 'Fila atualizada para todos' : 'Não foi possível salvar', r.ok ? 'ok' : 'err'); });
+
+$('#mQuit').addEventListener('click', () => askPin(null, 'quit'));
+/* ---------- favoritos (guardados no karaokê, pelo nome) ---------- */
+let FAVS = [], favFor = '';
+const favKeyOf = (code, yt) => code ? String(code).padStart(5, '0') : yt ? 'yt:' + yt : '';
+const isFav = (code, yt) => FAVS.some(f => f.key === favKeyOf(code, yt));
+/* prévia: ouvir antes de reservar */
+const pvHTML = (code, yt, noRes) => (code && !(KIND.get(code) === 'video' || viaYt(code))) ? '' : `<button class="pv" data-pc="${code || ''}" data-py="${yt || ''}"${noRes ? ' data-nr="1"' : ''}>🎧 prévia</button>`;
+let PV = null;
+function closePv(){ $('#pvBox').innerHTML = ''; $('#pvModal').classList.add('hidden'); PV = null; }
+async function openPv(code, yt, title, noRes){
+  PV = {code, yt, title}; $('#pvT').textContent = title || ''; $('#pvRes').classList.toggle('hidden', !!noRes); $('#pvBox').innerHTML = '<div style="padding:30px;text-align:center;color:var(--muted)">Carregando…</div>'; $('#pvModal').classList.remove('hidden');
+  let src = yt ? {type:'yt', id:yt} : await api('/api/preview?code=' + encodeURIComponent(code));
+  if (!PV) return;
+  if (src.ok === false) { $('#pvBox').innerHTML = `<div style="padding:30px;text-align:center;color:var(--err)">${esc(src.msg)}</div>`; return; }
+  $('#pvBox').innerHTML = src.type === 'local' ? `<video src="${src.url}" controls autoplay playsinline style="width:100%;height:100%;background:#000;border-radius:10px"></video>`
+    : `<iframe src="https://www.youtube.com/embed/${src.id}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media" allowfullscreen style="width:100%;height:100%;border:0;border-radius:10px"></iframe>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('.pv'); if (!b) return; e.stopPropagation(); e.preventDefault(); vib();
+  const li = b.closest('li'), t = li?.querySelector('.t, [style*="font-weight:600"]')?.textContent || ''; openPv(b.dataset.pc, b.dataset.py, t, !!b.dataset.nr); }, true);
+const starHTML = (code, yt) => `<button class="star${isFav(code, yt) ? ' on' : ''}" data-fc="${code || ''}" data-fy="${yt || ''}" title="Favorito">${isFav(code, yt) ? '★' : '☆'}</button>`;
+async function loadFav(){
+  const n = meName(); favFor = n;
+  if (!n) { FAVS = []; renderFav(); refreshStars(); return; }
+  const r = await api('/api/fav?name=' + encodeURIComponent(n)); if (meName() !== n) return;
+  FAVS = r.items || []; renderFav(); refreshStars();
+}
+async function toggleFav(code, yt, title, artist){
+  const n = meName();
+  if (!n) { toast('Preencha “Seu nome” lá em cima para guardar favoritos', 'err'); byIn.focus(); window.scrollTo({top:0, behavior:'smooth'}); return; }
+  vib();
+  const r = await api('/api/fav', {name:n, op:'toggle', code, yt, title, artist});
+  if (!r.ok) { toast(r.msg, 'err'); return; }
+  FAVS = r.items; toast(r.fav ? '★ Adicionada aos seus favoritos' : 'Removida dos favoritos', r.fav ? 'ok' : '');
+  renderFav(); refreshStars();
+}
+function renderFav(){
+  const n = meName();
+  $('#fInfo').textContent = !n ? 'Preencha “Seu nome” lá em cima para ver e guardar seus favoritos.' : FAVS.length ? `Favoritos de ${n} · ${FAVS.length} música${FAVS.length === 1 ? '' : 's'} · toque para reservar` : `${n}, você ainda não tem favoritos. Toque na ☆ de uma música para guardar.`;
+  $('#fList').innerHTML = FAVS.map((f, i) => { const yt = !f.code;
+    const [c] = f.code ? status(f.code) : ['st-ok'];
+    return `<li class="wst" data-fi="${i}"><span class="c">${f.code || '▶'}</span><div style="min-width:0"><div class="t">${yt ? '<span class="ytTag">YouTube</span> ' : ''}${esc(f.title || f.code)}</div><div class="a">${esc(f.artist || '')}</div>${pvHTML(f.code, f.yt)}</div>
+      ${f.code ? (([bc, lb]) => `<span class="b ${bc}">${lb}</span>`)(badge(f.code)) : '<span class="b by2">YouTube</span>'}${starHTML(f.code, f.yt)}</li>`; }).join('');
+}
+function refreshStars(){
+  if (view === 'search') doSearch();
+  renderQueue(); renderPrev();
+  const c = ST?.current, b = $('#nowStar');
+  b.classList.toggle('hidden', !c); if (c) { const on = isFav(c.code, c.type === 'yt' && !c.code ? c.yt : ''); b.classList.toggle('on', on); b.textContent = on ? '★' : '☆'; }
+}
+document.addEventListener('click', e => { const b = e.target.closest('.star[data-fc], .prevStar[data-fc]'); if (!b) return; e.stopPropagation();
+  const code = b.dataset.fc, yt = b.dataset.fy, it = code ? CAT.get(code.padStart(5, '0')) : null;
+  toggleFav(code, yt, it?.title || b.dataset.ft || '', it?.artist || ''); }, true);
+$('#nowStar').addEventListener('click', () => { const c = ST?.current; if (c) toggleFav(c.code || '', c.type === 'yt' && !c.code ? c.yt : '', c.title, c.artist); });
+$('#fList').addEventListener('click', async e => { if (e.target.closest('.star')) return; const li = e.target.closest('li[data-fi]'); if (!li) return; vib();
+  const f = FAVS[+li.dataset.fi]; if (!f || !singerOk()) return;
+  if (f.code && viaYt(f.code)) toast('Procurando a versão karaokê no YouTube…');
+  const r = f.code ? await api('/api/reserve', {code:f.code, by:by(), cid:CID}) : await api('/api/reserve-yt', {id:f.yt, title:f.title, channel:f.artist, by:by(), cid:CID});
+  if (r.ok) addMine(r.id); toast(r.ok ? okMsg(r) : r.msg, r.ok ? 'ok' : 'err'); });
+let favT = 0; byIn.addEventListener('input', () => { clearTimeout(favT); favT = setTimeout(loadFav, 600); });
+
+renderSinger(); renderDigits(); connect(); loadFav();
+if (TOKEN) api('/api/auth', {token:TOKEN}).then(r => { if (!r.ok) setToken(''); });
+</script>
+</body>
+</html>
