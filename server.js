@@ -1018,8 +1018,10 @@ function parentOf(p) { const d = path.dirname(p); return d === p ? '' : d; }
 
 /* ---------------- atualização automática (GitHub Releases) ---------------- */
 let UPD = { state: 'idle', latest: '', msg: '', checkedAt: 0 };
-const NEW_EXE = () => process.execPath.replace(/\.exe$/i, '') + '.new.exe';
-const OLD_EXE = () => process.execPath.replace(/\.exe$/i, '') + '.old.exe';
+const EXT = process.platform === 'win32' ? '.exe' : '';
+const NEW_EXE = () => process.execPath.replace(/\.exe$/i, '') + '.new' + EXT;
+const OLD_EXE = () => process.execPath.replace(/\.exe$/i, '') + '.old' + EXT;
+const IS_LINUX = process.platform === 'linux', UNDER_SYSTEMD = !!process.env.INVOCATION_ID;
 function cmpVer(a, b) { const x = String(a).split('.').map(n => +n || 0), y = String(b).split('.').map(n => +n || 0); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; }
 function download(url, dest, redirects = 6) {
   return new Promise((res, rej) => {
@@ -1046,7 +1048,7 @@ async function learnRepo() {
 async function checkUpdate(manual) {
   if (checking || UPD.state === 'restart' || UPD.state === 'restarting') return; if (!manual && !CFG.autoUpdate) return;
   if (IS_ANDROID) { UPD = { ...UPD, state: 'off', msg: 'No celular, o app avisa quando tem versão nova (baixar o .apk).' }; return; }
-  if (!process.pkg || process.platform !== 'win32') { UPD = { ...UPD, state: 'off', msg: process.pkg ? `No Mac/Linux, baixe a versão nova em github.com/${CFG.updateRepo}/releases` : 'A atualização automática funciona só no Karaoke.exe do Windows.' }; return; }
+  if (!process.pkg || !(process.platform === 'win32' || IS_LINUX)) { UPD = { ...UPD, state: 'off', msg: process.pkg ? `No Mac, baixe a versão nova em github.com/${CFG.updateRepo}/releases` : 'A atualização automática funciona só no Karaoke.exe do Windows.' }; return; }
   if (!/^[\w.-]+\/[\w.-]+$/.test(CFG.updateRepo || '')) { UPD = { ...UPD, state: 'off', msg: 'Repositório de atualização não configurado.' }; return; }
   checking = true;
   try {
@@ -1055,12 +1057,18 @@ async function checkUpdate(manual) {
     const latest = String(rel.tag_name || '').replace(/^v/i, '');
     UPD.checkedAt = Date.now(); UPD.latest = latest;
     if (!latest || cmpVer(latest, VERSION) <= 0) { UPD = { ...UPD, state: 'uptodate', msg: `Você já está na versão mais nova (${VERSION}).` }; return; }
-    const asset = (rel.assets || []).find(a => /\.exe$/i.test(a.name));
-    if (!asset) { UPD = { ...UPD, state: 'error', msg: `A versão ${latest} não tem o .exe publicado.` }; return; }
+    const asset = (rel.assets || []).find(a => IS_LINUX ? /Linux\.tar\.gz$/i.test(a.name) : /\.exe$/i.test(a.name));
+    if (!asset) { UPD = { ...UPD, state: 'error', msg: `A versão ${latest} não tem o arquivo ${IS_LINUX ? 'do Linux' : '.exe'} publicado.` }; return; }
     if (UPD.state === 'ready' && UPD.readyVer === latest && fs.existsSync(NEW_EXE())) return;
     UPD = { ...UPD, state: 'downloading', msg: `Baixando a versão ${latest}…` }; log(UPD.msg);
-    const size = await download(asset.browser_download_url, NEW_EXE());
-    if (asset.size && size !== asset.size) { try { fs.rmSync(NEW_EXE(), { force: true }); } catch {} throw new Error('download incompleto'); }
+    const dl = IS_LINUX ? NEW_EXE() + '.tar.gz' : NEW_EXE();
+    const size = await download(asset.browser_download_url, dl);
+    if (asset.size && size !== asset.size) { try { fs.rmSync(dl, { force: true }); } catch {} throw new Error('download incompleto'); }
+    if (IS_LINUX) { // tira o programa de dentro do .tar.gz
+      const tmp = NEW_EXE() + '.d'; fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp);
+      const r = await run('tar', ['xzf', dl, '-C', tmp]); fs.rmSync(dl, { force: true });
+      const bin = path.join(tmp, 'Karaoke'); if (r.code !== 0 || !fs.existsSync(bin)) { fs.rmSync(tmp, { recursive: true, force: true }); throw new Error('não consegui abrir o arquivo baixado'); }
+      fs.renameSync(bin, NEW_EXE()); fs.chmodSync(NEW_EXE(), 0o755); fs.rmSync(tmp, { recursive: true, force: true }); }
     UPD = { ...UPD, state: 'ready', readyVer: latest, msg: `Versão ${latest} baixada — instala sozinha quando nada estiver tocando.` }; log(UPD.msg);
     toastAll(`Nova versão ${latest} baixada. Ela será instalada quando a fila terminar.`, 'ok');
     tryApplyUpdate();
@@ -1094,6 +1102,12 @@ async function relaunch(exe) {
   const q = v => "'" + String(v).replace(/'/g, "''") + "'";
   await new Promise(r => { server.close(() => r()); for (const c of clients) try { c.res.end(); } catch {} setTimeout(r, 2500); });
   log('Servidor antigo parou de atender; abrindo a versão nova…');
+  if (IS_LINUX) { // Linux: como serviço, o systemd abre a versão nova sozinho; senão, abre aqui e espera responder
+    if (UNDER_SYSTEMD) { log('Encerrando para o serviço abrir a versão nova.'); setTimeout(() => process.exit(0), 300); return; }
+    try { const ch = spawn(exe, ['--restarted'], { detached: true, stdio: 'ignore', cwd: BASE }); ch.unref(); } catch (e) { log('Erro ao abrir a versão nova:', e.message); }
+    if (await waitNew(25000)) { setTimeout(() => process.exit(0), 300); return; }
+    UPD = { ...UPD, state: 'restart', msg: `Versão ${UPD.readyVer} instalada — feche e abra o karaokê para usar` }; server.listen(CFG.port, '0.0.0.0'); return;
+  }
   const ways = [
     ['agendador de tarefas', () => psRun(`$a = New-ScheduledTaskAction -Execute ${q(exe)} -Argument '--restarted' -WorkingDirectory ${q(BASE)};`
       + ` $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew;`
