@@ -223,7 +223,8 @@ body.playing #toast{top:calc(var(--u)*26)}
         <label style="grid-column:1/-1">Catálogo próprio (.ini) <small>— opcional; arquivo ou pasta, tem prioridade sobre o do programa</small><div class="pickRow"><input type="text" id="cfCat" spellcheck="false" placeholder="ex.: C:\Karaoke\Catalogo\catalogo.ini"><button class="btn sec sm" id="btnPickCat">Procurar…</button></div></label>
       </section>
       <section class="form cfSec" data-sec="tela">
-        <div class="cfChecks"><label class="chk"><input type="checkbox" id="cfSom"> Tocar o som <b>nesta tela</b> <small>(desmarque nas telas que só devem mostrar a imagem — vale só para este navegador)</small></label></div>
+        <label style="grid-column:1/-1">Onde o som sai<select id="cfSomOnde"><option value="all">Em todas as telas abertas do karaokê</option><option value="local">Só no computador onde o karaokê está instalado (as outras telas só mostram a imagem)</option></select></label>
+        <div class="cfChecks"><label class="chk"><input type="checkbox" id="cfSom"> Tocar o som <b>nesta tela</b> <small>(exceção só para este navegador; desmarque nas telas que só devem mostrar a imagem)</small></label></div>
         <label>Formato da tela<select id="cfScreen"><option value="auto">Tela inteira (como está)</option><option value="16:9">16:9 — TV / monitor HD, Full HD, 4K</option><option value="4:3">4:3 — TV / monitor antigo</option><option value="21:9">21:9 — ultra-wide</option></select></label>
         <label>Vídeos antigos (4:3)<select id="cfFit"><option value="contain">Proporção original (faixas pretas nos lados)</option><option value="stretchOld">Esticar os antigos para preencher a tela</option><option value="zoomOld">Ampliar os antigos (corta um pouco em cima e embaixo, sem distorcer)</option><option value="fill">Esticar todos os vídeos para preencher</option></select></label>
         <p class="cfNote">“16:9” simula aqui no ultra-wide como fica na TV. Vale para os vídeos da pasta; os do YouTube sempre mantêm a proporção.</p>
@@ -317,7 +318,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ADM = () => { try { return localStorage.getItem('karaokeAdm') || ''; } catch { return ''; } };
 const api = (p, b) => fetch(p, b ? {method:'POST', headers:{'Content-Type':'application/json', 'X-Karaoke-Token':ADM()}, body:JSON.stringify(b)} : {headers:{'X-Karaoke-Token':ADM()}}).then(r => r.json());
 /* som nesta tela: dá para abrir a tela em mais de um lugar e deixar só um tocando */
-const SOM = () => { try { return localStorage.getItem('karaokeSom') !== '0'; } catch { return true; } };
+const IS_HERE = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname); // tela aberta no próprio computador do karaokê
+const somPadrao = where => (where || ST?.soundWhere) === 'local' ? IS_HERE : true;
+const SOM = () => { let o = null; try { o = localStorage.getItem('karaokeSom'); } catch {} return o === '1' ? true : o === '0' ? false : somPadrao(); };
 const cmd = (c, arg) => api('/api/cmd', {cmd:c, arg});
 
 /* ---------- teclas (guardadas nesta TV) ---------- */
@@ -763,7 +766,7 @@ async function openSetup(keepDraft){
     const a = await api('/api/auth', {pin}); if (!a.ok) { toast(a.msg || 'Senha incorreta', 'err'); return; }
     try { localStorage.setItem('karaokeAdm', a.token); } catch {}
     c = await api('/api/config'); if (c.ok === false) { toast(c.msg, 'err'); return; } }
-  if (!keepDraft) { draftDirs = [...c.videoDirs]; $('#cfTitle').value = c.title; $('#cfVol').value = c.volume; $('#cfCat').value = c.catalogPath; $('#cfYt').value = c.youtubeApiKey; $('#cfResetTom').checked = c.resetTom; $('#cfPin').value = c.pin || ''; $('#cfGap').value = c.gapSeconds ?? 30; $('#cfFair').checked = c.fairQueue !== false; $('#cfClap').checked = c.applause !== false; $('#cfSom').checked = SOM(); $('#cfYtFb').checked = c.ytFallback !== false; }
+  if (!keepDraft) { draftDirs = [...c.videoDirs]; $('#cfTitle').value = c.title; $('#cfVol').value = c.volume; $('#cfCat').value = c.catalogPath; $('#cfYt').value = c.youtubeApiKey; $('#cfResetTom').checked = c.resetTom; $('#cfPin').value = c.pin || ''; $('#cfGap').value = c.gapSeconds ?? 30; $('#cfFair').checked = c.fairQueue !== false; $('#cfClap').checked = c.applause !== false; $('#cfSom').checked = SOM(); $('#cfSomOnde').value = c.soundWhere === 'local' ? 'local' : 'all'; $('#cfYtFb').checked = c.ytFallback !== false; }
   dirStat = c.dirs || []; renderDirs(); renderUpd(c); renderLearn(c.learn, c.bad);
   if (!keepDraft) { $('#cfScreen').value = c.screenFormat || 'auto'; $('#cfFit').value = c.videoFit || 'contain'; }
   if (!keepDraft) { $('#cfTvName').value = c.tvName || 'TV'; $('#cfDelay').value = c.audioDelayMs || 0; $('#cfRemote').value = c.remoteServer || ''; }
@@ -777,7 +780,7 @@ async function openSetup(keepDraft){
 }
 async function saveSetup(){
   toast('Salvando e lendo as pastas…');
-  const r = await api('/api/config', {title:$('#cfTitle').value, volume:+$('#cfVol').value, videoDirs:draftDirs, catalogPath:$('#cfCat').value, youtubeApiKey:$('#cfYt').value, resetTom:$('#cfResetTom').checked, autoUpdate:$('#cfAutoUpd').checked, pin:$('#cfPin').value, gapSeconds:+$('#cfGap').value, fairQueue:$('#cfFair').checked, applause:$('#cfClap').checked, ...(() => { try { localStorage.setItem('karaokeSom', $('#cfSom').checked ? '1' : '0'); } catch {} applyVolume(); return {}; })(), ytFallback:$('#cfYtFb').checked, learn:$('#cfLearn').checked, learnTime:$('#cfLearnTime').value, tvName:$('#cfTvName').value, audioDelayMs:+$('#cfDelay').value, remoteServer:$('#cfRemote').value, githubToken:$('#cfGh').value, extraCatalog:$('#cfExtra').checked, screenFormat:$('#cfScreen').value, videoFit:$('#cfFit').value});
+  const r = await api('/api/config', {title:$('#cfTitle').value, volume:+$('#cfVol').value, videoDirs:draftDirs, catalogPath:$('#cfCat').value, youtubeApiKey:$('#cfYt').value, resetTom:$('#cfResetTom').checked, autoUpdate:$('#cfAutoUpd').checked, pin:$('#cfPin').value, gapSeconds:+$('#cfGap').value, fairQueue:$('#cfFair').checked, applause:$('#cfClap').checked, soundWhere:$('#cfSomOnde').value, ...(() => { try { const on = $('#cfSom').checked; if (on === somPadrao($('#cfSomOnde').value)) localStorage.removeItem('karaokeSom'); else localStorage.setItem('karaokeSom', on ? '1' : '0'); } catch {} return {}; })(), ytFallback:$('#cfYtFb').checked, learn:$('#cfLearn').checked, learnTime:$('#cfLearnTime').value, tvName:$('#cfTvName').value, audioDelayMs:+$('#cfDelay').value, remoteServer:$('#cfRemote').value, githubToken:$('#cfGh').value, extraCatalog:$('#cfExtra').checked, screenFormat:$('#cfScreen').value, videoFit:$('#cfFit').value});
   toast(`Salvo: ${r.counts.video.toLocaleString('pt-BR')} vídeos · ${r.catalog.toLocaleString('pt-BR')} músicas no catálogo`, r.counts.video ? 'ok' : 'err'); openSetup();
 }
 $('#btnSave').onclick = saveSetup;
@@ -801,6 +804,7 @@ $('#btnShare').onclick = async () => { const tk = $('#cfGh').value.trim(); if (t
   toast('Compartilhando…'); const r = await api('/api/share', {}); toast(r.msg, r.ok ? 'ok' : 'err'); renderLearn(r.learn); };
 $('#btnBadReset').onclick = async () => { const r = await api('/api/naogostei-reset', {}); renderLearn(null, r.bad); toast('Lista de “não gostei” zerada', 'ok'); };
 const $$ = q => [...document.querySelectorAll(q)];
+$('#cfSomOnde').addEventListener('change', e => { $('#cfSom').checked = somPadrao(e.target.value); });
 $('#cfTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; cfTab(b.dataset.tab); });
 function cfTab(t){ for (const b of $$('#cfTabs [data-tab]')) b.classList.toggle('on', b.dataset.tab === t);
   for (const x of $$('#setupOv .cfSec')) x.classList.toggle('on', x.dataset.sec === t); $('#setupOv .cfBody').scrollTop = 0; }

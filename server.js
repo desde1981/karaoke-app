@@ -20,7 +20,7 @@ const RESTARTED = process.argv.includes('--restarted');
 const LEARN_MODE = process.argv.includes('--aprender');
 const IS_ANDROID = process.argv.includes('--android'); // app do celular (Node embutido)
 const ARG_IP = (process.argv.find(a => a.startsWith('--lan-ip=')) || '').slice(9); // chamado pela tarefa agendada do Windows
-const DEF_CFG = { port: 8080, title: 'Karaokê', videoDirs: [], catalogPath: '', youtubeApiKey: '', autoUpdate: true, updateRepo: 'desde1981/karaoke-app', pin: '', authSalt: '', gapSeconds: 30, fairQueue: true, applause: true, ytFallback: true, githubToken: '', tvName: 'TV', remoteServer: '', audioDelayMs: 0, learn: true, learnMax: 90, learnTime: '23:30', learnReserve: 20, quotaPerDay: 100, extraCatalog: true, screenFormat: 'auto', videoFit: 'contain',
+const DEF_CFG = { port: 8080, title: 'Karaokê', videoDirs: [], catalogPath: '', youtubeApiKey: '', autoUpdate: true, updateRepo: 'desde1981/karaoke-app', pin: '', authSalt: '', gapSeconds: 30, fairQueue: true, applause: true, soundWhere: 'all', ytFallback: true, githubToken: '', tvName: 'TV', remoteServer: '', audioDelayMs: 0, learn: true, learnMax: 90, learnTime: '23:30', learnReserve: 20, quotaPerDay: 100, extraCatalog: true, screenFormat: 'auto', videoFit: 'contain',
   openBrowser: true, kiosk: true, lanIp: '', volume: 80, resetTom: true };
 function readJSON(f, d) { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch { return d; } }
 let CFG = { ...DEF_CFG, ...readJSON(CFG_FILE, {}) };
@@ -365,7 +365,7 @@ function publicState() {
   if (S.waitUntil && !S.queue.length) cancelWait();
   const pub = it => it && (({ owner, ...rest }) => rest)(it);
   return { type: 'state', queue: S.queue.map(pub), current: pub(S.current), paused: S.paused, stopped: S.stopped,
-    waiting: S.waitUntil ? { remainMs: Math.max(0, S.waitUntil - Date.now()), totalMs: (CFG.gapSeconds || 0) * 1000 } : null, volume: S.volume, applause: CFG.applause !== false, tom: S.tom,
+    waiting: S.waitUntil ? { remainMs: Math.max(0, S.waitUntil - Date.now()), totalMs: (CFG.gapSeconds || 0) * 1000 } : null, volume: S.volume, applause: CFG.applause !== false, soundWhere: CFG.soundWhere === 'local' ? 'local' : 'all', tom: S.tom,
     title: CFG.title, version: VERSION, locked: !!CFG.pin, ytFallback: ytFallbackOn(), tvName: CFG.tvName || 'TV', android: IS_ANDROID, audioDelayMs: +CFG.audioDelayMs || 0, screenFormat: CFG.screenFormat, videoFit: CFG.videoFit, canQuit: !!CFG.pin, catalogOk: !!catSource, phoneUrl: phoneUrl(), catV, filesV, yt: !!CFG.youtubeApiKey, counts: counts(), stats: STATS, resetTom: CFG.resetTom };
 }
 const clients = new Set();
@@ -623,6 +623,11 @@ async function learn(manual) {
   if (LEARN.running) return { ok: false, msg: 'Já está aprendendo' };
   if (!CFG.youtubeApiKey) return { ok: false, msg: 'Configure a chave do YouTube primeiro' };
   if (!manual && LEARN.lastDay === today()) return { ok: true, msg: 'Já rodou hoje' };
+  if (!manual) { // pasta (da rede) fora do ar: não gastar cota com músicas que já têm vídeo lá
+    await mountNetShares(); await scanVideos();
+    const off = DIRSTAT.filter(d => !d.exists || !d.video);
+    if (off.length) { LEARN = { ...LEARN, lastRun: Date.now(), waitUntil: Date.now() + 3600000, msg: `Não aprendi agora: a pasta ${off.map(d => d.path).join(', ')} está fora do ar ou vazia (o computador dela está desligado?). Tento de novo daqui a 1 hora.` }; saveLearn(); log(LEARN.msg); return { ok: true, msg: LEARN.msg }; }
+  }
   const free = (+CFG.quotaPerDay || 100) - usedToday() - Math.max(0, +CFG.learnReserve || 0);
   const max = Math.min(Math.max(1, +CFG.learnMax || 90), free);
   if (max <= 0) { LEARN = { ...LEARN, lastRun: Date.now(), lastDay: today(), msg: `Sem sobra de cota hoje (${usedToday()} buscas usadas; reserva de ${CFG.learnReserve}) — tenta de novo amanhã` }; saveLearn(); return { ok: true, msg: LEARN.msg }; }
@@ -958,6 +963,7 @@ const server = http.createServer(async (req, res) => {
         if (typeof b.pin === 'string') CFG.pin = b.pin.trim().slice(0, 20);
         if (typeof b.fairQueue === 'boolean') CFG.fairQueue = b.fairQueue;
         if (typeof b.applause === 'boolean') CFG.applause = b.applause;
+        if (b.soundWhere === 'all' || b.soundWhere === 'local') CFG.soundWhere = b.soundWhere;
         if (typeof b.ytFallback === 'boolean') CFG.ytFallback = b.ytFallback;
         if (b.onlyIp && typeof b.lanIp === 'string') { CFG.lanIp = b.lanIp.trim(); saveCfg(); broadcastState(); return json(res, { ok: true }); } // app do celular: IP mudou
         if (typeof b.remoteServer === 'string' && b.remoteServer.trim() !== CFG.remoteServer) { CFG.remoteServer = b.remoteServer.trim(); REMOTE.base = ''; REMOTE.files = new Map(); setTimeout(remoteDiscover, 300); }
@@ -1202,6 +1208,6 @@ server.on('listening', async () => {
   if (remoteActive()) { setTimeout(remoteDiscover, 2000); setInterval(() => { if (REMOTE.base && REMOTE.fails < 3) remoteRefresh(); else remoteDiscover(); }, 60000); }
   if (CFG.githubToken) { setTimeout(shareYoutube, 90000); setInterval(shareYoutube, 12 * 3600000); }
   checkLearnTask();
-  setInterval(() => { const d = new Date(); if (CFG.learn !== false && d.getHours() * 60 + d.getMinutes() >= learnMinutes() && LEARN.lastDay !== today()) learn(false); }, 60000);
+  setInterval(() => { const d = new Date(); if (CFG.learn !== false && d.getHours() * 60 + d.getMinutes() >= learnMinutes() && LEARN.lastDay !== today() && Date.now() > (LEARN.waitUntil || 0)) learn(false); }, 60000);
   setInterval(() => { for (const c of clients) try { c.res.write(': ping\n\n'); } catch {} }, 20000);
 });
