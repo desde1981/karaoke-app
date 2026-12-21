@@ -736,6 +736,11 @@ function command(cmd, arg) {
 
 /* ---------------- senha dos comandos ---------------- */
 const isLocal = req => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+/* configurações (F2) também por outro computador da casa: rede local + senha, se houver senha */
+const isLan = req => { const a = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|fe80:|fc|fd)/i.test(a); };
+const isAdmin = req => isLocal(req) || (isLan(req) && (!CFG.pin || req.headers['x-karaoke-token'] === authToken()));
+const NOADMIN = req => ({ ok: false, needPin: isLan(req) && !!CFG.pin, msg: isLan(req) ? 'Digite a senha do karaokê para abrir as configurações' : 'Só pela rede de casa' });
 const authToken = () => crypto.createHmac('sha256', CFG.authSalt).update(String(CFG.pin)).digest('hex').slice(0, 32);
 const canControl = (req, b) => isLocal(req) || !CFG.pin || (b && b.token === authToken());
 const FAILS = new Map();
@@ -811,7 +816,7 @@ const server = http.createServer(async (req, res) => {
         const y = await ytForCode(code); return json(res, y.ids && y.ids.length ? { ok: true, type: 'yt', id: y.ids[0].id } : { ok: false, msg: y.error || 'Sem prévia' });
       }
       if (p === '/api/yt') return json(res, await ytSearch(String(u.searchParams.get('q') || '').slice(0, 120)));
-      if ((p === '/api/config' || p === '/api/browse') && !isLocal(req)) return json(res, { ok: false, msg: 'Só no computador do karaokê' }, 403);
+      if ((p === '/api/config' || p === '/api/browse') && !isAdmin(req)) return json(res, NOADMIN(req), 403);
       if (p === '/api/config') return json(res, { ...CFG, authSalt: undefined, youtubeApiKey: CFG.youtubeApiKey ? '••••' + CFG.youtubeApiKey.slice(-4) : '', githubToken: CFG.githubToken ? '••••' + CFG.githubToken.slice(-4) : '', catalogFound: catSource, catalogSize: CAT.size, catalogFiles: CAT_FILES, counts: counts(), android: IS_ANDROID, remote: { active: remoteActive(), base: REMOTE.base, msg: REMOTE.msg }, learn: learnStatus(), bad: badCounts(), dirs: DIRSTAT, base: BASE, version: VERSION, update: UPD });
       if (p === '/api/browse') return json(res, await browse(u.searchParams.get('path') || '', u.searchParams.get('mode') || 'dir'));
       if (p.startsWith('/video/')) return serveVideo(req, res, p.slice(7, 12));
@@ -832,7 +837,7 @@ const server = http.createServer(async (req, res) => {
         if (!a.ok) return json(res, { ok: false, msg: a.msg || 'Senha incorreta' }, 403);
         log('Desligado pelo celular (' + req.socket.remoteAddress + ')'); json(res, { ok: true }); setTimeout(quitAll, 300); return;
       }
-      if (['/api/config', '/api/rescan', '/api/update', '/api/quit', '/api/learn', '/api/naogostei-reset', '/api/share', '/api/remote-scan'].includes(p) && !isLocal(req)) return json(res, { ok: false, msg: 'Só no computador do karaokê' }, 403);
+      if (['/api/config', '/api/rescan', '/api/update', '/api/quit', '/api/learn', '/api/naogostei-reset', '/api/share', '/api/remote-scan'].includes(p) && !isAdmin(req)) return json(res, NOADMIN(req), 403);
       if (p === '/api/auth') return json(res, await auth(req, b));
       if ((p === '/api/cmd' || p === '/api/ended') && !canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Comandos protegidos por senha' }, 403);
       if (p === '/api/reserve') return json(res, await reserveLocal(b.code, b.by, b.cid));

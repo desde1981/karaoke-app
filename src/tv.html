@@ -202,6 +202,7 @@ body.playing #toast{top:calc(var(--u)*26)}
       <label class="chk"><input type="checkbox" id="cfResetTom"> Voltar o tom ao normal a cada música</label>
       <label class="chk"><input type="checkbox" id="cfFair"> Fila justa: intercalar os cantores</label>
       <label class="chk"><input type="checkbox" id="cfClap"> Aplausos da plateia no fim de cada música</label>
+      <label class="chk"><input type="checkbox" id="cfSom"> Tocar o som <b>nesta tela</b> (desmarque nas telas que só devem mostrar a imagem — vale só para este navegador)</label>
       <label class="chk" style="grid-column:1/-1"><input type="checkbox" id="cfYtFb"> Músicas do catálogo sem vídeo (ou só em .rps): tocar a versão karaokê do YouTube</label>
       <div class="row" style="justify-content:flex-end"><button class="btn sec" id="btnRescan">Atualizar pastas</button><button class="btn" id="btnSave">Salvar</button></div>
       <div class="updBox"><label class="chk" style="font-size:calc(var(--u)*1.6)"><input type="checkbox" id="cfAutoUpd"> Atualizar o programa automaticamente</label>
@@ -289,7 +290,10 @@ body.playing #toast{top:calc(var(--u)*26)}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const api = (p, b) => fetch(p, b ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(b)} : {}).then(r => r.json());
+const ADM = () => { try { return localStorage.getItem('karaokeAdm') || ''; } catch { return ''; } };
+const api = (p, b) => fetch(p, b ? {method:'POST', headers:{'Content-Type':'application/json', 'X-Karaoke-Token':ADM()}, body:JSON.stringify(b)} : {headers:{'X-Karaoke-Token':ADM()}}).then(r => r.json());
+/* som nesta tela: dá para abrir a tela em mais de um lugar e deixar só um tocando */
+const SOM = () => { try { return localStorage.getItem('karaokeSom') !== '0'; } catch { return true; } };
 const cmd = (c, arg) => api('/api/cmd', {cmd:c, arg});
 
 /* ---------- teclas (guardadas nesta TV) ---------- */
@@ -408,9 +412,10 @@ function checkUnlock(){ $('#unlockOv').classList.toggle('hidden', !actx || actx.
 async function unlock(){ if (actx && actx.state !== 'running') { try { await actx.resume(); } catch {} checkUnlock(); if (current && current.type === 'local' && video.paused && !ST?.paused) video.play().catch(() => {}); } }
 let lastVol = -1, lastTom = null;
 function applyVolume(){
-  if (!ST) return; const v = ST.volume, g = (v / 100) ** 1.6;
+  if (!ST) return; const som = SOM(), v = ST.volume, g = som ? (v / 100) ** 1.6 : 0;
+  video.muted = !som;
   if (gainNode) gainNode.gain.setTargetAtTime(g, actx.currentTime, 0.02); else video.volume = g;
-  if (yt && yt.setVolume) yt.setVolume(v);
+  if (yt && yt.setVolume) { yt.setVolume(v); if (som) yt.unMute?.(); else yt.mute?.(); }
   if (lastVol >= 0 && v !== lastVol) osdBar(v === 0 ? '🔇' : '🔊', v, `${v}%`);
   lastVol = v;
 }
@@ -445,10 +450,10 @@ async function playYt(it){
   if (current !== it) return;
   if (!yt) {
     await new Promise(res => { yt = new YT.Player('yt', {videoId:it.yt, playerVars:{autoplay:1, controls:0, rel:0, modestbranding:1, iv_load_policy:3, fs:0, disablekb:1, playsinline:1},
-      events:{onReady:() => { yt.setVolume(ST.volume); yt.playVideo(); res(); },
+      events:{onReady:() => { yt.setVolume(ST.volume); if (!SOM()) yt.mute(); yt.playVideo(); res(); },
         onStateChange:e => { if (e.data === YT.PlayerState.ENDED && current?.type === 'yt') ended(); },
         onError:e => { if (current?.type === 'yt') ended({2:'vídeo inválido', 5:'erro do player', 100:'vídeo não encontrado', 101:'o dono não permite tocar fora do YouTube', 150:'o dono não permite tocar fora do YouTube'}[e.data] || 'erro ' + e.data); }}}); });
-  } else { yt.loadVideoById(it.yt); yt.setVolume(ST.volume); }
+  } else { yt.loadVideoById(it.yt); yt.setVolume(ST.volume); if (!SOM()) yt.mute(); else yt.unMute(); }
   clearInterval(ytTimer);
   ytTimer = setInterval(() => { try { const d = yt.getDuration(), t = yt.getCurrentTime(); $('#progBar').style.width = d ? (t / d * 100) + '%' : 0; updatePrep(t, d); } catch {} }, 1000);
 }
@@ -550,7 +555,7 @@ function updatePrep(t, d){
 /* ---------- aplausos no fim da música: gravações reais de plateia, sorteadas sem repetir a anterior ---------- */
 const CLAPS = 9; let clapFor = null, clapLast = 0, clapAudio = null;
 function applause(id){
-  if (clapFor === id || ST?.applause === false) return; clapFor = id;
+  if (clapFor === id || ST?.applause === false || !SOM()) return; clapFor = id;
   try {
     let n; do n = 1 + Math.floor(Math.random() * CLAPS); while (n === clapLast && CLAPS > 1); clapLast = n;
     if (clapAudio) clapAudio.pause();
@@ -727,8 +732,14 @@ function renderUpd(c){
   $('#btnUpd').textContent = u.state === 'ready' ? `Instalar ${u.readyVer} agora` : 'Procurar atualização';
 }
 async function openSetup(keepDraft){
-  const c = await api('/api/config');
-  if (!keepDraft) { draftDirs = [...c.videoDirs]; $('#cfTitle').value = c.title; $('#cfVol').value = c.volume; $('#cfCat').value = c.catalogPath; $('#cfYt').value = c.youtubeApiKey; $('#cfResetTom').checked = c.resetTom; $('#cfPin').value = c.pin || ''; $('#cfGap').value = c.gapSeconds ?? 30; $('#cfFair').checked = c.fairQueue !== false; $('#cfClap').checked = c.applause !== false; $('#cfYtFb').checked = c.ytFallback !== false; }
+  let c = await api('/api/config');
+  if (c && c.ok === false) { // aberta por outro computador da casa
+    if (!c.needPin) { toast(c.msg || 'Configurações indisponíveis aqui', 'err'); return; }
+    const pin = prompt('Senha do karaokê (a mesma do celular) para abrir as configurações:'); if (!pin) return;
+    const a = await api('/api/auth', {pin}); if (!a.ok) { toast(a.msg || 'Senha incorreta', 'err'); return; }
+    try { localStorage.setItem('karaokeAdm', a.token); } catch {}
+    c = await api('/api/config'); if (c.ok === false) { toast(c.msg, 'err'); return; } }
+  if (!keepDraft) { draftDirs = [...c.videoDirs]; $('#cfTitle').value = c.title; $('#cfVol').value = c.volume; $('#cfCat').value = c.catalogPath; $('#cfYt').value = c.youtubeApiKey; $('#cfResetTom').checked = c.resetTom; $('#cfPin').value = c.pin || ''; $('#cfGap').value = c.gapSeconds ?? 30; $('#cfFair').checked = c.fairQueue !== false; $('#cfClap').checked = c.applause !== false; $('#cfSom').checked = SOM(); $('#cfYtFb').checked = c.ytFallback !== false; }
   dirStat = c.dirs || []; renderDirs(); renderUpd(c); renderLearn(c.learn, c.bad);
   if (!keepDraft) { $('#cfScreen').value = c.screenFormat || 'auto'; $('#cfFit').value = c.videoFit || 'contain'; }
   if (!keepDraft) { $('#cfTvName').value = c.tvName || 'TV'; $('#cfDelay').value = c.audioDelayMs || 0; $('#cfRemote').value = c.remoteServer || ''; }
@@ -741,7 +752,7 @@ async function openSetup(keepDraft){
 }
 async function saveSetup(){
   toast('Salvando e lendo as pastas…');
-  const r = await api('/api/config', {title:$('#cfTitle').value, volume:+$('#cfVol').value, videoDirs:draftDirs, catalogPath:$('#cfCat').value, youtubeApiKey:$('#cfYt').value, resetTom:$('#cfResetTom').checked, autoUpdate:$('#cfAutoUpd').checked, pin:$('#cfPin').value, gapSeconds:+$('#cfGap').value, fairQueue:$('#cfFair').checked, applause:$('#cfClap').checked, ytFallback:$('#cfYtFb').checked, learn:$('#cfLearn').checked, learnTime:$('#cfLearnTime').value, tvName:$('#cfTvName').value, audioDelayMs:+$('#cfDelay').value, remoteServer:$('#cfRemote').value, githubToken:$('#cfGh').value, extraCatalog:$('#cfExtra').checked, screenFormat:$('#cfScreen').value, videoFit:$('#cfFit').value});
+  const r = await api('/api/config', {title:$('#cfTitle').value, volume:+$('#cfVol').value, videoDirs:draftDirs, catalogPath:$('#cfCat').value, youtubeApiKey:$('#cfYt').value, resetTom:$('#cfResetTom').checked, autoUpdate:$('#cfAutoUpd').checked, pin:$('#cfPin').value, gapSeconds:+$('#cfGap').value, fairQueue:$('#cfFair').checked, applause:$('#cfClap').checked, ...(() => { try { localStorage.setItem('karaokeSom', $('#cfSom').checked ? '1' : '0'); } catch {} applyVolume(); return {}; })(), ytFallback:$('#cfYtFb').checked, learn:$('#cfLearn').checked, learnTime:$('#cfLearnTime').value, tvName:$('#cfTvName').value, audioDelayMs:+$('#cfDelay').value, remoteServer:$('#cfRemote').value, githubToken:$('#cfGh').value, extraCatalog:$('#cfExtra').checked, screenFormat:$('#cfScreen').value, videoFit:$('#cfFit').value});
   toast(`Salvo: ${r.counts.video.toLocaleString('pt-BR')} vídeos · ${r.catalog.toLocaleString('pt-BR')} músicas no catálogo`, r.counts.video ? 'ok' : 'err'); openSetup();
 }
 $('#btnSave').onclick = saveSetup;

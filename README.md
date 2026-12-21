@@ -15,6 +15,11 @@ Não precisa instalar nada além do próprio programa.
 
 📄 **[Catálogo completo em PDF](https://github.com/desde1981/karaoke-app/raw/main/docs/Catalogo-Karaoke.pdf)**: todas as músicas por artista, com o código. É atualizado sozinho quando entram músicas novas.
 
+### Usar num servidor da casa (Linux ligado 24 h)
+- O som e o vídeo saem **no aparelho onde a tela do karaokê está aberta** (`http://IP-do-servidor:8080/`), não no servidor.
+- As configurações (**F2**) abrem de qualquer computador da rede de casa. Se o karaokê tiver senha, ela é pedida na primeira vez.
+- Tela aberta em mais de um lugar: em **F2 → Tocar o som nesta tela**, desmarque nas telas que só devem mostrar a imagem.
+
 ## Sumário
 
 1. [Baixar](#1-baixar)
