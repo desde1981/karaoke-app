@@ -180,6 +180,62 @@ const RANK = { video: 3, other: 2, rps: 1 };
 const MIME = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mkv: 'video/x-matroska', ogv: 'video/ogg',
   avi: 'video/x-msvideo', mpg: 'video/mpeg', mpeg: 'video/mpeg', wmv: 'video/x-ms-wmv', ts: 'video/mp2t' };
 let FILES = new Map(), filesV = 0, filesJSON = '{}', scanning = false, lastScan = 0, DIRSTAT = [];
+/* ---------- pastas da rede (compartilhamento do Windows / SMB) ---------- */
+const run = (cmd, args, opt = {}) => new Promise(res => { let out = '', err = ''; let ch;
+  try { ch = spawn(cmd, args, { windowsHide: true, ...opt }); } catch (e) { return res({ code: -1, out, err: e.message }); }
+  ch.stdout?.on('data', d => out += d); ch.stderr?.on('data', d => err += d); ch.on('error', e => res({ code: -1, out, err: e.message })); ch.on('close', code => res({ code, out, err })); });
+function parseShare(addr) { // \\192.168.0.10\Karaoke\Videos  ou  smb://192.168.0.10/Karaoke/Videos
+  const m = String(addr || '').trim().replace(/^smb:/i, '').replace(/\//g, '\\').match(/^\\\\([^\\]+)\\([^\\]+)((?:\\[^\\]+)*)\\?$/);
+  return m ? { host: m[1], share: m[2], sub: m[3].replace(/\\/g, '/') } : null; }
+const NET_DIR = path.join(BASE, 'rede');
+const netMount = s => path.join(NET_DIR, `${s.host}_${s.share}`.replace(/[^\w.-]+/g, '_'));
+const isMounted = mp => { try { return fs.readFileSync('/proc/mounts', 'utf8').split('\n').some(l => l.split(' ')[1] === mp.replace(/ /g, '\\040')); } catch { return false; } };
+async function connectShare(addr, user, pass, quiet) {
+  const s = parseShare(addr); if (!s) return { ok: false, msg: 'Endereço inválido. Use assim: \\\\192.168.0.10\\Karaoke' };
+  if (IS_ANDROID) return { ok: false, msg: 'No Android use "Computador da casa" (em Tela e som) — ele já toca os vídeos do PC pela rede.' };
+  if (process.platform === 'win32') {
+    const unc = `\\\\${s.host}\\${s.share}`;
+    if (user) await run('cmdkey', [`/add:${s.host}`, `/user:${user}`, `/pass:${pass || ''}`]); // guarda a senha no Windows
+    let r = await run('net', ['use', unc, ...(user ? [pass || '', `/user:${user}`] : []), '/persistent:yes']);
+    const dir = unc + s.sub.replace(/\//g, '\\');
+    try { fs.readdirSync(dir); return { ok: true, dir }; } catch (e) { return { ok: false, msg: 'Não consegui abrir a pasta: ' + ((r.err || r.out).trim() || e.message) }; }
+  }
+  const mp = netMount(s), dir = mp + s.sub;
+  if (!isMounted(mp) || !quiet) {
+    if (isMounted(mp)) await run('umount', [mp]);
+    fs.mkdirSync(mp, { recursive: true });
+    const credDir = path.join(BASE, '.rede'); fs.mkdirSync(credDir, { recursive: true, mode: 0o700 });
+    const cred = path.join(credDir, path.basename(mp) + '.cred');
+    if (user != null) fs.writeFileSync(cred, `username=${user || 'guest'}\npassword=${pass || ''}\n`, { mode: 0o600 });
+    const root = process.getuid?.() === 0, pre = root ? [] : ['sudo', '-n'];
+    let r;
+    if (process.platform === 'darwin') {
+      const c = fs.existsSync(cred) ? Object.fromEntries(fs.readFileSync(cred, 'utf8').split('\n').filter(Boolean).map(l => l.split(/=(.*)/s).slice(0, 2))) : {};
+      r = await run('mount_smbfs', [`//${encodeURIComponent(c.username || 'guest')}:${encodeURIComponent(c.password || '')}@${s.host}/${s.share}`, mp]);
+    } else {
+      if (!fs.existsSync('/sbin/mount.cifs') && !fs.existsSync('/usr/sbin/mount.cifs')) {
+        if (root) { log('Instalando cifs-utils para abrir pastas da rede…'); await run('apt-get', ['install', '-y', 'cifs-utils'], { env: { ...process.env, DEBIAN_FRONTEND: 'noninteractive' } }); }
+        if (!fs.existsSync('/sbin/mount.cifs') && !fs.existsSync('/usr/sbin/mount.cifs')) return { ok: false, msg: 'Falta instalar o cifs-utils no computador do karaokê: sudo apt install cifs-utils' };
+      }
+      const base = [`//${s.host}/${s.share}`, mp, '-o'], o = `credentials=${cred},ro,iocharset=utf8,uid=${process.getuid?.() ?? 0},gid=${process.getgid?.() ?? 0},file_mode=0444,dir_mode=0555`;
+      const cmd = (x, opt) => root ? run(x, opt) : run(pre[0], [...pre.slice(1), x, ...opt]);
+      r = await cmd('mount', ['-t', 'cifs', ...base, o]);
+      if (r.code !== 0) r = await cmd('mount', ['-t', 'cifs', ...base, o + ',vers=2.0']);
+      if (r.code !== 0 && !root && /password|sudo/i.test(r.err)) return { ok: false, msg: 'Para montar pastas da rede o karaokê precisa rodar como root (ou com sudo sem senha).' };
+    }
+    if (!isMounted(mp) && process.platform !== 'darwin') { const e = (r.err || r.out || '');
+      const why = /error\(13\)|denied/i.test(e) ? 'usuário ou senha incorretos' : /error\((112|113|115|110|111)\)|host is down|no route|timed out|refused/i.test(e) ? `o computador ${s.host} não respondeu (está ligado? o compartilhamento de arquivos está ativo?)`
+        : /error\(2\)|No such file/i.test(e) ? `não existe a pasta compartilhada "${s.share}" em ${s.host}` : /error\(19\)|filesystem not supported/i.test(e) ? 'este sistema não tem suporte a pastas da rede (módulo cifs do kernel)' : /error\(95\)|not supported/i.test(e) ? 'versão do compartilhamento não suportada' : (e.match(/mount error.*$/m) || [e.trim().split('\n')[0] || 'erro desconhecido'])[0];
+      return { ok: false, msg: 'Não consegui conectar: ' + why }; }
+  }
+  try { fs.readdirSync(dir); } catch { return { ok: false, msg: 'Conectou, mas não achei a pasta ' + (s.sub || '/') }; }
+  return { ok: true, dir };
+}
+async function mountNetShares() { // reconecta as pastas da rede ao ligar
+  if (process.platform === 'win32' || IS_ANDROID) return;
+  for (const n of CFG.netShares || []) { const r = await connectShare(n.addr, null, null, true); log(r.ok ? `Pasta da rede conectada: ${n.addr}` : `Pasta da rede ${n.addr}: ${r.msg}`); }
+}
+
 async function scanVideos() {
   if (scanning) return; scanning = true;
   const m = new Map();
@@ -817,7 +873,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === '/api/yt') return json(res, await ytSearch(String(u.searchParams.get('q') || '').slice(0, 120)));
       if ((p === '/api/config' || p === '/api/browse') && !isAdmin(req)) return json(res, NOADMIN(req), 403);
-      if (p === '/api/config') return json(res, { ...CFG, authSalt: undefined, youtubeApiKey: CFG.youtubeApiKey ? '••••' + CFG.youtubeApiKey.slice(-4) : '', githubToken: CFG.githubToken ? '••••' + CFG.githubToken.slice(-4) : '', catalogFound: catSource, catalogSize: CAT.size, catalogFiles: CAT_FILES, counts: counts(), android: IS_ANDROID, remote: { active: remoteActive(), base: REMOTE.base, msg: REMOTE.msg }, learn: learnStatus(), bad: badCounts(), dirs: DIRSTAT, base: BASE, version: VERSION, update: UPD });
+      if (p === '/api/config') return json(res, { ...CFG, authSalt: undefined, youtubeApiKey: CFG.youtubeApiKey ? '••••' + CFG.youtubeApiKey.slice(-4) : '', githubToken: CFG.githubToken ? '••••' + CFG.githubToken.slice(-4) : '', catalogFound: catSource, catalogSize: CAT.size, catalogFiles: CAT_FILES, counts: counts(), android: IS_ANDROID, platform: process.platform, remote: { active: remoteActive(), base: REMOTE.base, msg: REMOTE.msg }, learn: learnStatus(), bad: badCounts(), dirs: DIRSTAT, base: BASE, version: VERSION, update: UPD });
       if (p === '/api/browse') return json(res, await browse(u.searchParams.get('path') || '', u.searchParams.get('mode') || 'dir'));
       if (p.startsWith('/video/')) return serveVideo(req, res, p.slice(7, 12));
       if (p === '/api/events') {
@@ -837,7 +893,7 @@ const server = http.createServer(async (req, res) => {
         if (!a.ok) return json(res, { ok: false, msg: a.msg || 'Senha incorreta' }, 403);
         log('Desligado pelo celular (' + req.socket.remoteAddress + ')'); json(res, { ok: true }); setTimeout(quitAll, 300); return;
       }
-      if (['/api/config', '/api/rescan', '/api/update', '/api/quit', '/api/learn', '/api/naogostei-reset', '/api/share', '/api/remote-scan'].includes(p) && !isAdmin(req)) return json(res, NOADMIN(req), 403);
+      if (['/api/config', '/api/rescan', '/api/update', '/api/quit', '/api/learn', '/api/naogostei-reset', '/api/share', '/api/remote-scan', '/api/netshare'].includes(p) && !isAdmin(req)) return json(res, NOADMIN(req), 403);
       if (p === '/api/auth') return json(res, await auth(req, b));
       if ((p === '/api/cmd' || p === '/api/ended') && !canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Comandos protegidos por senha' }, 403);
       if (p === '/api/reserve') return json(res, await reserveLocal(b.code, b.by, b.cid));
@@ -887,6 +943,10 @@ const server = http.createServer(async (req, res) => {
         if (b.install && UPD.state === 'ready') { if (S.current) return json(res, { ok: false, update: UPD, version: VERSION, msg: 'Espere a música terminar para instalar.' }); tryApplyUpdate(true); return json(res, { ok: true, installing: true, update: UPD, version: VERSION }); }
         await checkUpdate(true); return json(res, { ok: true, update: UPD, version: VERSION });
       }
+      if (p === '/api/netshare') { // adicionar pasta da rede
+        const r = await connectShare(b.addr, b.user || '', b.pass || '');
+        if (r.ok) { CFG.netShares = (CFG.netShares || []).filter(n => n.addr.toLowerCase() !== String(b.addr).trim().toLowerCase()); CFG.netShares.push({ addr: String(b.addr).trim(), user: b.user || '' }); saveCfg(); }
+        return json(res, r); }
       if (p === '/api/rescan') { await scanVideos(); loadCatalog(true); broadcastState(); return json(res, { ok: true, counts: counts(), catalog: CAT.size }); }
       if (p === '/api/config') {
         for (const k of ['title', 'catalogPath', 'lanIp']) if (typeof b[k] === 'string') CFG[k] = b[k].trim().replace(/^"|"$/g, '');
@@ -1129,7 +1189,7 @@ server.on('listening', async () => {
   console.log(`   Celular:  ${phoneUrl()}`);
   console.log('   Deixe esta janela aberta enquanto usa o karaokê.');
   console.log('  ==============================================\n');
-  await scanVideos();
+  await mountNetShares(); await scanVideos();
   if (!RESTARTED) openBrowser(); else log(`Atualizado para a versão ${VERSION}.`);
   cleanupOld();
   setTimeout(() => checkUpdate(false), 60000);

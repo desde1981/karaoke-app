@@ -18,6 +18,7 @@ Não precisa instalar nada além do próprio programa.
 ### Usar num servidor da casa (Linux ligado 24 h)
 - O som e o vídeo saem **no aparelho onde a tela do karaokê está aberta** (`http://IP-do-servidor:8080/`), não no servidor.
 - As configurações (**F2**) abrem de qualquer computador da rede de casa. Se o karaokê tiver senha, ela é pedida na primeira vez.
+- **Pasta da rede**: em F2 → Músicas → **+ Pasta da rede**, digite o endereço do compartilhamento (ex.: `\\192.168.0.10\Karaoke`), usuário e senha do computador que compartilha. Funciona no Windows, Linux (rodando como root) e Mac; ela é reconectada sozinha quando o karaokê liga.
 - Tela aberta em mais de um lugar: em **F2 → Tocar o som nesta tela**, desmarque nas telas que só devem mostrar a imagem.
 
 ## Sumário

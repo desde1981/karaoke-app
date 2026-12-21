@@ -10,3 +10,5 @@ test_ui.py
 catalogo-extra/
 karaoke-log.txt
 karaoke-*.json
+rede/
+.rede/

@@ -186,57 +186,81 @@ body.playing #toast{top:calc(var(--u)*26)}
 </div>
 
 <div class="overlay hidden" id="setupOv">
-  <div class="panel glass">
-    <h2>Configurações <small><kbd>Esc</kbd> fecha sem salvar</small><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
-    <div class="form">
-      <label>Nome na tela<input type="text" id="cfTitle" maxlength="40"></label>
-      <label>Nome para os favoritos desta TV (use o mesmo do celular para ter a mesma lista)<input type="text" id="cfTvName" maxlength="24" placeholder="TV"></label>
-      <label>Volume inicial (%)<input type="number" id="cfVol" min="0" max="100" step="5"></label>
-      <h3>Pastas das músicas <small style="font-weight:500;color:var(--muted);font-size:calc(var(--u)*1.35)">— pode ter várias; as subpastas também são lidas</small></h3>
-      <div class="dirs" id="dirList"></div>
-      <div class="row" style="grid-column:1/-1"><button class="btn sec sm" id="btnAddDir">+ Adicionar pasta</button></div>
-      <label style="grid-column:1/-1">Catálogo próprio (.ini) — opcional: arquivo ou pasta (os catálogos encontrados, inclusive nas pastas das músicas, são juntados e têm prioridade)<div class="pickRow"><input type="text" id="cfCat" spellcheck="false" placeholder="ex.: C:\Karaoke\Catalogo\catalogo.ini"><button class="btn sec sm" id="btnPickCat">Procurar…</button></div></label>
-      <label style="grid-column:1/-1">Chave da API do YouTube (opcional, para buscar no YouTube)<input type="text" id="cfYt" spellcheck="false" placeholder="AIza…"></label>
-      <label>Intervalo entre músicas (segundos, 0 = sem intervalo)<input type="number" id="cfGap" min="0" max="300" step="5"></label>
-      <label>Senha dos comandos no celular (vazio = sem senha)<input type="text" id="cfPin" maxlength="20" spellcheck="false" autocomplete="off" placeholder="ex.: 1234"></label>
-      <label class="chk"><input type="checkbox" id="cfResetTom"> Voltar o tom ao normal a cada música</label>
-      <label class="chk"><input type="checkbox" id="cfFair"> Fila justa: intercalar os cantores</label>
-      <label class="chk"><input type="checkbox" id="cfClap"> Aplausos da plateia no fim de cada música</label>
-      <label class="chk"><input type="checkbox" id="cfSom"> Tocar o som <b>nesta tela</b> (desmarque nas telas que só devem mostrar a imagem — vale só para este navegador)</label>
-      <label class="chk" style="grid-column:1/-1"><input type="checkbox" id="cfYtFb"> Músicas do catálogo sem vídeo (ou só em .rps): tocar a versão karaokê do YouTube</label>
-      <div class="row" style="justify-content:flex-end"><button class="btn sec" id="btnRescan">Atualizar pastas</button><button class="btn" id="btnSave">Salvar</button></div>
-      <div class="updBox"><label class="chk" style="font-size:calc(var(--u)*1.6)"><input type="checkbox" id="cfAutoUpd"> Atualizar o programa automaticamente</label>
-        <span id="updInfo"></span><button class="btn sec sm" id="btnUpd">Procurar atualização</button></div>
-      <p style="grid-column:1/-1;font-size:calc(var(--u)*1.35)" id="cfInfo"></p>
-      <h3>Tela e vídeos</h3>
-      <label>Atraso do som (milissegundos) — para alinhar o som com a imagem quando ela é espelhada para a TV<input type="number" id="cfDelay" min="0" max="2000" step="50"></label>
-      <div class="remoteBox" style="grid-column:1/-1;display:none;gap:calc(var(--u)*1);align-items:end;grid-template-columns:1fr auto">
+  <div class="panel glass setupPanel">
+    <h2>Configurações <button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
+    <div class="cfTabs" id="cfTabs">
+      <button data-tab="geral" class="on">⚙️ Geral</button><button data-tab="musicas">🎵 Músicas</button><button data-tab="tela">📺 Tela e som</button><button data-tab="youtube">▶️ YouTube</button><button data-tab="teclas">⌨️ Teclas</button><button data-tab="sistema">🔄 Sistema</button>
+    </div>
+    <div class="cfBody">
+      <section class="form cfSec on" data-sec="geral">
+        <label>Nome na tela<input type="text" id="cfTitle" maxlength="40"></label>
+        <label>Nome para os favoritos desta TV <small>(o mesmo do celular = mesma lista)</small><input type="text" id="cfTvName" maxlength="24" placeholder="TV"></label>
+        <label>Senha <small>(comandos no celular e configurações por outro computador; vazio = sem senha)</small><input type="text" id="cfPin" maxlength="20" spellcheck="false" autocomplete="off" placeholder="ex.: 1234"></label>
+        <label>Intervalo entre músicas <small>(segundos; 0 = sem intervalo)</small><input type="number" id="cfGap" min="0" max="300" step="5"></label>
+        <label>Volume inicial (%)<input type="number" id="cfVol" min="0" max="100" step="5"></label>
+        <div class="cfChecks">
+          <label class="chk"><input type="checkbox" id="cfFair"> Fila justa: intercalar os cantores</label>
+          <label class="chk"><input type="checkbox" id="cfResetTom"> Voltar o tom ao normal a cada música</label>
+          <label class="chk"><input type="checkbox" id="cfClap"> Aplausos da plateia no fim de cada música</label>
+        </div>
+      </section>
+      <section class="form cfSec" data-sec="musicas">
+        <h3>Pastas dos vídeos <small>— pode ter várias; as subpastas também são lidas</small></h3>
+        <div class="dirs" id="dirList"></div>
+        <div class="row" style="grid-column:1/-1;flex-wrap:wrap"><button class="btn sec sm" id="btnAddDir">+ Pasta deste computador</button><button class="btn sec sm" id="btnAddNet">+ Pasta da rede</button><button class="btn sec sm" id="btnRescan">Ler as pastas de novo</button></div>
+        <div class="netBox hidden" id="netBox">
+          <label style="grid-column:1/-1">Endereço da pasta compartilhada<input type="text" id="nsAddr" spellcheck="false" placeholder="\\192.168.0.10\Karaoke"></label>
+          <label>Usuário <small>(do computador que compartilha)</small><input type="text" id="nsUser" spellcheck="false" autocomplete="off"></label>
+          <label>Senha<input type="password" id="nsPass" autocomplete="new-password"></label>
+          <div class="row" style="grid-column:1/-1"><span id="nsInfo" style="flex:1;color:var(--muted)"></span><button class="btn sec sm" id="nsCancel">Cancelar</button><button class="btn sm" id="nsGo">Conectar</button></div>
+        </div>
+        <p class="cfNote" id="cfInfo"></p>
+        <h3>Catálogo</h3>
+        <div class="cfChecks">
+          <label class="chk"><input type="checkbox" id="cfExtra"> Usar o catálogo do programa (mais de 37 mil músicas, atualizado sozinho)</label>
+          <label class="chk"><input type="checkbox" id="cfYtFb"> Músicas do catálogo sem vídeo: tocar a versão karaokê do YouTube</label>
+        </div>
+        <label style="grid-column:1/-1">Catálogo próprio (.ini) <small>— opcional; arquivo ou pasta, tem prioridade sobre o do programa</small><div class="pickRow"><input type="text" id="cfCat" spellcheck="false" placeholder="ex.: C:\Karaoke\Catalogo\catalogo.ini"><button class="btn sec sm" id="btnPickCat">Procurar…</button></div></label>
+      </section>
+      <section class="form cfSec" data-sec="tela">
+        <div class="cfChecks"><label class="chk"><input type="checkbox" id="cfSom"> Tocar o som <b>nesta tela</b> <small>(desmarque nas telas que só devem mostrar a imagem — vale só para este navegador)</small></label></div>
+        <label>Formato da tela<select id="cfScreen"><option value="auto">Tela inteira (como está)</option><option value="16:9">16:9 — TV / monitor HD, Full HD, 4K</option><option value="4:3">4:3 — TV / monitor antigo</option><option value="21:9">21:9 — ultra-wide</option></select></label>
+        <label>Vídeos antigos (4:3)<select id="cfFit"><option value="contain">Proporção original (faixas pretas nos lados)</option><option value="stretchOld">Esticar os antigos para preencher a tela</option><option value="zoomOld">Ampliar os antigos (corta um pouco em cima e embaixo, sem distorcer)</option><option value="fill">Esticar todos os vídeos para preencher</option></select></label>
+        <p class="cfNote">“16:9” simula aqui no ultra-wide como fica na TV. Vale para os vídeos da pasta; os do YouTube sempre mantêm a proporção.</p>
+        <label>Atraso do som (ms) <small>— para alinhar som e imagem quando a tela é espelhada</small><input type="number" id="cfDelay" min="0" max="2000" step="50"></label>
+        <div class="remoteBox" style="grid-column:1/-1;display:none;gap:calc(var(--u)*1);align-items:end;grid-template-columns:1fr auto">
         <label>Computador da casa (vazio = procurar sozinho na rede). Ex.: 192.168.0.10<input type="text" id="cfRemote" spellcheck="false" placeholder="procurar sozinho"></label>
         <button class="btn sec sm" id="btnRemote">Procurar agora</button>
         <span id="remoteInfo" style="grid-column:1/-1;color:var(--muted);font-size:calc(var(--u)*1.3)"></span></div>
-      <label>Formato da tela<select id="cfScreen"><option value="auto">Tela inteira (como está)</option><option value="16:9">16:9 — TV / monitor HD, Full HD, 4K</option><option value="4:3">4:3 — TV / monitor antigo</option><option value="21:9">21:9 — ultra-wide</option></select></label>
-      <label>Vídeos antigos (4:3)<select id="cfFit"><option value="contain">Proporção original (faixas pretas nos lados)</option><option value="stretchOld">Esticar os antigos para preencher a tela</option><option value="zoomOld">Ampliar os antigos (corta um pouco em cima e embaixo, sem distorcer)</option><option value="fill">Esticar todos os vídeos para preencher</option></select></label>
-      <p style="grid-column:1/-1;font-size:calc(var(--u)*1.25);color:var(--muted);margin:0">Use “16:9” para simular aqui no ultra-wide como vai ficar na TV. Vale para os vídeos da pasta; os do YouTube sempre mantêm a proporção.</p>
-      <h3>YouTube: aprender sozinho</h3>
-      <div style="grid-column:1/-1;font-size:calc(var(--u)*1.4);display:grid;gap:calc(var(--u)*.8)">
-        <label class="chk"><input type="checkbox" id="cfLearn"> Todo dia às <input type="time" id="cfLearnTime" style="font:inherit;font-size:inherit;color:var(--ink);color-scheme:dark;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin:0 6px;width:auto;min-width:6.5em;display:inline-block"> usar a sobra da cota do dia (sempre guarda 20 buscas de reserva) para já deixar pronta a versão do YouTube das músicas sem vídeo na pasta</label>
-        <p style="margin:0;font-size:calc(var(--u)*1.25);color:var(--muted)">A cota do YouTube zera às 04h (mar–nov) ou 05h (nov–mar) de Brasília. Escolha um horário em que o computador costuma estar ligado, de preferência depois do uso — por exemplo 23:30.</p>
-        <div class="row" style="flex-wrap:wrap;gap:calc(var(--u)*1)"><span id="learnInfo" style="flex:1 1 100%;color:var(--muted)"></span>
+      </section>
+      <section class="form cfSec" data-sec="youtube">
+        <label style="grid-column:1/-1">Chave da API do YouTube <small>(para buscar e tocar músicas do YouTube)</small><input type="text" id="cfYt" spellcheck="false" placeholder="AIza…"></label>
+        <h3>Aprender sozinho</h3>
+        <div class="cfChecks"><label class="chk"><input type="checkbox" id="cfLearn"> Ligado: todo dia, no horário abaixo, usar a sobra da cota do dia para deixar pronta a versão do YouTube das músicas sem vídeo na pasta <small>(sempre guarda 20 buscas de reserva)</small></label></div>
+        <label>Horário<input type="time" id="cfLearnTime" style="font:inherit;font-size:calc(var(--u)*1.8);color:var(--ink);color-scheme:dark;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:calc(var(--u)*.9);padding:calc(var(--u)*.9) calc(var(--u)*1.2)"></label>
+        <p class="cfNote">A cota do YouTube zera às 04h (mar–nov) ou 05h (nov–mar) de Brasília. Escolha um horário em que o computador esteja ligado — por exemplo 03:00 num servidor ou 23:30 num PC.</p>
+        <div class="row" style="grid-column:1/-1;flex-wrap:wrap"><span id="learnInfo" style="flex:1 1 100%;color:var(--muted)"></span>
           <button class="btn sec sm" id="btnLearnNow">Aprender agora</button><button class="btn sec sm" id="btnLearnTask">Agendar no Windows às 23:30 (mesmo com o programa fechado)</button></div>
-        <label class="chk"><input type="checkbox" id="cfExtra"> Usar o catálogo do programa (já vem com mais de 37 mil músicas e é atualizado sozinho) — os catálogos que você escolher têm prioridade</label>
-        <div style="display:grid;grid-template-columns:1fr auto;gap:calc(var(--u)*1);align-items:end">
+        <h3>Compartilhar com todos</h3>
+        <div style="grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:calc(var(--u)*1);align-items:end">
           <label>Token do GitHub — só no computador do dono, para compartilhar com todos as versões do YouTube aprendidas aqui<input type="text" id="cfGh" spellcheck="false" autocomplete="off" placeholder="github_pat_… (deixe vazio nos outros computadores)" style="font:inherit;font-size:calc(var(--u)*1.5);color:var(--ink);padding:calc(var(--u)*.7) calc(var(--u)*1);border-radius:calc(var(--u)*.9);border:1px solid var(--line);background:rgba(0,0,0,.3);width:100%"></label>
           <button class="btn sec sm" id="btnShare">Compartilhar agora</button></div>
-        <span id="shareInfo" style="color:var(--muted)"></span>
-        <div class="row" style="flex-wrap:wrap;gap:calc(var(--u)*1)"><span id="badInfo" style="flex:1;color:var(--muted)"></span><button class="btn sec sm" id="btnBadReset">Desfazer “não gostei”</button></div>
-      </div>
-      <h3>Teclas desta TV</h3>
-      <div id="keyList" style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:0 calc(var(--u)*3)"></div>
-      <div class="row" style="grid-column:1/-1"><button class="btn sec" id="btnResetKeys">Restaurar teclas padrão</button></div>
-      <h3>Sair</h3>
-      <div class="row" style="grid-column:1/-1"><button class="btn sec" id="btnFull">Sair / entrar da tela cheia</button><button class="btn" id="btnQuit" style="background:linear-gradient(90deg,#ff5a6e,#c2185b)">Fechar o karaokê</button></div>
-      <p style="grid-column:1/-1;font-size:calc(var(--u)*1.35)">“Fechar o karaokê” fecha esta tela e o servidor (a janela preta). Atalho na TV: <kbd>F12</kbd> (dá para trocar em Teclas). Com senha configurada, dá para desligar também pelo celular.</p>
+        <span id="shareInfo" style="grid-column:1/-1;color:var(--muted)"></span>
+        <div class="row" style="grid-column:1/-1;flex-wrap:wrap"><span id="badInfo" style="flex:1;color:var(--muted)"></span><button class="btn sec sm" id="btnBadReset">Desfazer “não gostei”</button></div>
+      </section>
+      <section class="form cfSec" data-sec="teclas">
+        <p class="cfNote">Clique numa ação e aperte a tecla nova. As teclas valem só para esta TV.</p>
+        <div id="keyList" style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:0 calc(var(--u)*3)"></div>
+        <div class="row" style="grid-column:1/-1"><button class="btn sec" id="btnResetKeys">Restaurar teclas padrão</button></div>
+      </section>
+      <section class="form cfSec" data-sec="sistema">
+        <div class="updBox"><label class="chk" style="font-size:calc(var(--u)*1.6)"><input type="checkbox" id="cfAutoUpd"> Atualizar o programa automaticamente</label>
+          <span id="updInfo"></span><button class="btn sec sm" id="btnUpd">Procurar atualização</button></div>
+        <div class="row" style="grid-column:1/-1"><button class="btn sec" id="btnFull">Sair / entrar da tela cheia</button><button class="btn" id="btnQuit" style="background:linear-gradient(90deg,#ff5a6e,#c2185b)">Fechar o karaokê</button></div>
+        <p class="cfNote">“Fechar o karaokê” fecha esta tela e o servidor. Atalho: <kbd>F12</kbd>. Com senha configurada, dá para desligar também pelo celular.</p>
+      </section>
     </div>
+    <div class="cfFoot"><span><kbd>Esc</kbd> fecha sem salvar</span><button class="btn sec" data-close="1">Cancelar</button><button class="btn" id="btnSave">Salvar</button></div>
   </div>
 </div>
 
@@ -723,7 +747,7 @@ function renderDirs(){
   $('#dirList').innerHTML = draftDirs.length ? draftDirs.map((d, i) => { const st = dirStat.find(x => x.path === d);
       const n = !st ? '<span class="n">nova — salve para ler</span>' : !st.exists ? '<span class="n bad">pasta não encontrada</span>' : `<span class="n">${st.video.toLocaleString('pt-BR')} vídeos${st.rps ? ` · ${st.rps.toLocaleString('pt-BR')} .rps` : ''}</span>`;
       return `<div class="dirRow"><span class="p" title="${esc(d)}">\u200e${esc(d)}</span>${n}<button class="iconBtn" data-rm="${i}" title="Remover">✕</button></div>`; }).join('')
-    : '<div class="dirRow" style="grid-template-columns:1fr;color:var(--muted)">Nenhuma pasta — clique em “Adicionar pasta”.</div>';
+    : '<div class="dirRow" style="grid-template-columns:1fr;color:var(--muted)">Nenhuma pasta — use os botões abaixo para adicionar.</div>';
 }
 $('#dirList').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { draftDirs.splice(+b.dataset.rm, 1); renderDirs(); } });
 function renderUpd(c){
@@ -748,6 +772,7 @@ async function openSetup(keepDraft){
   if (!keepDraft) { $('#cfLearn').checked = c.learn?.enabled !== false; $('#cfExtra').checked = c.extraCatalog !== false; }
   $('#cfInfo').innerHTML = `Total: ${c.counts.video.toLocaleString('pt-BR')} vídeos · ${c.counts.rps.toLocaleString('pt-BR')} .rps · ${c.counts.other} outros formatos · catálogo: <b>${c.catalogSize.toLocaleString('pt-BR')} músicas</b>${c.catalogFound ? '' : ' — nenhum catálogo encontrado'}`
     + (c.catalogFiles || []).slice().reverse().map(f => f.extra ? `<br>· catálogo do programa — ${f.songs.toLocaleString('pt-BR')} músicas${f.added !== f.songs ? `, ${f.added.toLocaleString('pt-BR')} que não estão nos seus arquivos` : ''}` : `<br>· ${esc(f.path)} — ${f.songs.toLocaleString('pt-BR')} músicas, ${new Date(f.date).toLocaleDateString('pt-BR')}${f.added ? ` (+${f.added.toLocaleString("pt-BR")} que os mais antigos não tinham)` : ''}`).join('');
+  $('#btnLearnTask').style.display = c.platform === 'win32' ? '' : 'none';
   renderKeys(); if (overlay !== 'setup') openOverlay('setup');
 }
 async function saveSetup(){
@@ -775,7 +800,17 @@ $('#btnLearnTask').onclick = async () => { const on = !$('#btnLearnTask').datase
 $('#btnShare').onclick = async () => { const tk = $('#cfGh').value.trim(); if (tk && !tk.startsWith('••••')) await api('/api/config', {githubToken:tk}); // salva o token colado antes
   toast('Compartilhando…'); const r = await api('/api/share', {}); toast(r.msg, r.ok ? 'ok' : 'err'); renderLearn(r.learn); };
 $('#btnBadReset').onclick = async () => { const r = await api('/api/naogostei-reset', {}); renderLearn(null, r.bad); toast('Lista de “não gostei” zerada', 'ok'); };
-$('#btnAddDir').onclick = () => openBrowse('dir', '', p => { if (!draftDirs.includes(p)) draftDirs.push(p); renderDirs(); saveSetup(); });
+const $$ = q => [...document.querySelectorAll(q)];
+$('#cfTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; cfTab(b.dataset.tab); });
+function cfTab(t){ for (const b of $$('#cfTabs [data-tab]')) b.classList.toggle('on', b.dataset.tab === t);
+  for (const x of $$('#setupOv .cfSec')) x.classList.toggle('on', x.dataset.sec === t); $('#setupOv .cfBody').scrollTop = 0; }
+$('#btnAddNet').onclick = () => { $('#netBox').classList.remove('hidden'); $('#nsInfo').textContent = ''; $('#nsAddr').focus(); };
+$('#nsCancel').onclick = () => $('#netBox').classList.add('hidden');
+$('#nsGo').onclick = async () => { $('#nsInfo').textContent = 'Conectando…';
+  const r = await api('/api/netshare', {addr:$('#nsAddr').value, user:$('#nsUser').value, pass:$('#nsPass').value});
+  if (!r.ok) { $('#nsInfo').textContent = r.msg || 'Não deu certo'; return; }
+  $('#nsPass').value = ''; $('#netBox').classList.add('hidden'); if (!draftDirs.includes(r.dir)) draftDirs.push(r.dir); renderDirs(); toast('Pasta da rede conectada — clique em Salvar', 'ok'); };
+$('#btnAddDir').onclick = () => openBrowse('dir', '', p => { if (!draftDirs.includes(p)) draftDirs.push(p); renderDirs(); });
 $('#btnPickCat').onclick = () => { const cur = $('#cfCat').value.trim(); openBrowse('file', cur ? cur.replace(/[\\/][^\\/]*\.ini$/i, '') : (draftDirs[0] || ''), p => { $('#cfCat').value = p; saveSetup(); }); };
 $('#btnUpd').onclick = async () => {
   const c0 = await api('/api/config');

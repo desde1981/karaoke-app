@@ -162,4 +162,23 @@ html.touch #searchOv.mini h2{display:flex;position:absolute;right:calc(var(--u)*
 html.touch #searchOv.mini .panel{position:relative;padding-right:calc(var(--u)*6.5)}
 html.touch .results li,html.touch .bList li{min-height:calc(var(--u)*5)}
 .chipBtn{font:inherit;color:var(--cyan);background:rgba(61,224,255,.1);border:1px solid rgba(61,224,255,.4);border-radius:99px;padding:calc(var(--u)*.4) calc(var(--u)*1.2);cursor:pointer}
+/* configurações em abas, com Salvar fixo embaixo */
+.setupPanel{height:88vh;gap:calc(var(--u)*1.2)}
+.cfTabs{display:flex;gap:calc(var(--u)*.6);flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:calc(var(--u)*1)}
+.cfTabs button{font:inherit;font-size:calc(var(--u)*1.6);font-weight:600;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:calc(var(--u)*.9);padding:calc(var(--u)*.7) calc(var(--u)*1.4);cursor:pointer}
+.cfTabs button:hover{color:var(--ink);background:rgba(255,255,255,.05)}
+.cfTabs button.on{color:var(--ink);background:rgba(61,224,255,.12);border-color:rgba(61,224,255,.45)}
+.cfBody{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-right:calc(var(--u)*.6)}
+.cfSec{display:none!important;overflow:visible!important;align-content:start}
+.cfSec.on{display:grid!important}
+.cfSec h3 small,.form label small{font-weight:500;color:var(--muted);font-size:.85em}
+.cfChecks{grid-column:1/-1;display:grid;gap:calc(var(--u)*1)}
+.cfNote{grid-column:1/-1;margin:0;font-size:calc(var(--u)*1.3);color:var(--muted)}
+.netBox{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:calc(var(--u)*1) calc(var(--u)*2);padding:calc(var(--u)*1.4);border:1px solid rgba(61,224,255,.35);border-radius:calc(var(--u)*1.2);background:rgba(61,224,255,.05)}
+.netBox.hidden{display:none}
+.netBox input[type=password]{font:inherit;font-size:calc(var(--u)*1.8);color:var(--ink);padding:calc(var(--u)*.9) calc(var(--u)*1.2);border-radius:calc(var(--u)*.9);border:1px solid var(--line);background:rgba(0,0,0,.3);outline:none}
+.cfFoot{display:flex;align-items:center;justify-content:flex-end;gap:calc(var(--u)*1.2);border-top:1px solid var(--line);padding-top:calc(var(--u)*1.2)}
+.cfFoot span{margin-right:auto;color:var(--muted);font-size:calc(var(--u)*1.3)}
+html.touch .cfFoot span{display:none}
+html.touch .setupPanel{overflow:hidden!important}
 </style>
