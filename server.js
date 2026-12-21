@@ -206,7 +206,8 @@ async function connectShare(addr, user, pass, quiet) {
     fs.mkdirSync(mp, { recursive: true });
     const credDir = path.join(BASE, '.rede'); fs.mkdirSync(credDir, { recursive: true, mode: 0o700 });
     const cred = path.join(credDir, path.basename(mp) + '.cred');
-    if (user != null) fs.writeFileSync(cred, `username=${user || 'guest'}\npassword=${pass || ''}\n`, { mode: 0o600 });
+    if (user != null) { const m = /^([^\\/]+)[\\/](.+)$/.exec(user || ''); // aceita PC\usuario
+      fs.writeFileSync(cred, `username=${m ? m[2] : (user || 'guest')}\npassword=${pass || ''}\n${m ? `domain=${m[1]}\n` : ''}`, { mode: 0o600 }); }
     const root = process.getuid?.() === 0, pre = root ? [] : ['sudo', '-n'];
     let r;
     if (process.platform === 'darwin') {
@@ -224,7 +225,7 @@ async function connectShare(addr, user, pass, quiet) {
       if (r.code !== 0 && !root && /password|sudo/i.test(r.err)) return { ok: false, msg: 'Para montar pastas da rede o karaokê precisa rodar como root (ou com sudo sem senha).' };
     }
     if (!isMounted(mp) && process.platform !== 'darwin') { const e = (r.err || r.out || '');
-      const why = /error\(13\)|denied/i.test(e) ? 'usuário ou senha incorretos' : /error\((112|113|115|110|111)\)|host is down|no route|timed out|refused/i.test(e) ? `o computador ${s.host} não respondeu (está ligado? o compartilhamento de arquivos está ativo?)`
+      const why = /error\(13\)|denied/i.test(e) ? 'o Windows recusou o usuário ou a senha (se for conta local, tente escrever NOMEDOPC\\usuario)' : /error\((112|113|115|110|111)\)|host is down|no route|timed out|refused/i.test(e) ? `o computador ${s.host} não respondeu (está ligado? o compartilhamento de arquivos está ativo?)`
         : /error\(2\)|No such file/i.test(e) ? `não existe a pasta compartilhada "${s.share}" em ${s.host}` : /error\(19\)|filesystem not supported/i.test(e) ? 'este sistema não tem suporte a pastas da rede (módulo cifs do kernel)' : /error\(95\)|not supported/i.test(e) ? 'versão do compartilhamento não suportada' : (e.match(/mount error.*$/m) || [e.trim().split('\n')[0] || 'erro desconhecido'])[0];
       return { ok: false, msg: 'Não consegui conectar: ' + why }; }
   }
