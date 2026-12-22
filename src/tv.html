@@ -163,15 +163,14 @@ body.playing #toast{top:calc(var(--u)*26)}
   <div id="vDeck" aria-hidden="true">
     <div class="vdNow glass">
       <div class="vdAv" id="vdAv"></div>
-      <div class="vdTx"><div class="vdLbl"><span class="vdDot"></span><span id="vdLbl">Cantando agora</span></div><div class="vdSinger" id="vdSinger"></div><div class="vdSong" id="vdSong"></div><div class="vdArt" id="vdArt"></div></div>
-      <div class="vdEq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="vdTx"><div class="vdLbl"><span class="vdDot"></span><span id="vdLbl">Cantando agora</span><span class="vdEq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div><div class="vdSinger" id="vdSinger"></div><div class="vdSong" id="vdSong"></div><div class="vdArt" id="vdArt"></div></div>
+      <div class="vdQr2"><img id="qrImg3" alt="QR Code para reservar pelo celular"><span>Reserve<br>pelo celular</span></div>
     </div>
     <div class="vdTime"><span id="vdT1">0:00</span><div class="vdBar"><i id="vdBar"></i></div><span id="vdT2">0:00</span></div>
     <div class="vdChips" id="vdChips"></div>
     <div class="vdCtl" id="vdCtl"></div>
     <div class="vdLow">
       <div class="vdNext glass"><div class="vdH">Próximas <span class="badge" id="vdQn">0</span></div><ol id="vdNext"></ol><div class="vdEmpty" id="vdEmpty">Fila vazia — reserve a próxima pelo celular 🎤</div></div>
-      <div class="vdQr glass"><img id="qrImg3" alt="QR Code para reservar pelo celular"><b>Reserve pelo celular</b><span class="u" id="vdUrl"></span></div>
     </div>
   </div>
   <div class="pauseIcon hidden" id="pauseIcon"><div>PAUSA</div></div>
@@ -182,7 +181,7 @@ body.playing #toast{top:calc(var(--u)*26)}
     <button data-act="tomDown">♭<small>tom −</small></button><button data-act="tomUp">♯<small>tom +</small></button>
     <span class="sep"></span>
     <button data-act="dislike" id="ctlDislike" class="hidden">👎<small>trocar versão</small></button>
-    <button data-act="fav" id="ctlFav">☆<small>favoritar</small></button><button data-act="search">🔍<small>buscar</small></button><button data-act="random">🎲<small>aleatória</small></button><button data-act="keypad">🔢<small>reservar</small></button><button data-act="exit">⏹<small>parar</small></button><button data-act="quit">⏻<small>fechar</small></button>
+    <button data-act="fav" id="ctlFav">☆<small>favoritar</small></button><button data-act="search">🔍<small>buscar</small></button><button data-act="random">🎲<small>aleatória</small></button><button data-act="keypad">🔢<small>reservar</small></button><button data-act="exit">⏹<small>parar</small></button><button data-act="quit"><svg class="qIco" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg><small>fechar</small></button>
   </div>
 </div>
 <div class="osd" id="osd"></div>
@@ -504,7 +503,7 @@ function onState(m){
   if (m.filesV !== filesV) { filesV = m.filesV; loadFiles(); }
   if (first || $('#brandTitle').textContent !== m.title) { $('#brandTitle').textContent = m.title; document.title = m.title; }
   const qs = '/api/qr.svg?u=' + encodeURIComponent(m.phoneUrl);
-  if ($('#qrImg').dataset.u !== qs) { $('#qrImg').src = $('#qrImg2').src = $('#qrImg3').src = qs; $('#vdUrl').textContent = m.phoneUrl; $('#qrImg').dataset.u = qs; $('#qrUrl').textContent = m.phoneUrl; }
+  if ($('#qrImg').dataset.u !== qs) { $('#qrImg').src = $('#qrImg2').src = $('#qrImg3').src = qs;  $('#qrImg').dataset.u = qs; $('#qrUrl').textContent = m.phoneUrl; }
   const c = m.counts; const chip = $('#folderChip');
   if (m.android) { chip.textContent = c.video ? `YouTube + ${c.video.toLocaleString('pt-BR')} vídeos do computador` : 'Tocando pelo YouTube (computador da casa não conectado)'; chip.classList.remove('warn'); } else chip.textContent = !c.video ? 'Nenhum vídeo — aperte F2 para escolher as pastas' : !m.catalogOk ? `${c.video.toLocaleString('pt-BR')} músicas · sem catálogo (aperte F2)` : `${c.video.toLocaleString('pt-BR')} músicas`;
   if (!m.android) chip.classList.toggle('warn', !c.video || !m.catalogOk);
@@ -1414,9 +1413,16 @@ function renderDeck(){
   if (ST.party?.rank?.length) chips.push(`<span class="vdChip">🏆 ${esc(ST.party.rank[0].name)} lidera a festa</span>`);
   $('#vdChips').innerHTML = chips.join('');
   $('#vdQn').textContent = Q.length; $('#vdEmpty').classList.toggle('hidden', Q.length > 0);
-  $('#vdNext').innerHTML = Q.slice(0, 4).map((q, i) => `<li><span class="qn">${i + 1}</span><div style="min-width:0"><div class="t">${q.by ? `<span class="by">${esc(q.by)}</span> · ` : ''}${itTitle(q)}</div><div class="a">${esc(q.artist || '')}</div></div></li>`).join('')
-    + (Q.length > 4 ? `<li class="more">+ ${Q.length - 4} na fila</li>` : '');
+  $('#vdNext').innerHTML = Q.slice(0, 6).map((q, i) => `<li><span class="qn">${i + 1}</span><div style="min-width:0"><div class="t">${q.by ? `<span class="by">${esc(q.by)}</span> · ` : ''}${itTitle(q)}</div><div class="a">${esc(q.artist || '')}</div></div></li>`).join('')
+    + (Q.length > 6 ? `<li class="more">+ ${Q.length - 6} na fila</li>` : '');
+  requestAnimationFrame(fitNext);
 }
+function fitNext(){ // só mostra as linhas que cabem inteiras
+  const L = $('#vdNext'); if (!L) return; const lis = [...L.children]; lis.forEach(li => li.style.display = '');
+  const H = L.clientHeight; if (!H) return; let hid = 0;
+  for (const li of lis) if (li.offsetTop + li.offsetHeight > H + 1) { li.style.display = 'none'; if (!li.classList.contains('more')) hid++; }
+}
+addEventListener('resize', () => requestAnimationFrame(fitNext));
 setInterval(() => {
   if (!document.documentElement.classList.contains('vert') || $('#player').classList.contains('hidden')) return;
   let t = 0, d = 0;

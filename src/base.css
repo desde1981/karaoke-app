@@ -537,4 +537,16 @@ html.vert.kbd body.playing .overlay,html.vert.kbd body.playing .helpLayer{paddin
 html.vert.kbd body.playing #searchOv .panel,html.vert.kbd body.playing .overlay>.panel{padding:calc(var(--u)*1)!important;gap:calc(var(--u)*.6)!important}
 html.vert.kbd #searchOv h2{font-size:calc(var(--u)*1.8)}
 html.vert.kbd #searchOv .sMeta{display:none}
+/* tela em pé: QR ao lado de quem canta, próximas na largura toda */
+html.vert #vDeck>.vdLow{grid-template-columns:minmax(0,1fr)!important}
+.vdQr2{flex:none;display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*.5);margin-left:auto}
+.vdQr2 img{width:calc(var(--u)*10);height:calc(var(--u)*10);border-radius:calc(var(--u)*1);background:#fff;padding:calc(var(--u)*.5);display:block}
+.vdQr2 span{font-size:calc(var(--u)*1.05);line-height:1.15;color:var(--muted);text-align:center;font-weight:600}
+.vdLbl .vdEq{height:calc(var(--u)*1.6);gap:calc(var(--u)*.25);margin-left:calc(var(--u)*.4);display:inline-flex}
+.vdLbl .vdEq i{width:calc(var(--u)*.4)}
+.vdNow{gap:calc(var(--u)*1.5)!important}
+.qIco{width:1em;height:1em;fill:none;stroke:#ff7d8f;stroke-width:2.6;stroke-linecap:round}
+@media (min-aspect-ratio:7/10){html.vert .vdQr2 span{display:none}html.vert .vdQr2 img{width:calc(var(--u)*8.4);height:calc(var(--u)*8.4)}}
+#vdNext{flex:1;min-height:0;position:relative}
+.vdNext{display:flex;flex-direction:column}
 </style>
