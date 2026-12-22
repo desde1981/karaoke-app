@@ -494,7 +494,7 @@ function onState(m){
   const first = !ST; ST = m; $('#verTag').textContent = 'versão ' + m.version;
   setTimeout(renderPartyMini, 0);
   { const n = m.current ? m.votes || 0 : 0, rn = m.current ? m.reacts || 0 : 0, vb = $('#voteBadge'); vb.classList.toggle('hidden', !n && !rn);
-    $('#vbR').classList.toggle('hidden', !rn); $('#vbR').textContent = rn ? `· ❤️ ${rn}` : '';
+    $('#vbR').classList.toggle('hidden', !rn); const rk = rxKey(m); if ($('#vbR').dataset.k !== rk) { $('#vbR').dataset.k = rk; $('#vbR').innerHTML = rn ? `${n ? '<i class="vbDot">·</i>' : ''}${rxStack(m.reactsBy)}<b class="vbRN">${rn}</b>` : ''; }
     $('#vbN').parentElement.querySelector('.vbI').classList.toggle('hidden', !n); $('#vbN').classList.toggle('hidden', !n); $('#vbL').classList.toggle('hidden', !n);
     voteHint(m);
     if (n && $('#vbN').textContent !== String(n)) { $('#vbN').textContent = n; $('#vbL').textContent = n === 1 ? 'voto' : 'votos'; vb.classList.remove('pop'); void vb.offsetWidth; vb.classList.add('pop'); } }
@@ -690,7 +690,6 @@ function renderNextBar(Q){
 }
 addEventListener('resize', () => ST && renderNextBar(ST.waiting ? ST.queue.slice(1) : ST.queue));
 function updatePrep(t, d){
-  if (current && d > 40 && d - t > 0 && d - t <= 2.5) applause(current.id); // começa um pouquinho antes do fim
   const el = $('#prep'), nx = ST?.queue?.[0], left = d - t;
   const on = false; // aviso antes do fim tirado: ficava em cima da letra, e o intervalo já mostra quem canta
   if (on) el.innerHTML = `<div class="l">Prepare-se · próxima música</div><div class="n">${nx.by ? esc(nx.by) + '!' : itTitle(nx)}</div>
@@ -713,6 +712,12 @@ function applause(id){
 
 /* ---------- reações: sobem pelas laterais da tela, longe da letra ---------- */
 let reactN = 0, reactSide = 0;
+/* emojis amontoados: o mais apertado na frente, no centro; os outros atrás, um pouco para os lados */
+const rxKey = m => (m.reactsBy || []).map(x => x[0]).join('') + '|' + (m.current ? m.reacts || 0 : 0) + '|' + (m.current ? m.votes || 0 : 0);
+function rxStack(list){
+  list = (list && list.length ? list : [['❤️', 1]]).slice(0, 5);
+  return `<span class="rxStack">${list.map(([e], i) => `<span class="rs${i}">${e}</span>`).reverse().join('')}</span>`;
+}
 function floatReact(e){
   if (document.hidden || reactN > 70 || !$('#scoreOv').classList.contains('hidden')) return;
   const L = $('#reactLayer'), el = document.createElement('span'), right = (reactSide++ % 3) !== 0; // 2 de cada 3 pela direita
@@ -811,6 +816,7 @@ function renderPartyMini(){
   if (!show) return;
   $('#pMini').innerHTML = `<div class="pmHead"><span>🏆 Ranking da festa<small>${P.by === 'nota' ? 'média ajustada das notas' : 'músicas cantadas'}</small></span><button class="pmEnd" data-act="partyEnd">🏁 Encerrar a festa <kbd>${keyLabel(KEYS.partyEnd)}</kbd></button></div>
     <ol>${P.rank.slice(0, 4).map((r, i) => `<li${i < 3 ? ' class="top"' : ''}><span class="pos">${MEDAL[i] || (i + 1) + 'º'}</span>${avatar(r)}<b>${esc(r.name)}</b><span class="st">${rStat(r, P.by)}</span></li>`).join('')}</ol>`;
+  requestAnimationFrame(() => { const box = $('#pMini').getBoundingClientRect(); for (const li of $('#pMini').querySelectorAll('li')) if (li.getBoundingClientRect().bottom > box.bottom + 1) li.style.display = 'none'; }); // sem linha cortada
 }
 $('#pMini').addEventListener('click', e => { if (e.target.closest('[data-act="partyEnd"]')) { unlock(); askEndParty(); } });
 function askEndParty(){ if (!ST?.party?.songs) { toast('A festa ainda não tem músicas cantadas', 'err'); return; } openOverlay('endParty'); }
@@ -1409,7 +1415,7 @@ function renderDeck(){
   const chips = [];
   if (ST.tom) chips.push(`<span class="vdChip">♪ Tom ${ST.tom > 0 ? '+' : ''}${ST.tom}</span>`);
   chips.push(`<span class="vdChip">${ST.volume ? '🔊' : '🔇'} ${ST.volume}%</span>`);
-  if (c && (ST.votes || ST.reacts)) chips.push(`<span class="vdChip gold">⭐ ${ST.votes || 0} ${ST.votes === 1 ? 'voto' : 'votos'}${ST.reacts ? ` · ❤️ ${ST.reacts}` : ''}</span>`);
+  if (c && (ST.votes || ST.reacts)) chips.push(`<span class="vdChip gold">⭐ ${ST.votes || 0} ${ST.votes === 1 ? 'voto' : 'votos'}${ST.reacts ? ` · ${rxStack(ST.reactsBy)} ${ST.reacts}` : ''}</span>`);
   if (ST.party?.rank?.length) chips.push(`<span class="vdChip">🏆 ${esc(ST.party.rank[0].name)} lidera a festa</span>`);
   $('#vdChips').innerHTML = chips.join('');
   $('#vdQn').textContent = Q.length; $('#vdEmpty').classList.toggle('hidden', Q.length > 0);

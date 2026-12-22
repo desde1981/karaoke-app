@@ -1,13 +1,52 @@
 # 🎤 Karaokê
 
-Karaokê com visual moderno para **Windows, Mac, Linux e Android**. Funciona no computador ligado à TV ou no celular:
+**O karaokê da galera, do jeito que deveria ser:** a TV mostra a letra, o celular de cada um vira controle, a plateia dá nota e manda reações ao vivo, e no fim da festa tem pódio com os campeões.
 
-- **toca os vídeos de karaokê da sua pasta** pelo código da música (00001 a 99999);
-- **tem fila de reservas**, e as pessoas escolhem as músicas **pelo celular** lendo um QR Code na tela;
-- **muda o tom** da música (mais grave ou mais agudo);
-- quando a música não está na pasta, pode **tocar a versão karaokê do YouTube**.
+Funciona no **Windows, Mac, Linux e Android**, até na multimídia do carro.
 
-Não precisa instalar nada além do próprio programa.
+<p align="center"><img src="docs/img/tv-tocando.jpg" alt="Música tocando na TV, com a fila no topo, QR Code para reservar e reações da plateia subindo" width="100%"></p>
+
+<p align="center"><a href="https://github.com/desde1981/karaoke-app/releases/latest"><b>⬇️ Baixar a versão mais nova</b></a> · <a href="#1-baixar">Como instalar</a> · <a href="https://github.com/desde1981/karaoke-app/raw/main/docs/Catalogo-Karaoke.pdf">📄 Catálogo em PDF</a></p>
+
+## ✨ Principais recursos
+
+### 📱 O celular vira o controle
+Cada um aponta a câmera para o **QR Code** da TV e já pode **buscar** (por nome, código ou YouTube), **reservar**, **votar** e **reagir**. Não precisa instalar nada no celular. Na primeira vez aparecem umas boas-vindas rápidas, com nome e foto (tirada na hora pela câmera ou escolhida da galeria).
+
+<p align="center"><img src="docs/img/celular.jpg" alt="Telas do celular: boas-vindas, buscar, votar e fila" width="100%"></p>
+
+### 🗳️ Nota da plateia e reações ao vivo
+Enquanto alguém canta, a plateia dá **nota de 1 a 10** pelo celular e manda **❤️ 👏 👍 🔥 🤩**, que sobem na tela por cima do vídeo (cada toque é um emoji). No fim da música, a **nota sobe de 0 até a média**, com som de plateia e efeitos que mudam conforme a faixa: fogos, confete, brilhos. As reações ainda dão **até +5 pontos** de energia.
+
+<p align="center"><img src="docs/img/nota.jpg" alt="Tela da nota da plateia: 97, Perfeito, com confete e fogos" width="100%"></p>
+
+### 🏆 Modo festa: ranking e pódio
+A tela inicial mostra o **ranking da festa** atualizado. Ao **encerrar a festa** (F8, ou pelo celular com senha), aparece o **pódio** com 1º, 2º e 3º lugares e uma fanfarra de comemoração. Depois dá para continuar a mesma festa ou começar uma nova do zero.
+
+<table><tr>
+<td width="50%"><img src="docs/img/tv-inicio.jpg" alt="Tela inicial com código da música, ranking da festa e QR Code"></td>
+<td width="50%"><img src="docs/img/podio.jpg" alt="Pódio dos campeões da festa"></td>
+</tr></table>
+
+### 🎤 Quem vai cantar
+Ao reservar pela TV, ela pergunta **quem vai cantar**: escolha um nome da lista, crie um novo ou deixe sem nome. A lista de cantores guarda o **tom preferido** de cada um, que é aplicado sozinho quando a música da pessoa começa. Também dá para renomear, tirar e limpar a lista.
+
+<p align="center"><img src="docs/img/quem-vai-cantar.jpg" alt="Janela Quem vai cantar com a lista de cantores" width="100%"></p>
+
+### 🚗 Tela em pé, para o carro e o tablet
+Com a **posição em pé**, o vídeo fica em cima e, embaixo, aparecem quem está cantando, o tempo, botões grandes para usar no toque, as próximas da fila e o QR Code. Menus e busca abrem só na parte de baixo, sem tampar a letra.
+
+<p align="center"><img src="docs/img/em-pe.jpg" alt="Modo em pé: vídeo em cima, painel com cantor, controles e fila embaixo" width="360"></p>
+
+### E mais
+- 🎵 **Seus vídeos de karaokê** tocados pelo código (00001 a 99999), com o catálogo completo e busca por nome, artista ou trecho da letra.
+- 🎚️ **Muda o tom** (mais grave ou mais agudo) e o volume, pela TV ou pelo celular.
+- ▶️ **YouTube**: a música que não está na pasta pode tocar a versão karaokê do YouTube.
+- 🧭 **Explorar** por ritmo e por época (anos 60 a 2020), lançamentos e mais cantadas.
+- ⭐ **Favoritos** de cada pessoa, salvos pelo nome.
+- 🗂️ **Pasta da rede**: as músicas podem ficar em outro computador da casa.
+- 🔄 **Atualização automática** no Windows, Linux e Android.
+- ❓ **Ajuda completa** em todas as telas (tecla **F1** ou botão **?**).
 
 ---
 

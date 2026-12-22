@@ -365,7 +365,7 @@ function publicState() {
   if (S.waitUntil && !S.queue.length) cancelWait();
   const pub = it => it && (({ owner, ...rest }) => rest)(it);
   return { type: 'state', queue: S.queue.map(pub), current: pub(S.current), paused: S.paused, stopped: S.stopped,
-    party: (() => { const P = partyRank(); return { ...P, rank: P.rank.slice(0, 8), ended: PARTY_ENDED }; })(), votes: S.current && VOTE.id === S.current.id ? VOTE.by.size : 0, reacts: S.current && VOTE.id === S.current.id ? VOTE.reN : 0, singerFoto: S.current && S.current.by && hasFoto(S.current.by) ? fotoUrl(S.current.by) : null,
+    party: (() => { const P = partyRank(); return { ...P, rank: P.rank.slice(0, 8), ended: PARTY_ENDED }; })(), votes: S.current && VOTE.id === S.current.id ? VOTE.by.size : 0, reacts: S.current && VOTE.id === S.current.id ? VOTE.reN : 0, reactsBy: S.current && VOTE.id === S.current.id ? Object.entries(VOTE.reE || {}).sort((a, b) => b[1] - a[1]).slice(0, 5) : [], singerFoto: S.current && S.current.by && hasFoto(S.current.by) ? fotoUrl(S.current.by) : null,
     waiting: S.waitUntil ? { remainMs: Math.max(0, S.waitUntil - Date.now()), totalMs: (CFG.gapSeconds || 0) * 1000 } : null, volume: S.volume, applause: CFG.applause !== false, soundWhere: CFG.soundWhere === 'local' ? 'local' : 'all', tom: S.tom,
     title: CFG.title, version: VERSION, locked: !!CFG.pin, ytFallback: ytFallbackOn(), tvName: CFG.tvName || 'TV', android: IS_ANDROID, audioDelayMs: +CFG.audioDelayMs || 0, singers: singersPublic(), askSinger: CFG.askSinger !== false, screenFormat: CFG.screenFormat, orient: CFG.orient || 'h', videoFit: CFG.videoFit, canQuit: !!CFG.pin, catalogOk: !!catSource, phoneUrl: phoneUrl(), catV, filesV, yt: !!CFG.youtubeApiKey, counts: counts(), stats: STATS, resetTom: CFG.resetTom };
 }
@@ -378,7 +378,7 @@ function toastAll(msg, kind = '') { broadcast({ type: 'toast', msg, kind }); }
 function startNext() {
   cancelWait(); retire();
   S.current = S.queue.shift() || null; S.paused = false;
-  VOTE = { id: S.current ? S.current.id : null, by: new Map(), re: new Map(), reN: 0 };
+  VOTE = { id: S.current ? S.current.id : null, by: new Map(), re: new Map(), reN: 0, reE: {} };
   if (S.current && PARTY_ENDED) { PARTY_ENDED = false; broadcast({ type: 'podiumClose' }); } // voltou a cantar: a festa continua
   if (S.current) {
     S.current.startedAt = Date.now(); STATS.total++; STATS.partial++;
@@ -393,7 +393,7 @@ function startNext() {
 }
 /* ---------- nota da plateia: quem está com o celular vota de 1 a 10 enquanto a pessoa canta ---------- */
 const REACTS = ['❤️', '👏', '👍', '🔥', '🤩'];
-let VOTE = { id: null, by: new Map(), re: new Map(), reN: 0 };
+let VOTE = { id: null, by: new Map(), re: new Map(), reN: 0, reE: {} };
 const FOTO_DIR = path.join(BASE, 'fotos');
 const fotoFile = name => { const k = singerKey({ by: name }); return k ? path.join(FOTO_DIR, crypto.createHash('sha1').update(k).digest('hex').slice(0, 16) + '.jpg') : null; };
 const hasFoto = name => { const f = fotoFile(name); try { return !!f && fs.statSync(f).size > 0; } catch { return false; } };
@@ -409,7 +409,7 @@ function finishScore(c) { // fim da música: média dos votos, de 0 a 100; sem v
   saveStats();
   broadcast({ type: 'score', id: c.id, score, base, bonus: score - base, reacts: VOTE.reN, votes: vals.length, zone: scoreZone(score), singer, foto: singer && hasFoto(singer) ? fotoUrl(singer) : null, title: c.title || '', artist: c.artist || '' });
   log(`Nota da plateia: ${score} (${vals.length} voto${vals.length > 1 ? 's' : ''}) — ${singer || 'sem nome'} — ${c.title || c.code || ''}`);
-  VOTE = { id: null, by: new Map(), re: new Map(), reN: 0 }; return true;
+  VOTE = { id: null, by: new Map(), re: new Map(), reN: 0, reE: {} }; return true;
 }
 
 /* ---------- festa: ranking (pela média das notas, se houve votação; senão por músicas cantadas) e encerramento com pódio ---------- */
@@ -1065,20 +1065,21 @@ const server = http.createServer(async (req, res) => {
         if (!c || c.id !== b.id) return json(res, { ok: false, msg: 'Essa música já acabou' });
         if (!(v >= 1 && v <= 10) || !cid) return json(res, { ok: false, msg: 'Voto inválido' });
         if (name && c.by && singerKey({ by: name }) === singerKey(c)) return json(res, { ok: false, self: true, msg: 'Quem canta não vota na própria música 😉' });
-        if (VOTE.id !== c.id) VOTE = { id: c.id, by: new Map(), re: new Map(), reN: 0 };
+        if (VOTE.id !== c.id) VOTE = { id: c.id, by: new Map(), re: new Map(), reN: 0, reE: {} };
         VOTE.by.set(cid, { v, name }); broadcastState();
         return json(res, { ok: true, v, votes: VOTE.by.size }); }
       if (p === '/api/react') { // reações durante a música: aparecem subindo na TV
         const c = S.current, cid = String(b.client || '').slice(0, 40), e = String(b.e || ''), name = String(b.name || '').trim().slice(0, 24);
         if (!c || c.id !== b.id || !REACTS.includes(e) || !cid) return json(res, { ok: false });
-        if (VOTE.id !== c.id) VOTE = { id: c.id, by: new Map(), re: new Map(), reN: 0 };
+        if (VOTE.id !== c.id) VOTE = { id: c.id, by: new Map(), re: new Map(), reN: 0, reE: {} };
         const r = VOTE.re.get(cid) || { n: 0, t: 0, self: false }, now = Date.now();
         if (now - r.t < 180) return json(res, { ok: false, slow: true }); // o celular junta os toques e manda em pacotes
         const n = Math.max(1, Math.min(12, Math.floor(+b.n || 1))); // quantos toques nesse pacote: sobe a mesma quantidade na TV
         r.t = now; const self = !!(name && c.by && singerKey({ by: name }) === singerKey(c));
         if (!self) { r.n += n; VOTE.re.set(cid, r); VOTE.reN += n; } // o próprio cantor aparece na tela, mas não conta para a nota
+        VOTE.reE[e] = (VOTE.reE[e] || 0) + n; // quantos de cada emoji: a TV mostra o mais apertado na frente
         for (const cl of clients) if (cl.tv) send(cl.res, { type: 'react', e, n });
-        if (VOTE.reN % 5 === 1 || VOTE.reN < 5) broadcastState();
+        { const top = Object.entries(VOTE.reE).sort((a, b) => b[1] - a[1])[0][0]; if (top !== VOTE.top || VOTE.reN % 5 === 1 || VOTE.reN < 5) { VOTE.top = top; broadcastState(); } }
         return json(res, { ok: true }); }
       if (p === '/api/photo') { // foto do cantor (tela da nota)
         const name = String(b.name || '').trim().slice(0, 24), f = fotoFile(name);

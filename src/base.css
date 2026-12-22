@@ -567,4 +567,18 @@ html:not(.vert) body.playing .spK{position:static;order:-1}
 html:not(.vert) body.playing .spFoot>span{display:none}
 html:not(.vert) body.playing .spFoot .btn{padding:calc(var(--u)*.5) calc(var(--u)*1.2);font-size:calc(var(--u)*1.25)}
 html:not(.vert) body.playing .spItem.sel{transform:none}
+/* contagem de reações: emojis amontoados, o mais apertado na frente */
+.vbR{display:inline-flex;align-items:center;gap:calc(var(--u)*.5);color:var(--pink);font-weight:700}
+.vbR .vbDot{font-style:normal;color:var(--muted)}
+.vbR .vbRN{font-size:calc(var(--u)*1.9);color:var(--pink)}
+.rxStack{position:relative;display:inline-block;width:calc(var(--u)*6.6);height:calc(var(--u)*2.6);vertical-align:middle}
+.rxStack span{position:absolute;left:50%;top:50%;line-height:1;font-size:calc(var(--u)*2.2);transform:translate(-50%,-50%);filter:drop-shadow(0 calc(var(--u)*.15) calc(var(--u)*.3) rgba(0,0,0,.5));transition:transform .3s}
+.rxStack .rs0{z-index:5;font-size:calc(var(--u)*2.5);animation:rsPop .45s cubic-bezier(.2,1.6,.4,1)}
+.rxStack .rs1{z-index:4;transform:translate(calc(-50% - var(--u)*1.35),-46%) rotate(-12deg) scale(.86)}
+.rxStack .rs2{z-index:3;transform:translate(calc(-50% + var(--u)*1.35),-46%) rotate(12deg) scale(.86)}
+.rxStack .rs3{z-index:2;transform:translate(calc(-50% - var(--u)*2.4),-40%) rotate(-20deg) scale(.7);opacity:.85}
+.rxStack .rs4{z-index:1;transform:translate(calc(-50% + var(--u)*2.4),-40%) rotate(20deg) scale(.7);opacity:.85}
+@keyframes rsPop{from{transform:translate(-50%,-50%) scale(.4)}to{transform:translate(-50%,-50%) scale(1)}}
+.vdChip .rxStack{width:calc(var(--u)*4.4);height:calc(var(--u)*1.9)}
+.vdChip .rxStack span{font-size:calc(var(--u)*1.6)}.vdChip .rxStack .rs0{font-size:calc(var(--u)*1.8)}
 </style>
