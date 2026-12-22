@@ -199,7 +199,7 @@ nav .live.hidden{display:none}
 <body>
 <header>
   <div class="hrow"><div><span class="dot off" id="dot"></span><span class="brand" id="brand">Karaokê</span></div>
-    <div style="display:flex;align-items:center;gap:8px"><button class="avatar" id="avatarBtn" aria-label="Sua foto" title="Sua foto (aparece na tela da nota)"><span>📷</span></button><input type="file" id="fotoIn" accept="image/*" class="hidden"><label class="name">Seu nome <input id="by" maxlength="20" placeholder="opcional" autocomplete="nickname"></label><a href="/ajuda#celular" target="_blank" rel="noopener" aria-label="Ajuda" style="display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px solid rgba(61,224,255,.5);color:#3de0ff;font-weight:800;text-decoration:none;flex:none">?</a></div></div>
+    <div style="display:flex;align-items:center;gap:8px"><button class="avatar" id="avatarBtn" aria-label="Sua foto" title="Sua foto (aparece na tela da nota)"><span>📷</span></button><input type="file" id="fotoIn" accept="image/*" class="hidden"><input type="file" id="fotoCam" accept="image/*" capture="user" class="hidden"><label class="name">Seu nome <input id="by" maxlength="20" placeholder="opcional" autocomplete="nickname"></label><a href="/ajuda#celular" target="_blank" rel="noopener" aria-label="Ajuda" style="display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px solid rgba(61,224,255,.5);color:#3de0ff;font-weight:800;text-decoration:none;flex:none">?</a></div></div>
 </header>
 
 <section class="now" id="now">
@@ -311,6 +311,12 @@ nav .live.hidden{display:none}
   <h3 style="margin:4px 0">Sua foto</h3><p style="color:var(--muted);font-size:14px;margin:4px 0 0">Aparece na TV na tela da nota, quando você cantar.</p>
   <div class="row"><button class="btn sec" id="fotoDel">Apagar</button><button class="btn" id="fotoNew">Trocar</button></div>
   <button class="btn sec" id="fotoClose" style="width:100%;margin-top:8px">Fechar</button>
+</div></div>
+<div class="modal hidden" id="fotoSrc"><div class="card" style="text-align:center">
+  <div style="font-size:40px">📷</div><h3 style="margin:4px 0">Sua foto</h3><p style="color:var(--muted);font-size:14px;margin:4px 0 14px">Aparece na TV quando você cantar.</p>
+  <button class="btn" id="fotoCamBtn" style="width:100%">📸 Tirar foto agora</button>
+  <button class="btn sec" id="fotoGalBtn" style="width:100%;margin-top:8px">🖼️ Escolher da galeria</button>
+  <button class="btn sec" id="fotoSrcClose" style="width:100%;margin-top:8px;opacity:.8">Cancelar</button>
 </div></div>
 <div class="modal hidden" id="pvModal"><div class="card" style="width:min(460px,100%)">
   <h3>🎧 Prévia</h3><p id="pvT"></p>
@@ -804,8 +810,13 @@ function avatarUrl(){ const n = meName(); return n ? `/api/foto?n=${encodeURICom
 let FOTO_T = Date.now(), HAS_FOTO = false;
 function renderAvatar(){ const n = meName(); if (!n) { $('#avatarBtn').innerHTML = '<span>📷</span>'; HAS_FOTO = false; return; }
   const img = new Image(); img.onload = () => { HAS_FOTO = true; $('#avatarBtn').innerHTML = ''; $('#avatarBtn').appendChild(img); }; img.onerror = () => { HAS_FOTO = false; $('#avatarBtn').innerHTML = '<span>📷</span>'; }; img.src = avatarUrl(); }
-function pickFoto(){ if (!meName()) { toast('Escreva seu nome no topo primeiro — a foto fica ligada ao nome', 'err'); byIn.focus(); return; } $('#fotoIn').click(); }
+function pickFoto(){ if (!meName()) { toast('Escreva seu nome no topo primeiro — a foto fica ligada ao nome', 'err'); byIn.focus(); return; } $('#fotoSrc').classList.remove('hidden'); }
 $('#avatarBtn').addEventListener('click', () => { vib(); if (!HAS_FOTO) { pickFoto(); return; } $('#fotoPrev').src = avatarUrl(); $('#fotoModal').classList.remove('hidden'); });
+$('#fotoCamBtn').addEventListener('click', () => { $('#fotoSrc').classList.add('hidden'); $('#fotoCam').click(); }); // abre a câmera (frontal) para tirar a foto na hora
+$('#fotoGalBtn').addEventListener('click', () => { $('#fotoSrc').classList.add('hidden'); $('#fotoIn').click(); });
+$('#fotoSrcClose').addEventListener('click', () => $('#fotoSrc').classList.add('hidden'));
+$('#fotoSrc').addEventListener('click', e => { if (e.target.id === 'fotoSrc') $('#fotoSrc').classList.add('hidden'); });
+$('#fotoCam').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const dt = new DataTransfer(); dt.items.add(f); $('#fotoIn').files = dt.files; $('#fotoIn').dispatchEvent(new Event('change')); });
 $('#fotoClose').addEventListener('click', () => $('#fotoModal').classList.add('hidden'));
 $('#fotoModal').addEventListener('click', e => { if (e.target.id === 'fotoModal') $('#fotoModal').classList.add('hidden'); });
 $('#fotoNew').addEventListener('click', () => { $('#fotoModal').classList.add('hidden'); pickFoto(); });
