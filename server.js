@@ -999,10 +999,10 @@ function serveVideo(req, res, code) {
       const m = /bytes=(\d*)-(\d*)/.exec(range); let start = m && m[1] ? +m[1] : 0, end = m && m[2] ? +m[2] : size - 1;
       if (m && !m[1] && m[2]) { start = size - +m[2]; end = size - 1; }
       if (start >= size || end >= size || start > end) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
-      res.writeHead(206, { 'Content-Type': type, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' });
+      res.writeHead(206, { 'Content-Type': type, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=86400' });
       fs.createReadStream(f.path, { start, end }).pipe(res);
     } else {
-      res.writeHead(200, { 'Content-Type': type, 'Content-Length': size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' });
+      res.writeHead(200, { 'Content-Type': type, 'Content-Length': size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=86400' });
       fs.createReadStream(f.path).pipe(res);
     }
   });
@@ -1017,6 +1017,12 @@ const server = http.createServer(async (req, res) => {
         const favs = Object.entries(fc).sort((a, b) => b[1] - a[1]).slice(0, 150);
         return json(res, { ok: true, plays, favs });
       }
+      if (p === '/api/speedtest') { // teste de rede: manda N MB para a tela medir a velocidade até este computador
+        const mb = Math.max(1, Math.min(32, +u.searchParams.get('mb') || 4)), chunk = Buffer.alloc(1 << 20);
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': mb << 20, 'Cache-Control': 'no-store' });
+        let i = 0; const next = () => { while (i < mb) { i++; if (!res.write(chunk)) return res.once('drain', next); } res.end(); }; return next();
+      }
+      if (p === '/api/vinfo') { const f = FILES.get(u.searchParams.get('code') || ''); if (!f || !f.path || f.remote) return json(res, { ok: false }); try { return json(res, { ok: true, size: fs.statSync(f.path).size, ext: f.ext }); } catch { return json(res, { ok: false }); } }
       if (p === '/api/state-ping') return json(res, { karaoke: true, version: VERSION, title: CFG.title, android: IS_ANDROID });
       if (p === '/' || p === '/tv') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(page('tv.html')); }
       if (p === '/manifest.webmanifest') { const b = Buffer.from(JSON.stringify({ name: CFG.title || 'Karaokê', short_name: 'Karaokê', start_url: '/m', scope: '/', display: 'fullscreen', orientation: 'portrait', background_color: '#0b0820', theme_color: '#0b0820', icons: [{ src: '/icone.svg', sizes: 'any', type: 'image/svg+xml' }, { src: '/icone-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icone-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] }));

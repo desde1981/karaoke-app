@@ -261,6 +261,7 @@ body.playing #toast{top:calc(var(--u)*26)}
         <div class="cfChecks"><label class="chk"><input type="checkbox" id="cfSom"> Tocar o som <b>nesta tela</b> <small>(exceção só para este navegador; desmarque nas telas que só devem mostrar a imagem)</small></label></div>
         <label>Posição da tela<select id="cfOrient"><option value="h">Deitada (horizontal) — TV e monitor</option><option value="v">Em pé (vertical) — multimídia do carro, tablet em pé</option><option value="auto">Automática — segue a posição do aparelho</option></select></label>
         <label>Formato da tela<select id="cfScreen"><option value="auto">Tela inteira (como está)</option><option value="16:9">16:9 — TV / monitor HD, Full HD, 4K</option><option value="4:3">4:3 — TV / monitor antigo</option><option value="21:9">21:9 — ultra-wide</option></select></label>
+        <div class="cfNet"><button type="button" class="btn" id="cfNetBtn">📶 Testar a rede desta TV</button><span id="cfNetRes">Mede a velocidade até o computador das músicas e diz se a música vai travar.</span></div>
         <label>Vídeos antigos (4:3)<select id="cfFit"><option value="contain">Proporção original (faixas pretas nos lados)</option><option value="stretchOld">Esticar os antigos para preencher a tela</option><option value="zoomOld">Ampliar os antigos (corta um pouco em cima e embaixo, sem distorcer)</option><option value="fill">Esticar todos os vídeos para preencher</option></select></label>
         <p class="cfNote">“16:9” simula aqui no ultra-wide como fica na TV. Vale para os vídeos da pasta; os do YouTube sempre mantêm a proporção.</p>
         <label class="adv">Atraso do som (ms) <small>— para alinhar som e imagem quando a tela é espelhada</small><input type="number" id="cfDelay" min="0" max="2000" step="50"></label>
@@ -680,6 +681,34 @@ function syncPlayer(){
   else if (yt && yt.getPlayerState) { const s = yt.getPlayerState(); if (ST.paused && s === 1) yt.pauseVideo(); else if (!ST.paused && s === 2) yt.playVideo(); }
   renderQueue();
 }
+// diagnóstico de travamento: mede a rede até o computador e compara com o que a música precisa
+async function netMbps(mb = 4){ const t0 = performance.now(); const r = await fetch('/api/speedtest?mb=' + mb + '&t=' + Date.now(), { cache: 'no-store' }); const b = await r.arrayBuffer(); return b.byteLength * 8 / ((performance.now() - t0) / 1000) / 1e6; }
+async function songMbps(code){ try { const j = await (await fetch('/api/vinfo?code=' + code)).json(); return j.ok && j.size && video.duration ? j.size * 8 / video.duration / 1e6 : 0; } catch { return 0; } }
+function mbps(x){ return x >= 10 ? Math.round(x) : x.toFixed(1); }
+async function netDiag(){
+  const net = await netMbps(current?.type === 'local' ? 4 : 8), loc = current?.type === 'local';
+  const need = loc ? await songMbps(current.code) : 0, q = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null;
+  const res = loc && video.videoWidth ? video.videoWidth + 'x' + video.videoHeight : '', drop = q && q.totalVideoFrames ? Math.round(q.droppedVideoFrames / q.totalVideoFrames * 100) : 0;
+  let msg = 'Rede até o computador: ' + mbps(net) + ' Mbps.';
+  if (need) msg += ' A música tocando precisa de ~' + mbps(need) + ' Mbps' + (res ? ' (' + res + ')' : '') + '.';
+  const slow = need ? net < need * 2 : net < 15;
+  if (slow) msg += ' ⚠️ Rede fraca para vídeo: aproxime a TV do roteador, use o Wi-Fi de 5 GHz ou ligue o computador no cabo.';
+  else if (drop > 15) msg += ' A rede está boa, mas o aparelho está perdendo ' + drop + '% dos quadros: ele é fraco para vídeos ' + (res || 'desse tamanho') + '.';
+  else msg += ' ✅ Rede boa para vídeo.';
+  return { msg, slow, net, need };
+}
+let STALL = { n: 0, code: '', at: 0, busy: false };
+video.addEventListener('waiting', async () => {
+  if (current?.type !== 'local' || video.currentTime < 1) return;
+  if (STALL.code !== current.code) { STALL.code = current.code; STALL.n = 0; }
+  if (++STALL.n < 3 || STALL.busy || Date.now() - STALL.at < 600000) return;
+  STALL.busy = true; STALL.at = Date.now();
+  try { const d = await netDiag(); toast('A música está travando. ' + d.msg, d.slow ? 'err' : '', 12000); } catch {} finally { STALL.busy = false; }
+});
+$('#cfNetBtn').addEventListener('click', async () => {
+  const r = $('#cfNetRes'); r.textContent = 'Testando…';
+  try { r.textContent = (await netDiag()).msg; } catch { r.textContent = 'Não consegui medir a rede.'; }
+});
 video.addEventListener('ended', () => ended());
 video.addEventListener('error', () => { if (current?.type === 'local' && video.getAttribute('src')) ended('formato não suportado pelo navegador'); });
 video.addEventListener('timeupdate', () => { $('#progBar').style.width = video.duration ? (video.currentTime / video.duration * 100) + '%' : 0; if (current?.type === 'local') updatePrep(video.currentTime, video.duration || 0); });
@@ -941,7 +970,7 @@ async function reserveCode(code){
 /* ---------- avisos ---------- */
 let osdTimer = 0, toastTimer = 0;
 function osdBar(icon, pct, txt){ const o = $('#osd'); o.innerHTML = `<span>${icon}</span><div class="bar"><i style="width:${pct}%"></i></div><span style="min-width:6.5em">${txt}</span>`; o.classList.add('show'); clearTimeout(osdTimer); osdTimer = setTimeout(() => o.classList.remove('show'), 1600); }
-function toast(msg, type = ''){ const t = $('#toast'); t.textContent = msg; t.className = 'show ' + type; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', 3800); }
+function toast(msg, type = '', ms = 3800){ const t = $('#toast'); t.textContent = msg; t.className = 'show ' + type; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', ms); }
 
 /* ---------- sobreposições ---------- */
 let overlay = null, capture = null;

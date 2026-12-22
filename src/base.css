@@ -635,4 +635,5 @@ html.vert .gCard{width:92%}
 .scrBtns .btn{font-size:calc(var(--u)*1.9);padding:calc(var(--u)*1.1)}
 .scrBtns .btn:focus{outline:3px solid var(--cyan,#3de0ff);outline-offset:3px}
 .scrNote{color:var(--muted);font-size:calc(var(--u)*1.3)}
+.cfNet{display:flex;flex-direction:column;gap:6px;margin:4px 0 10px}.cfNet .btn{align-self:flex-start}#cfNetRes{font-size:.85em;opacity:.8;line-height:1.35}
 </style>
