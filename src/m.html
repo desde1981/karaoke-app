@@ -382,6 +382,7 @@ nav .live.hidden{display:none}
     <label class="chk"><input type="checkbox" id="mcFair"> Fila justa: intercalar os cantores</label>
     <label class="chk"><input type="checkbox" id="mcClap"> Aplausos no fim de cada música</label>
     <label class="chk"><input type="checkbox" id="mcReset"> Voltar o tom ao normal a cada música</label>
+    <div class="mcUpd"><button type="button" class="btn sec" id="mcUpdBtn" style="width:100%">🔄 Atualizar o karaokê</button><small id="mcUpdSt"></small></div>
     <label>Senha dos comandos <small>(vazio = sem senha)</small><input id="mcPin" type="password" inputmode="numeric" maxlength="20" autocomplete="off"></label>
     <div id="mcRemBox" class="hidden"><div class="cfgSep">Músicas do computador da casa <small>o app da TV/carro toca as músicas do karaokê que está ligado na rede (ex.: o servidor ou o PC)</small></div>
       <label style="margin-top:8px">Endereço do computador <small>vazio = procurar sozinho na rede</small><input id="mcRemote" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ex.: 192.168.1.54"></label>
@@ -948,6 +949,16 @@ $('#mFull').addEventListener('click', () => { const on = !isFull(); fullWanted =
 $('#mInst').addEventListener('click', () => { $('#menuModal').classList.add('hidden'); $('#instModal').classList.remove('hidden'); });
 $('#instOk').addEventListener('click', () => $('#instModal').classList.add('hidden'));
 const admFetch = (p, b) => fetch(p, {method: b ? 'POST' : 'GET', headers: {'Content-Type': 'application/json', 'X-Karaoke-Token': TOKEN}, body: b ? JSON.stringify(b) : undefined}).then(r => r.json());
+$('#mcUpdBtn').addEventListener('click', async () => {
+  const st = $('#mcUpdSt'), btn = $('#mcUpdBtn'); vib(); st.textContent = 'Procurando versão nova…';
+  try {
+    let r = await admFetch('/api/update', {});
+    if (r.auth || r.ok === false && !r.update) { st.textContent = r.msg || 'Precisa da senha.'; return; }
+    if (r.update?.state === 'ready') { r = await admFetch('/api/update', {install: true}); st.textContent = r.installing ? `Instalando a ${r.update.readyVer || 'versão nova'}… o karaokê reinicia em alguns segundos.` : (r.msg || 'Não deu para instalar agora.'); return; }
+    if (r.update?.state === 'downloading') { st.textContent = 'Baixando a versão nova… toque de novo em 1 minuto para instalar.'; return; }
+    st.textContent = (r.update?.msg || 'Pronto') + ` (versão atual ${r.version})`;
+  } catch { st.textContent = 'Não consegui falar com o karaokê.'; }
+});
 let MC = null;
 async function openCfg(){
   $('#menuModal').classList.add('hidden');

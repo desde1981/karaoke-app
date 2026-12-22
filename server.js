@@ -1431,7 +1431,7 @@ server.on('listening', async () => {
   if (!RESTARTED) openBrowser(); else log(`Atualizado para a versão ${VERSION}.`);
   cleanupOld();
   setTimeout(() => checkUpdate(false), 60000);
-  setInterval(() => checkUpdate(false), 6 * 3600000);
+  setInterval(() => checkUpdate(false), 3600000); // de hora em hora
   setInterval(tryApplyUpdate, 60000);
   let catBusy = false; setInterval(async () => { if (catBusy) return; catBusy = true; try { if (loadCatalog(false, await catStats())) broadcastState(); } finally { catBusy = false; } }, 30000);
   setInterval(() => scanVideos(), 300000);
