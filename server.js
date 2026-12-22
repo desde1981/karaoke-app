@@ -957,6 +957,7 @@ function command(cmd, arg) {
     case 'partyContinue': partyClose(false); break;
     case 'partyNew': partyClose(true); break;
     case 'zeroPartial': STATS.partial = 0; STATS.party = { start: Date.now(), list: [] }; saveStats(); break;
+    case 'tvClose': broadcast({ type: 'tvClose' }); break; // celular fecha o que ficou aberto na TV (TV sem mouse)
     case 'partyName': STATS.party = STATS.party || { start: Date.now(), list: [] }; STATS.party.name = String(arg || '').replace(/\s+/g, ' ').trim().slice(0, 40); saveStats(); break; // ex.: "Aniversário da Ana"
     default: return false;
   }

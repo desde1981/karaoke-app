@@ -469,6 +469,7 @@ function connect(){
     else if (m.type === 'score') showScore(m);
     else if (m.type === 'react') { const n = Math.min(12, m.n || 1); for (let i = 0; i < n; i++) setTimeout(() => floatReact(m.e), i * 110 + Math.random() * 60); }
     else if (m.type === 'podium') showPodium(m);
+    else if (m.type === 'tvClose') { if (HELP_OPEN) closeHelp(); if (SP) SP.done(null); if (overlay && overlay !== 'unlock') closeOverlay(); }
     else if (m.type === 'podiumClose') hidePodium(m.fresh);
     else if (m.type === 'cmd' && m.cmd === 'restart' && current && current.id === m.id) restartLocal();
     else if (m.type === 'cmd' && m.cmd === 'androidExit' && window.KaraokeAndroid) KaraokeAndroid.exit(); };
@@ -535,7 +536,8 @@ function onState(m){
     $('#vbN').parentElement.querySelector('.vbI').classList.toggle('hidden', !n); $('#vbN').classList.toggle('hidden', !n); $('#vbL').classList.toggle('hidden', !n);
     voteHint(m);
     if (n && $('#vbN').textContent !== String(n)) { $('#vbN').textContent = n; $('#vbL').textContent = n === 1 ? 'voto' : 'votos'; vb.classList.remove('pop'); void vb.offsetWidth; vb.classList.add('pop'); } }
-  if (wasBusy && !m.current && !m.queue.length && !overlay && (m.stats?.party?.list?.length || 0) >= 3) { const tryParty = () => { if (!$('#scoreOv').classList.contains('hidden')) { setTimeout(tryParty, 1500); return; } if (!ST.current && !ST.queue.length && !overlay) openStats(); }; setTimeout(tryParty, 1500); } // fim da fila: mostra a festa
+  if (wasBusy && !m.current && !m.queue.length && !overlay && (m.stats?.party?.list?.length || 0) >= 3) { const tryParty = () => { if (!$('#scoreOv').classList.contains('hidden')) { setTimeout(tryParty, 1500); return; } if (!ST.current && !ST.queue.length && !overlay) { openStats(); autoStats = true; clearTimeout(autoStatsT); autoStatsT = setTimeout(() => { if (autoStats && overlay === 'stats') closeOverlay(); autoStats = false; }, 30000); } }; setTimeout(tryParty, 1500); } // fim da fila: mostra a festa (fecha sozinha em 30 s)
+  if (m.current && overlay === 'stats' && autoStats) { closeOverlay(); autoStats = false; } // música nova: tira a festa da frente
   if (m.catV !== catV) { catV = m.catV; loadCatalog(); }
   if (m.filesV !== filesV) { filesV = m.filesV; loadFiles(); }
   if (first || $('#brandTitle').textContent !== m.title) { $('#brandTitle').textContent = m.title; document.title = m.title; }
@@ -984,7 +986,7 @@ function osdBar(icon, pct, txt){ const o = $('#osd'); o.innerHTML = `<span>${ico
 function toast(msg, type = '', ms = 3800){ const t = $('#toast'); t.textContent = msg; t.className = 'show ' + type; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', ms); }
 
 /* ---------- sobreposições ---------- */
-let overlay = null, capture = null;
+let overlay = null, capture = null, autoStats = false, autoStatsT = 0;
 const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 if (TOUCH) document.documentElement.classList.add('touch');
 document.addEventListener('click', e => { if (e.target.closest('[data-close]')) { e.preventDefault(); closeOverlay(); return; }

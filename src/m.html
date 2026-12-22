@@ -358,6 +358,7 @@ nav .live.hidden{display:none}
 <div class="modal hidden" id="menuModal"><div class="card sheet">
   <h3>Karaokê</h3>
   <button class="mItem" id="mFull"><span>⛶</span><div><b id="mFullT">Tela cheia</b><small>Esconde as barras do navegador</small></div></button>
+  <button class="mItem" id="mTvClose"><span>📺</span><div><b>Fechar janela da TV</b><small>Fecha o que ficou aberto na tela (festa, busca, configurações…)</small></div></button>
   <button class="mItem" id="mCfg"><span>⚙️</span><div><b>Configurações</b><small>Nome da festa, intervalo, tela, senha…</small></div></button>
   <button class="mItem" id="mInst"><span>📲</span><div><b>Instalar como app</b><small>Ícone na tela inicial, abre em tela cheia</small></div></button>
   <a class="mItem" href="/ajuda#celular" target="_blank" rel="noopener"><span>❓</span><div><b>Ajuda</b><small>Como usar o karaokê</small></div></a>
@@ -956,6 +957,7 @@ async function openCfg(){
   $('#mcAsk').checked = c.askSinger !== false; $('#mcFair').checked = !!c.fairQueue; $('#mcClap').checked = c.applause !== false; $('#mcReset').checked = !!c.resetTom; $('#mcRemBox').classList.toggle('hidden', !(c.android || c.remoteServer)); $('#mcRemote').value = c.remoteServer || ''; $('#mcScreen').checked = !!c.screenOf; $('#mcRemSt').textContent = c.remote?.msg || ''; $('#mcYt').value = c.youtubeApiKey || ''; $('#mcGh').value = c.githubToken || ''; $('#mcLearn').checked = !!c.learn; $('#mcPin').value = c.pin || '';
   $('#mcErr').textContent = ''; $('#cfgModal').classList.remove('hidden');
 }
+$('#mTvClose').addEventListener('click', async () => { vib(); $('#menuModal').classList.add('hidden'); const r = await cmd('tvClose'); if (r?.ok !== false) toast('Janela da TV fechada', 'ok'); });
 $('#mCfg').addEventListener('click', () => { vib(); openCfg(); });
 $('#mcRemBtn').addEventListener('click', async () => { vib(); $('#mcRemSt').textContent = 'Procurando o computador da casa…';
   const r = await admFetch('/api/remote-scan', {remoteServer: $('#mcRemote').value.trim()}).catch(() => null);
