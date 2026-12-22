@@ -6,6 +6,7 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.content.res.AssetManager;
 import android.net.Uri;
@@ -54,6 +55,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        applyOrientation(getSharedPreferences("karaoke", Context.MODE_PRIVATE).getString("orient", "h"));
         web = new WebView(this);
         web.setBackgroundColor(0xFF000000);
         setContentView(web);
@@ -218,7 +220,18 @@ public class MainActivity extends Activity {
     }
     private void exitApp() { finishAndRemoveTask(); ui.postDelayed(() -> System.exit(0), 300); }
 
+    /* posição da tela escolhida nas configurações: h = deitada, v = em pé, auto = segue o aparelho */
+    private void applyOrientation(String m) {
+        int o = "v".equals(m) ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT : "auto".equals(m) ? ActivityInfo.SCREEN_ORIENTATION_FULL_USER : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+        if (getRequestedOrientation() != o) setRequestedOrientation(o);
+    }
+
     public class Bridge {
+        @JavascriptInterface public void setOrientation(String m) {
+            final String v = "v".equals(m) || "auto".equals(m) ? m : "h";
+            getSharedPreferences("karaoke", Context.MODE_PRIVATE).edit().putString("orient", v).apply();
+            ui.post(() -> applyOrientation(v));
+        }
         @JavascriptInterface public void exit() { ui.post(MainActivity.this::exitApp); }
         @JavascriptInterface public String platform() { return "android"; }
     }

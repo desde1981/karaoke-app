@@ -123,7 +123,7 @@ body.playing #toast{top:calc(var(--u)*26)}
         <circle cx="30" cy="16" r="10" stroke="url(#g)" stroke-width="4"/><path d="M23 23 8 40l2 2 17-15" stroke="url(#g)" stroke-width="4" stroke-linejoin="round"/><circle cx="30" cy="16" r="3" fill="url(#g)"/></svg>
       <span id="brandTitle">Karaokê</span>
     </div>
-    <div class="topright"><span id="folderChip" class="chip">…</span><button class="helpBtn" data-help="inicio" title="Ajuda (F1)">?</button><span id="clock">--:--</span></div>
+    <div class="topright"><span id="folderChip" class="chip">…</span><button class="helpBtn" data-help="inicio" title="Ajuda (F1)">?</button><button class="quitBtn" id="homeQuit" title="Fechar o karaokê (F12)" aria-label="Fechar o karaokê"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8" /><path d="M6.4 6.6a8 8 0 1 0 11.2 0" /></svg></button><span id="clock">--:--</span></div>
   </header>
   <main class="homeMain">
     <section class="entry glass">
@@ -160,6 +160,20 @@ body.playing #toast{top:calc(var(--u)*26)}
     <div class="hint" id="iHint"></div></div></div>
   <div class="qrMini" id="qrMini"><img id="qrImg2" alt="QR Code para reservar pelo celular"></div>
   <div class="miniEntry glass hidden" id="miniEntry"><div class="lbl">Reservar</div><div class="digits" id="miniDigits"></div><div class="mi" id="miniInfo"></div></div>
+  <div id="vDeck" aria-hidden="true">
+    <div class="vdNow glass">
+      <div class="vdAv" id="vdAv"></div>
+      <div class="vdTx"><div class="vdLbl"><span class="vdDot"></span><span id="vdLbl">Cantando agora</span></div><div class="vdSinger" id="vdSinger"></div><div class="vdSong" id="vdSong"></div><div class="vdArt" id="vdArt"></div></div>
+      <div class="vdEq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="vdTime"><span id="vdT1">0:00</span><div class="vdBar"><i id="vdBar"></i></div><span id="vdT2">0:00</span></div>
+    <div class="vdChips" id="vdChips"></div>
+    <div class="vdCtl" id="vdCtl"></div>
+    <div class="vdLow">
+      <div class="vdNext glass"><div class="vdH">Próximas <span class="badge" id="vdQn">0</span></div><ol id="vdNext"></ol><div class="vdEmpty" id="vdEmpty">Fila vazia — reserve a próxima pelo celular 🎤</div></div>
+      <div class="vdQr glass"><img id="qrImg3" alt="QR Code para reservar pelo celular"><b>Reserve pelo celular</b><span class="u" id="vdUrl"></span></div>
+    </div>
+  </div>
   <div class="pauseIcon hidden" id="pauseIcon"><div>PAUSA</div></div>
   <div class="ctlBar" id="ctlBar">
     <button data-act="restart">⏮<small>início</small></button><button data-act="pause">⏯<small>pausa</small></button><button data-act="next">⏭<small>próxima</small></button>
@@ -228,6 +242,7 @@ body.playing #toast{top:calc(var(--u)*26)}
       <section class="form cfSec" data-sec="tela">
         <label style="grid-column:1/-1">Onde o som sai<select id="cfSomOnde"><option value="all">Em todas as telas abertas do karaokê</option><option value="local">Só no computador onde o karaokê está instalado (as outras telas só mostram a imagem)</option></select></label>
         <div class="cfChecks"><label class="chk"><input type="checkbox" id="cfSom"> Tocar o som <b>nesta tela</b> <small>(exceção só para este navegador; desmarque nas telas que só devem mostrar a imagem)</small></label></div>
+        <label>Posição da tela<select id="cfOrient"><option value="h">Deitada (horizontal) — TV e monitor</option><option value="v">Em pé (vertical) — multimídia do carro, tablet em pé</option><option value="auto">Automática — segue a posição do aparelho</option></select></label>
         <label>Formato da tela<select id="cfScreen"><option value="auto">Tela inteira (como está)</option><option value="16:9">16:9 — TV / monitor HD, Full HD, 4K</option><option value="4:3">4:3 — TV / monitor antigo</option><option value="21:9">21:9 — ultra-wide</option></select></label>
         <label>Vídeos antigos (4:3)<select id="cfFit"><option value="contain">Proporção original (faixas pretas nos lados)</option><option value="stretchOld">Esticar os antigos para preencher a tela</option><option value="zoomOld">Ampliar os antigos (corta um pouco em cima e embaixo, sem distorcer)</option><option value="fill">Esticar todos os vídeos para preencher</option></select></label>
         <p class="cfNote">“16:9” simula aqui no ultra-wide como fica na TV. Vale para os vídeos da pasta; os do YouTube sempre mantêm a proporção.</p>
@@ -404,7 +419,25 @@ function connect(){
 let LOADED_VER = null;
 /* formato da tela (simula 16:9 / 4:3 num monitor diferente) e ajuste dos vídeos antigos */
 let SCREEN = 'auto', FIT = 'contain';
+let ORIENT = 'h';
+function isVert(){ return ORIENT === 'v' || (ORIENT === 'auto' && innerHeight > innerWidth * 1.05); }
 function applyScreen(){
+  const h0 = document.documentElement, b = document.body, vert = isVert(), was = h0.classList.contains('vert');
+  try { window.KaraokeAndroid?.setOrientation?.(ORIENT); } catch {}
+  h0.classList.toggle('vert', vert);
+  if (vert !== was) placeCtl();
+  if (vert) { // em pé: o vídeo fica em cima e o resto embaixo; num monitor deitado, simula uma tela em pé no meio
+    const W = innerWidth, H = innerHeight, w = W > H * .75 ? Math.round(H * 9 / 16) : W;
+    if (w < W) { b.style.cssText = `width:${w}px;height:${H}px;margin:0 auto;position:relative;overflow:hidden;transform:translateZ(0)`; h0.style.background = '#000'; }
+    else { b.removeAttribute('style'); h0.style.removeProperty('background'); }
+    h0.style.setProperty('--W', w + 'px'); h0.style.setProperty('--u', Math.min(w * 1.75 / 100, H / 100) + 'px');
+    if (ST) { renderQueue(); renderDeck(); } return;
+  }
+  h0.style.removeProperty('--W');
+  if (was && ST) renderQueue();
+  applyFormat();
+}
+function applyFormat(){
   const r = {'16:9':16/9, '4:3':4/3, '21:9':64/27}[SCREEN], b = document.body, h0 = document.documentElement;
   if (!r) { b.removeAttribute('style'); h0.style.removeProperty('--u'); h0.style.removeProperty('background'); return; }
   const W = innerWidth, H = innerHeight; let w = W, h = W / r; if (h > H) { h = H; w = H * r; }
@@ -416,12 +449,14 @@ function applyFit(){
   v.style.objectFit = FIT === 'fill' || (FIT === 'stretchOld' && old) ? 'fill' : FIT === 'zoomOld' && old ? 'cover' : 'contain';
 }
 addEventListener('resize', applyScreen);
+function placeCtl(){ const c = $('#ctlBar'); if (isVert()) $('#vdCtl').appendChild(c); else $('#player').appendChild(c); }
 $('#video').addEventListener('loadedmetadata', applyFit);
 function onState(m){
   if (delayNode && m.audioDelayMs != null) delayNode.delayTime.value = m.audioDelayMs / 1000;
   document.documentElement.classList.toggle('android', !!m.android);
   if (m.tvName !== favName) { favName = m.tvName; loadTvFav(); } else updFavBtn();
   $('#ctlDislike').classList.toggle('hidden', m.current?.type !== 'yt');
+  if ((m.orient || 'h') !== ORIENT) { ORIENT = m.orient || 'h'; applyScreen(); }
   if (m.screenFormat && m.screenFormat !== SCREEN) { SCREEN = m.screenFormat; applyScreen(); }
   if (m.videoFit && m.videoFit !== FIT) { FIT = m.videoFit; applyFit(); }
   if (LOADED_VER && m.version && m.version !== LOADED_VER) { location.reload(); return; }
@@ -439,7 +474,7 @@ function onState(m){
   if (m.filesV !== filesV) { filesV = m.filesV; loadFiles(); }
   if (first || $('#brandTitle').textContent !== m.title) { $('#brandTitle').textContent = m.title; document.title = m.title; }
   const qs = '/api/qr.svg?u=' + encodeURIComponent(m.phoneUrl);
-  if ($('#qrImg').dataset.u !== qs) { $('#qrImg').src = $('#qrImg2').src = qs; $('#qrImg').dataset.u = qs; $('#qrUrl').textContent = m.phoneUrl; }
+  if ($('#qrImg').dataset.u !== qs) { $('#qrImg').src = $('#qrImg2').src = $('#qrImg3').src = qs; $('#vdUrl').textContent = m.phoneUrl; $('#qrImg').dataset.u = qs; $('#qrUrl').textContent = m.phoneUrl; }
   const c = m.counts; const chip = $('#folderChip');
   if (m.android) { chip.textContent = c.video ? `YouTube + ${c.video.toLocaleString('pt-BR')} vídeos do computador` : 'Tocando pelo YouTube (computador da casa não conectado)'; chip.classList.remove('warn'); } else chip.textContent = !c.video ? 'Nenhum vídeo — aperte F2 para escolher as pastas' : !m.catalogOk ? `${c.video.toLocaleString('pt-BR')} músicas · sem catálogo (aperte F2)` : `${c.video.toLocaleString('pt-BR')} músicas`;
   if (!m.android) chip.classList.toggle('warn', !c.video || !m.catalogOk);
@@ -608,6 +643,7 @@ function renderQueue(){
       <div class="qt">${itTitle(q)}</div><div class="qa">${esc(q.artist || '')}${q.by ? ` · <span class="by">${esc(q.by)}</span>` : ''}</div></div></li>`).join('')
     + (Q.length > 7 ? `<li style="grid-template-columns:1fr;justify-items:center;color:var(--muted)">+ ${Q.length - 7} na fila</li>` : '');
   renderNextBar(ST && ST.waiting ? Q.slice(1) : Q);
+  renderDeck();
 }
 
 function renderNextBar(Q){
@@ -963,7 +999,7 @@ async function openSetup(keepDraft){
     c = await api('/api/config'); if (c.ok === false) { toast(c.msg, 'err'); return; } }
   if (!keepDraft) { draftDirs = [...c.videoDirs]; $('#cfTitle').value = c.title; $('#cfVol').value = c.volume; $('#cfCat').value = c.catalogPath; $('#cfYt').value = c.youtubeApiKey; $('#cfResetTom').checked = c.resetTom; $('#cfPin').value = c.pin || ''; $('#cfGap').value = c.gapSeconds ?? 30; $('#cfFair').checked = c.fairQueue !== false; $('#cfClap').checked = c.applause !== false; $('#cfSom').checked = SOM(); $('#cfSomOnde').value = c.soundWhere === 'local' ? 'local' : 'all'; $('#cfYtFb').checked = c.ytFallback !== false; }
   dirStat = c.dirs || []; renderDirs(); renderUpd(c); renderLearn(c.learn, c.bad);
-  if (!keepDraft) { $('#cfScreen').value = c.screenFormat || 'auto'; $('#cfFit').value = c.videoFit || 'contain'; }
+  if (!keepDraft) { $('#cfScreen').value = c.screenFormat || 'auto'; $('#cfOrient').value = c.orient || 'h'; $('#cfFit').value = c.videoFit || 'contain'; }
   if (!keepDraft) { $('#cfTvName').value = c.tvName || 'TV'; $('#cfDelay').value = c.audioDelayMs || 0; $('#cfRemote').value = c.remoteServer || ''; }
   document.querySelector('.remoteBox').style.display = c.remote?.active || c.android ? 'grid' : 'none'; $('#remoteInfo').textContent = c.remote?.msg || '';
   if (!keepDraft) { $('#cfLearnTime').value = c.learnTime || '23:30'; $('#cfGh').value = c.githubToken || ''; }
@@ -981,9 +1017,9 @@ async function saveSetup(){
 $('#btnSave').onclick = saveSetup;
 $('#btnRemote').onclick = async () => { toast('Procurando o computador da casa…'); const r = await api('/api/remote-scan', {remoteServer:$('#cfRemote').value}); $('#remoteInfo').textContent = r.msg || ''; toast(r.msg || 'Pronto', r.ok ? 'ok' : 'err'); };
 // formato da tela e ajuste dos vídeos: valem na hora, sem precisar clicar em Salvar
-['#cfScreen', '#cfFit'].forEach(id => $(id).addEventListener('change', async () => {
-  await api('/api/config', {screenFormat:$('#cfScreen').value, videoFit:$('#cfFit').value});
-  SCREEN = $('#cfScreen').value; FIT = $('#cfFit').value; applyScreen(); applyFit(); toast('Formato aplicado e salvo', 'ok'); }));
+['#cfScreen', '#cfFit', '#cfOrient'].forEach(id => $(id).addEventListener('change', async () => {
+  await api('/api/config', {screenFormat:$('#cfScreen').value, videoFit:$('#cfFit').value, orient:$('#cfOrient').value});
+  ORIENT = $('#cfOrient').value; SCREEN = $('#cfScreen').value; FIT = $('#cfFit').value; applyScreen(); applyFit(); toast('Formato aplicado e salvo', 'ok'); }));
 function renderLearn(L, bad){
   if (L) { $('#learnInfo').textContent = `Buscas no YouTube hoje: ${L.used} de ~${L.quota} · ${L.cached.toLocaleString('pt-BR')} músicas já com versão guardada`
       + (L.running ? ' · aprendendo agora…' : L.lastRun ? ` · última vez ${new Date(L.lastRun).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'})}: ${L.msg}` : '');
@@ -1242,6 +1278,39 @@ function showCtl(){ const b = $('#ctlBar'), pl = $('#player'); b.classList.add('
 document.addEventListener('mousemove', () => { if (!$('#player').classList.contains('hidden') && !overlay) showCtl(); });
 $('#player').addEventListener('click', e => { if (!e.target.closest('#ctlBar')) showCtl(); });
 $('#ctlBar').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { unlock(); doAction(b.dataset.act); showCtl(); } });
+
+/* ---------- tela em pé: painel embaixo do vídeo ---------- */
+const fmtT = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+let deckFor = null;
+function renderDeck(){
+  if (!ST || !document.documentElement.classList.contains('vert')) return;
+  const c = ST.current, Q = ST.waiting ? ST.queue.slice(1) : ST.queue, nx = ST.waiting ? ST.queue[0] : null;
+  const it = c || nx, key = it ? it.id + '|' + (ST.singerFoto || '') + '|' + !!c : 'none';
+  if (key !== deckFor) { deckFor = key;
+    $('#vdLbl').textContent = c ? 'Cantando agora' : nx ? 'Próxima música' : 'Nada tocando';
+    $('#vDeck').classList.toggle('idle', !c);
+    $('#vdSinger').textContent = it?.by || (it ? 'Solta a voz!' : 'Escolha uma música');
+    $('#vdSong').innerHTML = it ? itTitle(it) : 'Reserve pelo celular ou pelo código';
+    $('#vdArt').textContent = it?.artist || '';
+    const av = $('#vdAv'); av.innerHTML = c && ST.singerFoto ? `<img src="${ST.singerFoto}" alt="">` : `<span>${esc(it?.by ? initials(it.by) : '🎤')}</span>`;
+  }
+  const chips = [];
+  if (ST.tom) chips.push(`<span class="vdChip">♪ Tom ${ST.tom > 0 ? '+' : ''}${ST.tom}</span>`);
+  chips.push(`<span class="vdChip">${ST.volume ? '🔊' : '🔇'} ${ST.volume}%</span>`);
+  if (c && (ST.votes || ST.reacts)) chips.push(`<span class="vdChip gold">⭐ ${ST.votes || 0} ${ST.votes === 1 ? 'voto' : 'votos'}${ST.reacts ? ` · ❤️ ${ST.reacts}` : ''}</span>`);
+  if (ST.party?.rank?.length) chips.push(`<span class="vdChip">🏆 ${esc(ST.party.rank[0].name)} lidera a festa</span>`);
+  $('#vdChips').innerHTML = chips.join('');
+  $('#vdQn').textContent = Q.length; $('#vdEmpty').classList.toggle('hidden', Q.length > 0);
+  $('#vdNext').innerHTML = Q.slice(0, 4).map((q, i) => `<li><span class="qn">${i + 1}</span><div style="min-width:0"><div class="t">${q.by ? `<span class="by">${esc(q.by)}</span> · ` : ''}${itTitle(q)}</div><div class="a">${esc(q.artist || '')}</div></div></li>`).join('')
+    + (Q.length > 4 ? `<li class="more">+ ${Q.length - 4} na fila</li>` : '');
+}
+setInterval(() => {
+  if (!document.documentElement.classList.contains('vert') || $('#player').classList.contains('hidden')) return;
+  let t = 0, d = 0;
+  try { if (current?.type === 'yt' && yt?.getDuration) { d = yt.getDuration(); t = yt.getCurrentTime(); } else { d = video.duration || 0; t = video.currentTime || 0; } } catch {}
+  $('#vdT1').textContent = fmtT(t); $('#vdT2').textContent = d ? '−' + fmtT(d - t) : '0:00'; $('#vdBar').style.width = d ? (t / d * 100) + '%' : 0;
+}, 500);
+$('#homeQuit').onclick = () => { unlock(); openOverlay('quit'); };
 function tick(){ $('#clock').textContent = new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}); }
 renderHints(); renderQueue(); renderCode(); tick(); setInterval(tick, 10000);
 initAudio().then(connect);
