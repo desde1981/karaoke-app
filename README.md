@@ -213,6 +213,7 @@ O **número no nome do arquivo** é o código da música:
 | `F6` | ⭐ Abrir os favoritos |
 | `F7` | ⭐ Favoritar / desfavoritar a música que está tocando |
 | `F9` (duas vezes) | Troca a versão do YouTube por outra (só em música do YouTube) |
+| `F8` | 🏁 Encerrar a festa: pódio com campeão, 2º e 3º lugares |
 | `F10` | 🎉 Festa de hoje: ranking de quem cantou mais e contadores |
 | `F11` | Entra / sai da tela cheia |
 | `F12` | Fechar o karaokê (pede confirmação) |

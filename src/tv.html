@@ -137,6 +137,7 @@ body.playing #toast{top:calc(var(--u)*26)}
       <div class="qHead">Fila de reservas <span class="badge" id="qCount">0</span></div>
       <ol class="qList" id="qList"></ol>
       <div class="qEmpty" id="qEmpty">Nenhuma música na fila.<br>Digite um código e aperte <kbd>Enter</kbd></div>
+      <div class="pMini hidden" id="pMini"></div>
       <div class="qrCard"><img id="qrImg" alt=""><div><b>Escolha pelo celular</b><span>Aponte a câmera para o código</span><br><span id="qrUrl"></span></div></div>
     </aside>
   </main>
@@ -312,6 +313,23 @@ body.playing #toast{top:calc(var(--u)*26)}
   </div>
 </div>
 <div class="reactLayer" id="reactLayer"></div>
+<div class="overlay hidden" id="endPartyOv">
+  <div class="panel glass" style="max-width:calc(var(--u)*70);text-align:center">
+    <h2 style="justify-content:center">🏁 Encerrar a festa?</h2>
+    <p style="color:var(--muted);font-size:calc(var(--u)*1.7);margin:0">Vamos ver o pódio com o campeão, o segundo e o terceiro lugares.<br>Depois dá para continuar a mesma festa ou começar outra do zero.</p>
+    <div class="row" style="justify-content:center;margin-top:calc(var(--u)*2.4)"><button class="btn sec" id="endNo">Ainda não <kbd>Esc</kbd></button><button class="btn" id="endYes">Encerrar e ver o pódio <kbd>Enter</kbd></button></div>
+  </div>
+</div>
+<div class="podLayer hidden" id="podOv">
+  <canvas id="podFx"></canvas>
+  <div class="podWrap">
+    <div class="podTop">🏆 Campeões da festa</div>
+    <div class="podSub" id="podSub"></div>
+    <div class="podium" id="podium"></div>
+    <div class="podMore" id="podMore"></div>
+    <div class="podBtns"><button class="btn sec" id="podGo" data-i="0">▶ Continuar a festa</button><button class="btn" id="podNew" data-i="1">✨ Nova festa do zero</button></div>
+  </div>
+</div>
 <div class="voteBadge hidden" id="voteBadge"><span class="vbI">🗳️</span><b id="vbN">0</b><span id="vbL">votos</span><span class="vbR hidden" id="vbR"></span></div>
 <div class="voteHint hidden" id="voteHint">📱 Vote e mande ❤️ pelo celular</div>
 <div class="scoreLayer hidden" id="scoreOv">
@@ -349,9 +367,9 @@ const cmd = (c, arg) => api('/api/cmd', {cmd:c, arg});
 /* ---------- teclas (guardadas nesta TV) ---------- */
 const ACTIONS = [['confirm','Confirmar / tocar'],['clear','Limpar código'],['cancel','Cancelar / pular música'],['pause','Pausar'],
   ['next','Próxima música'],['restart','Reiniciar (2× rápido = anterior)'],['volUp','Volume +'],['volDown','Volume −'],['tomUp','Tom + (mais agudo)'],['tomDown','Tom − (mais grave)'],['dislike','Trocar versão do YouTube'],
-  ['search','Buscar por nome'],['favs','Abrir favoritos'],['fav','Favoritar a música atual'],['random','Música aleatória'],['stats','Festa e contadores'],['help','Ajuda'],['setup','Configurações'],['fullscreen','Tela cheia'],['exit','Parar / voltar'],['quit','Fechar o karaokê']];
+  ['search','Buscar por nome'],['favs','Abrir favoritos'],['fav','Favoritar a música atual'],['random','Música aleatória'],['stats','Festa e contadores'],['partyEnd','Encerrar a festa (pódio)'],['help','Ajuda'],['setup','Configurações'],['fullscreen','Tela cheia'],['exit','Parar / voltar'],['quit','Fechar o karaokê']];
 // nenhuma letra é atalho: letras sempre começam a busca pelo nome
-const DEFKEYS = {next:'ARROWRIGHT',restart:'ARROWLEFT',confirm:'ENTER',clear:'DELETE',cancel:'END',pause:'SPACE',volUp:'PAGEUP',volDown:'PAGEDOWN',tomUp:'ARROWUP',tomDown:'ARROWDOWN',dislike:'F9',search:'F3',random:'F5',favs:'F6',fav:'F7',stats:'F10',setup:'F2',help:'F1',fullscreen:'F11',exit:'ESC',quit:'F12'};
+const DEFKEYS = {next:'ARROWRIGHT',restart:'ARROWLEFT',confirm:'ENTER',clear:'DELETE',cancel:'END',pause:'SPACE',volUp:'PAGEUP',volDown:'PAGEDOWN',tomUp:'ARROWUP',tomDown:'ARROWDOWN',dislike:'F9',search:'F3',random:'F5',favs:'F6',fav:'F7',partyEnd:'F8',stats:'F10',setup:'F2',help:'F1',fullscreen:'F11',exit:'ESC',quit:'F12'};
 const isLetter = k => /^\p{L}$/u.test(k || '');
 let KEYS = {...DEFKEYS}; try { Object.assign(KEYS, JSON.parse(localStorage.getItem('karaoke.keys') || '{}')); } catch {}
 for (const a in KEYS) if (isLetter(KEYS[a]) || !(a in DEFKEYS)) KEYS[a] = DEFKEYS[a]; // teclas antigas em letras voltam para o padrão novo
@@ -377,6 +395,8 @@ function connect(){
     else if (m.type === 'toast') toast(m.msg, m.kind);
     else if (m.type === 'score') showScore(m);
     else if (m.type === 'react') floatReact(m.e);
+    else if (m.type === 'podium') showPodium(m);
+    else if (m.type === 'podiumClose') hidePodium(m.fresh);
     else if (m.type === 'cmd' && m.cmd === 'restart' && current && current.id === m.id) restartLocal();
     else if (m.type === 'cmd' && m.cmd === 'androidExit' && window.KaraokeAndroid) KaraokeAndroid.exit(); };
 }
@@ -407,6 +427,7 @@ function onState(m){
   LOADED_VER = LOADED_VER || m.version;
   const wasBusy = ST && (ST.current || ST.queue.length);
   const first = !ST; ST = m; $('#verTag').textContent = 'versão ' + m.version;
+  setTimeout(renderPartyMini, 0);
   { const n = m.current ? m.votes || 0 : 0, rn = m.current ? m.reacts || 0 : 0, vb = $('#voteBadge'); vb.classList.toggle('hidden', !n && !rn);
     $('#vbR').classList.toggle('hidden', !rn); $('#vbR').textContent = rn ? `· ❤️ ${rn}` : '';
     $('#vbN').parentElement.querySelector('.vbI').classList.toggle('hidden', !n); $('#vbN').classList.toggle('hidden', !n); $('#vbL').classList.toggle('hidden', !n);
@@ -581,7 +602,7 @@ function showNowCard(it){
 }
 function renderQueue(){
   const Q = ST ? ST.queue : [];
-  $('#qCount').textContent = Q.length; $('#qEmpty').classList.toggle('hidden', Q.length > 0);
+  $('#qCount').textContent = Q.length; $('#qEmpty').classList.toggle('hidden', Q.length > 0); setTimeout(renderPartyMini, 0);
   $('#qList').innerHTML = Q.slice(0, 7).map((q, i) => `<li><span class="qn">${i + 1}</span><div style="min-width:0">
       <div class="qt">${itTitle(q)}</div><div class="qa">${esc(q.artist || '')}${q.by ? ` · <span class="by">${esc(q.by)}</span>` : ''}</div></div></li>`).join('')
     + (Q.length > 7 ? `<li style="grid-template-columns:1fr;justify-items:center;color:var(--muted)">+ ${Q.length - 7} na fila</li>` : '');
@@ -682,9 +703,9 @@ function showScore(m){
 document.addEventListener('keydown', e => { if (!$('#scoreOv').classList.contains('hidden') && (e.key === 'Escape' || e.key === 'Enter')) { e.stopImmediatePropagation(); e.preventDefault(); hideScore(); } }, true);
 $('#scoreOv').addEventListener('click', hideScore);
 /* efeitos em canvas: fogos, confete, brilhos, bolhas, garoa de confete */
-function fxStop(){ if (fxRun) cancelAnimationFrame(fxRun.raf); fxRun = null; const c = $('#fxCanvas'); c.getContext('2d').clearRect(0, 0, c.width, c.height); }
-function fxStart(kind, c1, c2){
-  fxStop(); const cv = $('#fxCanvas'), dpr = Math.min(2, devicePixelRatio || 1), W = cv.width = innerWidth * dpr, H = cv.height = innerHeight * dpr, g = cv.getContext('2d');
+function fxStop(){ const c = fxRun?.cv || $('#fxCanvas'); if (fxRun) cancelAnimationFrame(fxRun.raf); fxRun = null; c.getContext('2d').clearRect(0, 0, c.width, c.height); }
+function fxStart(kind, c1, c2, cv0){
+  fxStop(); const cv = cv0 || $('#fxCanvas'), dpr = Math.min(2, devicePixelRatio || 1), W = cv.width = innerWidth * dpr, H = cv.height = innerHeight * dpr, g = cv.getContext('2d');
   const P = [], R = (a, b) => a + Math.random() * (b - a), pal = [c1, c2, '#ffffff', '#ff3d8b', '#3de0ff', '#ffd25a', '#8a5cff'];
   const conf = (x, y, n, sp, spread = Math.PI * 2, dir = -Math.PI / 2) => { for (let i = 0; i < n; i++) { const a = dir + R(-spread / 2, spread / 2), v = R(sp * .4, sp);
     P.push({t:'c', x, y, vx:Math.cos(a) * v, vy:Math.sin(a) * v, w:R(6, 13) * dpr, h:R(3, 7) * dpr, r:R(0, 6), vr:R(-.25, .25), col:pal[i % pal.length], life:R(160, 260), g:.12 * dpr, drag:.985}); } };
@@ -709,7 +730,48 @@ function fxStart(kind, c1, c2){
       else if (p.t === 'b') { p.x += Math.sin(frame * .03 + p.ph) * .6; g.globalAlpha = fade * .55; g.strokeStyle = p.col; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(p.x, p.y, p.rad, 0, 7); g.stroke(); g.globalAlpha = fade * .12; g.fillStyle = p.col; g.fill(); } }
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     if (frame < until || P.length) fxRun.raf = requestAnimationFrame(loop); };
-  fxRun = {raf: requestAnimationFrame(loop)};
+  fxRun = {raf: requestAnimationFrame(loop), cv};
+}
+
+
+/* ---------- ranking da festa na tela inicial e encerramento com pódio ---------- */
+const MEDAL = ['🥇', '🥈', '🥉'];
+const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+const avatar = (r, cls = '') => r.foto ? `<span class="av ${cls}"><img src="${esc(r.foto)}" alt=""></span>` : `<span class="av ini ${cls}">${esc(initials(r.name))}</span>`;
+const rStat = (r, by) => by === 'nota' && r.avg != null ? `<b>${r.avg}</b> pts · ${r.n} ${r.n === 1 ? 'música' : 'músicas'}` : `<b>${r.n}</b> ${r.n === 1 ? 'música' : 'músicas'}${r.best != null ? ` · ⭐ ${r.best}` : ''}`;
+function renderPartyMini(){
+  const P = ST?.party, show = !!(P && P.rank.length && !ST.current && !ST.queue.length);
+  $('#pMini').classList.toggle('hidden', !show); $('#qEmpty').classList.toggle('hidden', show || (ST?.queue.length > 0));
+  if (!show) return;
+  $('#pMini').innerHTML = `<div class="pmHead"><span>🏆 Ranking da festa<small>${P.by === 'nota' ? 'média ajustada das notas' : 'músicas cantadas'}</small></span><button class="pmEnd" data-act="partyEnd">🏁 Encerrar a festa <kbd>${keyLabel(KEYS.partyEnd)}</kbd></button></div>
+    <ol>${P.rank.slice(0, 4).map((r, i) => `<li${i < 3 ? ' class="top"' : ''}><span class="pos">${MEDAL[i] || (i + 1) + 'º'}</span>${avatar(r)}<b>${esc(r.name)}</b><span class="st">${rStat(r, P.by)}</span></li>`).join('')}</ol>`;
+}
+$('#pMini').addEventListener('click', e => { if (e.target.closest('[data-act="partyEnd"]')) { unlock(); askEndParty(); } });
+function askEndParty(){ if (!ST?.party?.songs) { toast('A festa ainda não tem músicas cantadas', 'err'); return; } openOverlay('endParty'); }
+async function doEndParty(){ closeOverlay(); const r = await cmd('partyEnd'); if (r && r.ok === false) toast('Não foi possível encerrar agora', 'err'); }
+$('#endYes').onclick = doEndParty; $('#endNo').onclick = () => closeOverlay();
+let POD_OPEN = false, podI = 0, podAudio = null, podFxRaf = 0;
+function podSel(i){ podI = i; $('#podGo').classList.toggle('sel', i === 0); $('#podNew').classList.toggle('sel', i === 1); }
+function podChoose(i){ cmd(i ? 'partyNew' : 'partyContinue'); hidePodium(i === 1); }
+$('#podGo').onclick = () => podChoose(0); $('#podNew').onclick = () => podChoose(1);
+function showPodium(m){
+  if (overlay) closeOverlay(); hideScore?.();
+  const top = m.rank.slice(0, 3), order = [1, 0, 2], H = [100, 74, 56];
+  $('#podSub').textContent = m.by === 'nota' ? 'Pela média ajustada das notas da plateia' : 'Por músicas cantadas';
+  $('#podium').innerHTML = order.map(i => { const r = top[i]; if (!r) return `<div class="pcol empty"></div>`;
+    return `<div class="pcol p${i + 1}" style="--h:${H[i]};--dl:${[1.6, 0.9, 0.3][i]}s"><div class="pwho">${i === 0 ? '<div class="crown">👑</div>' : ''}${avatar(r, 'big')}<b>${esc(r.name)}</b><span>${rStat(r, m.by)}</span></div>
+      <div class="pblock"><span class="pnum">${i + 1}º</span></div></div>`; }).join('');
+  const mins = Math.max(1, Math.round((m.ms || 0) / 60000)), dur = mins >= 60 ? `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}` : `${mins} min`;
+  $('#podMore').innerHTML = `<span><b>${m.songs}</b> músicas</span><span><b>${m.rank.length}</b> cantores</span><span><b>${dur}</b> de festa</span>${m.best ? `<span>maior nota: <b>⭐ ${m.best.score}</b> ${esc(m.best.name || '')}</span>` : ''}`;
+  const L = $('#podOv'); L.classList.remove('hidden'); void L.offsetWidth; L.classList.add('in'); POD_OPEN = true; podSel(0);
+  try { if (podAudio) podAudio.pause(); if (SOM()) { podAudio = new Audio('/sons/festa-campeoes.mp3'); podAudio.volume = Math.min(1, ((ST?.volume ?? 80) / 100) ** 1.6); podAudio.play().catch(() => {}); } } catch {}
+  // confete e fogos (reaproveita o motor de efeitos da nota)
+  setTimeout(() => { if (POD_OPEN) fxStart('fireworks', '#fff3b0', '#ffb200', $('#podFx')); }, 2100);
+}
+function hidePodium(fresh){
+  if (!POD_OPEN) return; POD_OPEN = false; try { podAudio?.pause(); } catch {} fxStop();
+  const L = $('#podOv'); L.classList.remove('in'); setTimeout(() => L.classList.add('hidden'), 500);
+  toast(fresh ? 'Festa nova começando — boa cantoria! 🎤' : 'A festa continua! 🎉', 'ok');
 }
 
 /* ---------- código digitado ---------- */
@@ -788,7 +850,7 @@ document.addEventListener('click', e => { if (e.target.closest('#sSrcBtn')) { sr
 window.androidBack = () => { if (HELP_OPEN) { closeHelp(); return true; } if (overlay) { if (overlay === 'unlock') return false; closeOverlay(); return true; } if (codeBuf) { codeBuf = ''; renderCode(); return true; }
   if ($('#ctlBar').classList.contains('show')) { $('#ctlBar').classList.remove('show'); return true; } return false; };
 /* ajuda: abre na parte que explica a tela atual */
-const HELPSEC = {search:'busca', stats:'festa', keypad:'inicio', vers:'tocando', browse:'config-musicas', quit:'config-sistema', favs:'favoritos', unlock:'problemas'};
+const HELPSEC = {search:'busca', stats:'festa', endParty:'festa', keypad:'inicio', vers:'tocando', browse:'config-musicas', quit:'config-sistema', favs:'favoritos', unlock:'problemas'};
 function helpSection(){ if (overlay === 'setup') return 'config-' + ($('#cfTabs .on')?.dataset.tab || 'geral'); if (overlay && HELPSEC[overlay]) return HELPSEC[overlay];
   return ST?.current ? 'tocando' : 'inicio'; }
 let HELP_OPEN = false;
@@ -1068,6 +1130,8 @@ document.addEventListener('keydown', async e => {
     else if (VERS?.items.length && k === 'ARROWUP') { VERS.sel = Math.max(VERS.sel - 1, 0); renderVersions(); }
     else if (k === 'ENTER') pickVersion(VERS?.sel ?? 0);
     return; }
+  if (overlay === 'endParty') { e.preventDefault(); if (k === 'ENTER') doEndParty(); else if (k === 'ESC') closeOverlay(); return; }
+  if (POD_OPEN) { e.preventDefault(); if (k === 'ARROWLEFT' || k === 'ARROWRIGHT' || k === 'TAB') podSel(podI ? 0 : 1); else if (k === 'ENTER') podChoose(podI); else if (k === 'ESC') podChoose(0); return; }
   if (overlay === 'quit') { e.preventDefault(); if (k === 'ENTER' || k === K.quit) doQuit(); else if (k === 'ESC') closeOverlay(); return; }
   if (overlay === 'setup') { if (k === 'ESC') { e.preventDefault(); closeOverlay(); } return; }
   if (overlay === 'stats') { e.preventDefault();
@@ -1128,6 +1192,7 @@ function doAction(act){
     case 'random': api('/api/random', {}).then(r => { sfx(r.ok ? 'ok' : 'err'); toast(r.msg, r.ok ? 'ok' : 'err'); }); break;
     case 'stats': openStats(); break;
     case 'help': openHelp(); break;
+    case 'partyEnd': askEndParty(); break;
     case 'setup': openSetup(); break;
     case 'fullscreen': toggleFullscreen(); break;
     case 'quit': openOverlay('quit'); break;
@@ -1144,7 +1209,7 @@ function renderHints(){
   const main = [[[['0–9', 'keypad']], 'Código', 'keypad'], [[[K.confirm, 'confirm']], 'Tocar', 'confirm'], [[[K.exit, 'exit']], 'Parar', 'exit'],
     [[[K.setup, 'setup']], 'Config.', 'setup'], [[[K.search, 'search']], 'Buscar', 'search'], [[[K.random, 'random']], 'Aleatória', 'random'],
     [[[K.favs, 'favs']], 'Favoritos', 'favs'], [[[K.fav, 'fav']], 'Favoritar', 'fav'], [[[K.dislike, 'dislike']], 'Trocar versão', 'dislike'],
-    [[[K.help, 'help']], 'Ajuda', 'help'], [[[K.stats, 'stats']], 'Festa', 'stats'], [[[K.fullscreen, 'fullscreen']], 'Tela cheia', 'fullscreen'], [[[K.quit, 'quit']], 'Fechar', 'quit']]
+    [[[K.help, 'help']], 'Ajuda', 'help'], [[[K.partyEnd, 'partyEnd']], 'Encerrar festa', 'partyEnd'], [[[K.stats, 'stats']], 'Festa', 'stats'], [[[K.fullscreen, 'fullscreen']], 'Tela cheia', 'fullscreen'], [[[K.quit, 'quit']], 'Fechar', 'quit']]
     .filter(([keys]) => keys.every(([k]) => k)).sort((a, b) => KEYRANK(a[0][0][0]) - KEYRANK(b[0][0][0]));
   const play = [[[[K.pause, 'pause']], 'Pausar', 'pause'], [[[K.restart, 'restart']], 'Reiniciar', 'restart'], [[[K.next, 'next']], 'Próxima', 'next'],
     [[[K.tomDown, 'tomDown'], [K.tomUp, 'tomUp']], 'Tom'], [[[K.volDown, 'volDown'], [K.volUp, 'volUp']], 'Volume'],

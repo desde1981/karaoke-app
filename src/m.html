@@ -159,6 +159,20 @@ nav .live.hidden{display:none}
 .vHint b{color:var(--muted)}
 .pfx{position:fixed;z-index:50;font-size:30px;pointer-events:none;transform:translate(-50%,-50%);animation:pfxUp 1.1s ease-out forwards}
 @keyframes pfxUp{0%{opacity:1;transform:translate(-50%,-50%) scale(.8)}100%{opacity:0;transform:translate(calc(-50% + var(--sw)),-260%) scale(1.4)}}
+
+.partyCard{margin-top:16px;border:1px solid var(--line);border-radius:18px;padding:14px;background:linear-gradient(160deg,rgba(255,210,90,.08),rgba(255,61,139,.05))}
+.partyCard h4{margin:0 0 2px;font-size:17px}
+.partyCard .sub{font-size:12px;color:var(--muted);margin-bottom:10px}
+.partyCard ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.partyCard li{display:grid;grid-template-columns:28px 34px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14.5px}
+.partyCard li .pos{font-size:18px;text-align:center}
+.partyCard li b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.partyCard li .st{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.partyCard li .st b{color:#ffd25a}
+.pav{width:34px;height:34px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,var(--pink),var(--violet));font-weight:800;font-size:13px}
+.pav img{width:100%;height:100%;object-fit:cover}
+.partyCard .acts{display:flex;gap:8px;margin-top:12px}
+.partyCard .acts .btn{flex:1}
 </style>
 </head>
 <body>
@@ -242,6 +256,7 @@ nav .live.hidden{display:none}
     <ul class="list" id="qList"></ul>
     <div class="saveBar hidden" id="saveBar"><button class="btn sec" id="qCancel">Cancelar</button><button class="btn" id="qSave">Salvar ordem</button></div>
     <div class="empty hidden" id="qEmpty">A fila está vazia.<br>Reserve pelo código ou pela busca.</div>
+    <div class="partyCard hidden" id="partyCard"></div>
   </div>
 </main>
 
@@ -255,6 +270,11 @@ nav .live.hidden{display:none}
   <button data-v="queue"><span>📋</span>Fila<i class="badge hidden" id="qBadge">0</i></button>
 </nav>
 <div id="toast"></div>
+<div class="modal hidden" id="endModal"><div class="card" style="text-align:center">
+  <div style="font-size:44px">🏁</div><h3 style="margin:6px 0">Encerrar a festa?</h3>
+  <p style="color:var(--muted);font-size:14px;margin:4px 0 0">A TV mostra o pódio com o campeão, o segundo e o terceiro lugares. Depois dá para continuar ou começar outra festa do zero.</p>
+  <div class="row"><button class="btn sec" id="endNo">Ainda não</button><button class="btn" id="endYes">Encerrar</button></div>
+</div></div>
 <div class="modal hidden" id="fotoModal"><div class="card" style="text-align:center">
   <div style="width:110px;height:110px;margin:0 auto 10px;border-radius:50%;overflow:hidden;border:3px solid var(--pink)"><img id="fotoPrev" alt="" style="width:100%;height:100%;object-fit:cover"></div>
   <h3 style="margin:4px 0">Sua foto</h3><p style="color:var(--muted);font-size:14px;margin:4px 0 0">Aparece na TV na tela da nota, quando você cantar.</p>
@@ -366,7 +386,7 @@ function onState(m){
   LOADED_VER = LOADED_VER || m.version;
   ST = m;
   if (m.catV !== catV) { catV = m.catV; loadCatalog(); }
-  setTimeout(() => voteOnState(m), 0);
+  setTimeout(() => { voteOnState(m); renderParty(); }, 0);
   if (m.filesV !== filesV) { filesV = m.filesV; loadFiles(); }
   $('#brand').textContent = m.title; document.title = m.title + ' · controle';
   const c = m.current;
@@ -753,6 +773,24 @@ $('#fotoIn').addEventListener('change', async e => { const f = e.target.files[0]
   } catch { toast('Não consegui abrir essa imagem', 'err'); } });
 byIn.addEventListener('change', () => { FOTO_T = Date.now(); renderAvatar(); });
 renderAvatar();
+
+/* ---------- ranking da festa e encerramento (com senha, se houver) ---------- */
+const pIni = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+function renderParty(){
+  const P = ST?.party, box = $('#partyCard'); if (!P || !P.rank.length) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  const st = r => P.by === 'nota' && r.avg != null ? `<b>${r.avg}</b> pts · ${r.n}♪` : `<b>${r.n}</b> ${r.n === 1 ? 'música' : 'músicas'}${r.best != null ? ` · ⭐${r.best}` : ''}`;
+  const list = `<ol>${P.rank.slice(0, 5).map((r, i) => `<li><span class="pos">${['🥇', '🥈', '🥉'][i] || (i + 1) + 'º'}</span><span class="pav">${r.foto ? `<img src="${esc(r.foto)}" alt="">` : esc(pIni(r.name))}</span><b>${esc(r.name)}</b><span class="st">${st(r)}</span></li>`).join('')}</ol>`;
+  box.innerHTML = P.ended
+    ? `<h4>🏆 Festa encerrada!</h4><div class="sub">O pódio está na TV. E agora?</div>${list}<div class="acts"><button class="btn sec" data-p="partyContinue">▶ Continuar</button><button class="btn" data-p="partyNew">✨ Nova festa</button></div>`
+    : `<h4>🏆 Ranking da festa</h4><div class="sub">${P.by === 'nota' ? 'Pela média ajustada das notas' : 'Por músicas cantadas'} · ${P.songs} ${P.songs === 1 ? 'música' : 'músicas'}</div>${list}<div class="acts"><button class="btn sec" data-p="end">🏁 Encerrar a festa</button></div>`;
+}
+$('#partyCard').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (!b) return; vib();
+  if (b.dataset.p === 'end') { if (!unlocked()) { askPin(() => $('#endModal').classList.remove('hidden')); return; } $('#endModal').classList.remove('hidden'); return; }
+  cmd(b.dataset.p); });
+$('#endNo').addEventListener('click', () => $('#endModal').classList.add('hidden'));
+$('#endModal').addEventListener('click', e => { if (e.target.id === 'endModal') $('#endModal').classList.add('hidden'); });
+$('#endYes').addEventListener('click', () => { $('#endModal').classList.add('hidden'); cmd('partyEnd'); });
 </script>
 </body>
 </html>

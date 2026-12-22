@@ -365,7 +365,7 @@ function publicState() {
   if (S.waitUntil && !S.queue.length) cancelWait();
   const pub = it => it && (({ owner, ...rest }) => rest)(it);
   return { type: 'state', queue: S.queue.map(pub), current: pub(S.current), paused: S.paused, stopped: S.stopped,
-    votes: S.current && VOTE.id === S.current.id ? VOTE.by.size : 0, reacts: S.current && VOTE.id === S.current.id ? VOTE.reN : 0, singerFoto: S.current && S.current.by && hasFoto(S.current.by) ? fotoUrl(S.current.by) : null,
+    party: (() => { const P = partyRank(); return { ...P, rank: P.rank.slice(0, 8), ended: PARTY_ENDED }; })(), votes: S.current && VOTE.id === S.current.id ? VOTE.by.size : 0, reacts: S.current && VOTE.id === S.current.id ? VOTE.reN : 0, singerFoto: S.current && S.current.by && hasFoto(S.current.by) ? fotoUrl(S.current.by) : null,
     waiting: S.waitUntil ? { remainMs: Math.max(0, S.waitUntil - Date.now()), totalMs: (CFG.gapSeconds || 0) * 1000 } : null, volume: S.volume, applause: CFG.applause !== false, soundWhere: CFG.soundWhere === 'local' ? 'local' : 'all', tom: S.tom,
     title: CFG.title, version: VERSION, locked: !!CFG.pin, ytFallback: ytFallbackOn(), tvName: CFG.tvName || 'TV', android: IS_ANDROID, audioDelayMs: +CFG.audioDelayMs || 0, screenFormat: CFG.screenFormat, videoFit: CFG.videoFit, canQuit: !!CFG.pin, catalogOk: !!catSource, phoneUrl: phoneUrl(), catV, filesV, yt: !!CFG.youtubeApiKey, counts: counts(), stats: STATS, resetTom: CFG.resetTom };
 }
@@ -379,6 +379,7 @@ function startNext() {
   cancelWait(); retire();
   S.current = S.queue.shift() || null; S.paused = false;
   VOTE = { id: S.current ? S.current.id : null, by: new Map(), re: new Map(), reN: 0 };
+  if (S.current && PARTY_ENDED) { PARTY_ENDED = false; broadcast({ type: 'podiumClose' }); } // voltou a cantar: a festa continua
   if (S.current) {
     S.current.startedAt = Date.now(); STATS.total++; STATS.partial++;
     if (S.current.code) { STATS.plays = STATS.plays || {}; STATS.plays[S.current.code] = (STATS.plays[S.current.code] || 0) + 1; } // mais cantadas
@@ -409,6 +410,27 @@ function finishScore(c) { // fim da música: média dos votos, de 0 a 100; sem v
   log(`Nota da plateia: ${score} (${vals.length} voto${vals.length > 1 ? 's' : ''}) — ${singer || 'sem nome'} — ${c.title || c.code || ''}`);
   VOTE = { id: null, by: new Map(), re: new Map(), reN: 0 }; return true;
 }
+
+/* ---------- festa: ranking (pela média das notas, se houve votação; senão por músicas cantadas) e encerramento com pódio ---------- */
+function partyRank() {
+  const L = (STATS.party && STATS.party.list) || [], m = new Map();
+  for (const x of L) { const name = String(x.by || '').trim(), k = name ? singerKey({ by: name }) : ''; if (!k) continue;
+    const o = m.get(k) || { name, n: 0, sc: [], best: null }; o.name = name; o.n++; if (x.score != null) { o.sc.push(x.score); if (o.best == null || x.score > o.best) o.best = x.score; } m.set(k, o); }
+  const byScore = [...m.values()].some(o => o.sc.length);
+  // média ajustada: quem cantou pouco é puxado um pouco para a média da festa (evita campeão com uma música só)
+  const all = [...m.values()].flatMap(o => o.sc), mean = all.length ? all.reduce((a, b) => a + b, 0) / all.length : 0, K = 2;
+  const rank = [...m.values()].map(o => ({ name: o.name, n: o.n, avg: o.sc.length ? Math.round((o.sc.reduce((a, b) => a + b, 0) + mean * K) / (o.sc.length + K)) : null,
+    raw: o.sc.length ? Math.round(o.sc.reduce((a, b) => a + b, 0) / o.sc.length) : null, best: o.best, foto: hasFoto(o.name) ? fotoUrl(o.name) : null }))
+    .sort((a, b) => byScore ? ((b.avg ?? -1) - (a.avg ?? -1)) || (b.n - a.n) || ((b.best ?? 0) - (a.best ?? 0)) : (b.n - a.n) || ((b.best ?? 0) - (a.best ?? 0)) || a.name.localeCompare(b.name));
+  return { by: byScore ? 'nota' : 'musicas', rank, songs: L.length, start: (STATS.party && STATS.party.start) || 0 };
+}
+let PARTY_ENDED = false;
+function partyEnd() { const P = partyRank(); if (!P.songs) return false; PARTY_ENDED = true;
+  let best = null; for (const x of STATS.party.list) if (x.score != null && (!best || x.score > best.score)) best = x;
+  broadcast({ type: 'podium', ...P, rank: P.rank.slice(0, 10), ms: Date.now() - P.start, best: best ? { name: best.by, score: best.score, t: best.t } : null });
+  log(`Festa encerrada: ${P.rank.slice(0, 3).map(r => r.name).join(', ')}`); broadcastState(); return true; }
+function partyClose(fresh) { PARTY_ENDED = false; if (fresh) { STATS.partial = 0; STATS.party = { start: Date.now(), list: [] }; saveStats(); }
+  broadcast({ type: 'podiumClose', fresh: !!fresh }); broadcastState(); }
 
 function cancelWait() { if (waitTimer) clearTimeout(waitTimer); waitTimer = null; S.waitUntil = 0; }
 /* fim de uma música: mostra a próxima com contagem regressiva (intervalo configurável) */
@@ -875,6 +897,9 @@ function command(cmd, arg) {
       for (const q of S.queue) if (!seen.has(q.id) && !removed.has(q.id)) next.push(q); // reservas feitas enquanto alguém organizava vão para o fim
       S.queue = next; break;
     }
+    case 'partyEnd': if (!partyEnd()) return false; break;
+    case 'partyContinue': partyClose(false); break;
+    case 'partyNew': partyClose(true); break;
     case 'zeroPartial': STATS.partial = 0; STATS.party = { start: Date.now(), list: [] }; saveStats(); break;
     default: return false;
   }
@@ -947,7 +972,7 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': b.length, 'Cache-Control': 'max-age=86400' }); return res.end(b); } }
       if (p === '/api/foto') { const f = fotoFile(u.searchParams.get('n') || ''); let buf; try { buf = fs.readFileSync(f); } catch { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': buf.length, 'Cache-Control': 'max-age=31536000' }); return res.end(buf); }
-      { const m = /^\/sons\/(nota-[\w-]+\.mp3)$/.exec(p); if (m) { let b; try { b = page('sons/' + m[1]); } catch { res.writeHead(404); return res.end(); }
+      { const m = /^\/sons\/((?:nota|festa)-[\w-]+\.mp3)$/.exec(p); if (m) { let b; try { b = page('sons/' + m[1]); } catch { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': b.length, 'Cache-Control': 'max-age=86400' }); return res.end(b); } }
       if (p === '/ajuda' || p === '/ajuda/') { const b = page('ajuda.html'); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': b.length }); return res.end(b); }
       if (p === '/m' || p === '/m/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(page('m.html')); }

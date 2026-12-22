@@ -11,7 +11,7 @@ plateia-9: "Well Done", de qubodup — domínio público (CC0)
 
 Os trechos foram cortados, com volume ajustado e entrada/saída suaves.
 
-Sons da nota da plateia (nota-rufar, nota-1 a nota-5): montados a partir de amostras do
+Sons da nota da plateia (nota-rufar, nota-1 a nota-5) e a fanfarra dos campeões (festa-campeoes): montados a partir de amostras do
 "VSCO 2 Community Edition" (Versilian Studios) — domínio público (CC0)
   https://github.com/sgossner/VSCO-2-CE
 misturadas com trechos das gravações de plateia acima.
