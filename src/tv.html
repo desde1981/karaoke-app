@@ -216,6 +216,8 @@ body.playing #toast{top:calc(var(--u)*26)}
         <label>Intervalo entre músicas <small>(segundos; 0 = sem intervalo)</small><input type="number" id="cfGap" min="0" max="300" step="5"></label>
         <label class="adv">Volume inicial (%)<input type="number" id="cfVol" min="0" max="100" step="5"></label>
         <div class="cfChecks">
+          <label class="chk"><input type="checkbox" id="cfAsk"> Perguntar quem vai cantar ao reservar pela TV</label>
+          <button class="btn sec" id="cfSingers" type="button" style="justify-self:start">👥 Cantores…</button>
           <label class="chk"><input type="checkbox" id="cfFair"> Fila justa: intercalar os cantores</label>
           <label class="chk"><input type="checkbox" id="cfResetTom"> Voltar o tom ao normal a cada música</label>
           <label class="chk"><input type="checkbox" id="cfClap"> Aplausos da plateia no fim de cada música</label>
@@ -311,6 +313,26 @@ body.playing #toast{top:calc(var(--u)*26)}
     <div class="sMeta"><span id="vCount">Procurando outras versões…</span><span id="vNow"></span></div>
     <ul class="results" id="vList"></ul>
     <div class="row" style="justify-content:flex-end"><button class="btn sec" id="vBack">Continuar a atual <kbd>Esc</kbd></button><button class="btn" id="vSkip" style="background:linear-gradient(90deg,#ff5a6e,#c2185b)">Nenhuma serve — próxima música <kbd>End</kbd></button></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="singerOv">
+  <div class="panel glass spPanel">
+    <h2>🎤 Quem vai cantar?<button class="xHelp" data-help="cantores" aria-label="Ajuda" title="Ajuda (F1)">?</button><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
+    <div class="spSong" id="spSong"></div>
+    <div class="spNew"><input id="spInput" type="text" maxlength="24" placeholder="✏️ Novo cantor: digite o nome" autocomplete="off" spellcheck="false"><button class="btn" id="spAdd">Usar</button></div>
+    <div class="spGrid" id="spGrid"></div>
+    <div class="spFoot"><span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> escolher · <kbd>1</kbd>–<kbd>9</kbd> atalho · <kbd>Enter</kbd> confirmar · <kbd>Esc</kbd> cancelar</span><button class="btn sec" id="spManage">👥 Gerenciar cantores</button></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="singersOv">
+  <div class="panel glass smPanel">
+    <h2>👥 Cantores<button class="xHelp" data-help="cantores" aria-label="Ajuda" title="Ajuda (F1)">?</button><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
+    <p class="smLead">Quem reserva (pela TV ou pelo celular) entra aqui sozinho. Renomeie, ajuste o <b>tom preferido</b> de cada um (vale quando a música da pessoa começa) ou tire quem não vem mais. Clique em <b>Salvar lista</b> para guardar as mudanças.</p>
+    <div class="smAdd"><input id="smInput" type="text" maxlength="24" placeholder="Nome do novo cantor" autocomplete="off" spellcheck="false"><button class="btn sec" id="smAddBtn">＋ Adicionar</button></div>
+    <div class="smList" id="smList"></div>
+    <div class="cfFoot smFoot"><button class="btn sec" id="smClear" style="color:#ff7d8f">🗑 Limpar lista</button><span></span><button class="btn sec" data-close="1">Cancelar</button><button class="btn" id="smSave">💾 Salvar lista</button></div>
   </div>
 </div>
 
@@ -865,7 +887,9 @@ function typeDigit(d){ if (codeBuf.length >= 5) codeBuf = ''; codeBuf += d; sfx(
 function shakeDigits(){ for (const el of [$('#digits'), $('#miniDigits')]) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); } }
 async function reserveCode(code){
   if (viaYt(code.padStart(5, '0'))) toast('Procurando a versão karaokê no YouTube…');
-  const r = await api('/api/reserve', {code});
+  const s0 = CAT.get(code.padStart(5, '0')), by = await askSinger(s0 ? `${code.padStart(5, '0')} · ${s0.title}` : 'Código ' + code);
+  if (by === null) { toast('Reserva cancelada'); return; }
+  const r = await api('/api/reserve', {code, by});
   sfx(r.ok ? 'ok' : 'err'); if (!r.ok) shakeDigits();
   if (!r.ok || r.pos > 0) toast(r.ok ? `${r.msg} — ${r.pos}º na fila` : r.msg, r.ok ? 'ok' : 'err');
 }
@@ -887,7 +911,7 @@ document.addEventListener('click', e => { if (e.target.closest('#sSrcBtn')) { sr
 window.androidBack = () => { if (HELP_OPEN) { closeHelp(); return true; } if (overlay) { if (overlay === 'unlock') return false; closeOverlay(); return true; } if (codeBuf) { codeBuf = ''; renderCode(); return true; }
   if ($('#ctlBar').classList.contains('show')) { $('#ctlBar').classList.remove('show'); return true; } return false; };
 /* ajuda: abre na parte que explica a tela atual */
-const HELPSEC = {search:'busca', stats:'festa', endParty:'festa', keypad:'inicio', vers:'tocando', browse:'config-musicas', quit:'config-sistema', favs:'favoritos', unlock:'problemas'};
+const HELPSEC = {singer:'cantores', singers:'cantores', search:'busca', stats:'festa', endParty:'festa', keypad:'inicio', vers:'tocando', browse:'config-musicas', quit:'config-sistema', favs:'favoritos', unlock:'problemas'};
 function helpSection(){ if (overlay === 'setup') return 'config-' + ($('#cfTabs .on')?.dataset.tab || 'geral'); if (overlay && HELPSEC[overlay]) return HELPSEC[overlay];
   return ST?.current ? 'tocando' : 'inicio'; }
 let HELP_OPEN = false;
@@ -948,10 +972,17 @@ function renderResults(){
 }
 async function reserveSel(){
   const s = results[sel]; if (!s) return;
-  if (s.kind === 'ytq') { if (s.link) { const r = await api('/api/reserve-yt', {url:s.q}); sfx(r.ok ? 'ok' : 'err'); toast(r.msg, r.ok ? 'ok' : 'err'); if (r.ok && $('#searchOv').classList.contains('mini')) closeOverlay(); } else if (ST?.yt) ytSearch(); else toast('Para buscar no YouTube, coloque a chave em Configurações (F2)', 'err'); return; }
-  if (s.kind === 'yt') { const r = await api('/api/reserve-yt', {id:s.id, title:s.title, channel:s.channel}); sfx(r.ok ? 'ok' : 'err'); toast(r.msg, r.ok ? 'ok' : 'err'); }
-  else { const r = await api('/api/reserve', {code:s.code}); sfx(r.ok ? 'ok' : 'err'); toast(r.msg, r.ok ? 'ok' : 'err'); if (r.ok && $('#searchOv').classList.contains('mini')) closeOverlay(); return; }
-  if ($('#searchOv').classList.contains('mini')) closeOverlay();
+  if (s.kind === 'ytq' && !s.link) return reserveSel0(s, '');
+  const mini = $('#searchOv').classList.contains('mini'), by = await askSinger(s.kind === 'yt' ? s.title : s.kind === 'ytq' ? 'Link do YouTube' : `${s.code} · ${s.title}`);
+  if (by === null) { toast('Reserva cancelada'); return; }
+  return reserveSel0(s, by, mini);
+}
+async function reserveSel0(s, by, wasMini){
+  const isMini = () => wasMini ?? $('#searchOv').classList.contains('mini'), done = () => { if (overlay === 'search' && isMini()) closeOverlay(); };
+  if (s.kind === 'ytq') { if (s.link) { const r = await api('/api/reserve-yt', {url:s.q, by}); sfx(r.ok ? 'ok' : 'err'); toast(r.msg, r.ok ? 'ok' : 'err'); if (r.ok) done(); } else if (ST?.yt) ytSearch(); else toast('Para buscar no YouTube, coloque a chave em Configurações (F2)', 'err'); return; }
+  if (s.kind === 'yt') { const r = await api('/api/reserve-yt', {id:s.id, title:s.title, channel:s.channel, by}); sfx(r.ok ? 'ok' : 'err'); toast(r.msg, r.ok ? 'ok' : 'err'); if (r.ok) done(); }
+  else { const r = await api('/api/reserve', {code:s.code, by}); sfx(r.ok ? 'ok' : 'err'); toast(r.msg, r.ok ? 'ok' : 'err'); if (r.ok) done(); return; }
+  done();
 }
 $('#results').addEventListener('click', e => { const st = e.target.closest('[data-fstar]'); if (st) { e.stopPropagation(); const s = results[+st.closest('li').dataset.i]; toggleTvFav(s.code || '', s.kind === 'yt' ? s.id : '', s.title, s.artist || s.channel).then(() => renderResults()); return; } const li = e.target.closest('li[data-i]'); if (li) { sel = +li.dataset.i; reserveSel(); } });
 $('#searchInput').addEventListener('input', () => { if (src !== 'youtube') doSearch(); });
@@ -997,6 +1028,7 @@ async function openSetup(keepDraft){
     const a = await api('/api/auth', {pin}); if (!a.ok) { toast(a.msg || 'Senha incorreta', 'err'); return; }
     try { localStorage.setItem('karaokeAdm', a.token); } catch {}
     c = await api('/api/config'); if (c.ok === false) { toast(c.msg, 'err'); return; } }
+  $('#cfAsk').checked = c.askSinger !== false;
   if (!keepDraft) { draftDirs = [...c.videoDirs]; $('#cfTitle').value = c.title; $('#cfVol').value = c.volume; $('#cfCat').value = c.catalogPath; $('#cfYt').value = c.youtubeApiKey; $('#cfResetTom').checked = c.resetTom; $('#cfPin').value = c.pin || ''; $('#cfGap').value = c.gapSeconds ?? 30; $('#cfFair').checked = c.fairQueue !== false; $('#cfClap').checked = c.applause !== false; $('#cfSom').checked = SOM(); $('#cfSomOnde').value = c.soundWhere === 'local' ? 'local' : 'all'; $('#cfYtFb').checked = c.ytFallback !== false; }
   dirStat = c.dirs || []; renderDirs(); renderUpd(c); renderLearn(c.learn, c.bad);
   if (!keepDraft) { $('#cfScreen').value = c.screenFormat || 'auto'; $('#cfOrient').value = c.orient || 'h'; $('#cfFit').value = c.videoFit || 'contain'; }
@@ -1011,8 +1043,8 @@ async function openSetup(keepDraft){
 }
 async function saveSetup(){
   toast('Salvando e lendo as pastas…');
-  const r = await api('/api/config', {title:$('#cfTitle').value, volume:+$('#cfVol').value, videoDirs:draftDirs, catalogPath:$('#cfCat').value, youtubeApiKey:$('#cfYt').value, resetTom:$('#cfResetTom').checked, autoUpdate:$('#cfAutoUpd').checked, pin:$('#cfPin').value, gapSeconds:+$('#cfGap').value, fairQueue:$('#cfFair').checked, applause:$('#cfClap').checked, soundWhere:$('#cfSomOnde').value, ...(() => { try { const on = $('#cfSom').checked; if (on === somPadrao($('#cfSomOnde').value)) localStorage.removeItem('karaokeSom'); else localStorage.setItem('karaokeSom', on ? '1' : '0'); } catch {} return {}; })(), ytFallback:$('#cfYtFb').checked, learn:$('#cfLearn').checked, learnTime:$('#cfLearnTime').value, tvName:$('#cfTvName').value, audioDelayMs:+$('#cfDelay').value, remoteServer:$('#cfRemote').value, githubToken:$('#cfGh').value, extraCatalog:$('#cfExtra').checked, screenFormat:$('#cfScreen').value, videoFit:$('#cfFit').value});
-  toast(`Salvo: ${r.counts.video.toLocaleString('pt-BR')} vídeos · ${r.catalog.toLocaleString('pt-BR')} músicas no catálogo`, r.counts.video ? 'ok' : 'err'); openSetup();
+  const r = await api('/api/config', {askSinger:$('#cfAsk').checked, title:$('#cfTitle').value, volume:+$('#cfVol').value, videoDirs:draftDirs, catalogPath:$('#cfCat').value, youtubeApiKey:$('#cfYt').value, resetTom:$('#cfResetTom').checked, autoUpdate:$('#cfAutoUpd').checked, pin:$('#cfPin').value, gapSeconds:+$('#cfGap').value, fairQueue:$('#cfFair').checked, applause:$('#cfClap').checked, soundWhere:$('#cfSomOnde').value, ...(() => { try { const on = $('#cfSom').checked; if (on === somPadrao($('#cfSomOnde').value)) localStorage.removeItem('karaokeSom'); else localStorage.setItem('karaokeSom', on ? '1' : '0'); } catch {} return {}; })(), ytFallback:$('#cfYtFb').checked, learn:$('#cfLearn').checked, learnTime:$('#cfLearnTime').value, tvName:$('#cfTvName').value, audioDelayMs:+$('#cfDelay').value, remoteServer:$('#cfRemote').value, githubToken:$('#cfGh').value, extraCatalog:$('#cfExtra').checked, screenFormat:$('#cfScreen').value, videoFit:$('#cfFit').value});
+  toast(`Salvo: ${r.counts.video.toLocaleString('pt-BR')} vídeos · ${r.catalog.toLocaleString('pt-BR')} músicas no catálogo`, r.counts.video ? 'ok' : 'err'); if (document.body.classList.contains('playing')) closeOverlay(); else openSetup(); // tocando: volta para a música
 }
 $('#btnSave').onclick = saveSetup;
 $('#btnRemote').onclick = async () => { toast('Procurando o computador da casa…'); const r = await api('/api/remote-scan', {remoteServer:$('#cfRemote').value}); $('#remoteInfo').textContent = r.msg || ''; toast(r.msg || 'Pronto', r.ok ? 'ok' : 'err'); };
@@ -1173,6 +1205,8 @@ document.addEventListener('keydown', async e => {
     return; }
   if (overlay === 'endParty') { e.preventDefault(); if (k === 'ENTER') doEndParty(); else if (k === 'ESC') closeOverlay(); return; }
   if (POD_OPEN) { e.preventDefault(); if (k === 'ARROWLEFT' || k === 'ARROWRIGHT' || k === 'TAB') podSel(podI ? 0 : 1); else if (k === 'ENTER') podChoose(podI); else if (k === 'ESC') podChoose(0); return; }
+  if (overlay === 'singer' && SP) { spKey(e, k); return; }
+  if (overlay === 'singers') { if (k === 'ESC') { e.preventDefault(); closeOverlay(); } return; }
   if (overlay === 'quit') { e.preventDefault(); if (k === 'ENTER' || k === K.quit) doQuit(); else if (k === 'ESC') closeOverlay(); return; }
   if (overlay === 'setup') { if (k === 'ESC') { e.preventDefault(); closeOverlay(); } return; }
   if (overlay === 'stats') { e.preventDefault();
@@ -1230,7 +1264,7 @@ function doAction(act){
     case 'search': openSearch(); break;
     case 'fav': { const c = ST?.current; if (c) toggleTvFav(c.code || '', c.type === 'yt' && !c.code ? c.yt : '', c.title, c.artist); break; }
     case 'favs': openSearch(); src = 'fav'; doSearch(); break;
-    case 'random': api('/api/random', {}).then(r => { sfx(r.ok ? 'ok' : 'err'); toast(r.msg, r.ok ? 'ok' : 'err'); }); break;
+    case 'random': askSinger('🎲 Música aleatória').then(by => by === null ? toast('Reserva cancelada') : api('/api/random', by ? {by} : {})).then(r => { if (!r) return; sfx(r.ok ? 'ok' : 'err'); toast(r.msg, r.ok ? 'ok' : 'err'); }); break;
     case 'stats': openStats(); break;
     case 'help': openHelp(); break;
     case 'partyEnd': askEndParty(); break;
@@ -1278,6 +1312,77 @@ function showCtl(){ const b = $('#ctlBar'), pl = $('#player'); b.classList.add('
 document.addEventListener('mousemove', () => { if (!$('#player').classList.contains('hidden') && !overlay) showCtl(); });
 $('#player').addEventListener('click', e => { if (!e.target.closest('#ctlBar')) showCtl(); });
 $('#ctlBar').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { unlock(); doAction(b.dataset.act); showCtl(); } });
+
+/* ---------- cantores: quem vai cantar (TV) e lista de cantores ---------- */
+let SP = null, LAST_SINGER = ''; try { LAST_SINGER = localStorage.getItem('karaoke.lastSinger') || ''; } catch {}
+const spCols = () => { const g = $('#spGrid'); return Math.max(1, getComputedStyle(g).gridTemplateColumns.split(' ').length); };
+function askSinger(label){
+  if (!ST || ST.askSinger === false) return Promise.resolve('');
+  const prev = overlay, mini = $('#searchOv').classList.contains('mini');
+  return new Promise(res => {
+    const items = [...(ST.singers || []).map(x => ({name:x.name, foto:x.foto, n:x.n})), {name:'', none:true}];
+    let sel = Math.max(0, items.findIndex(x => x.name && x.name === LAST_SINGER));
+    SP = {items, sel, done: v => { SP = null; if (v !== null && v) { LAST_SINGER = v; try { localStorage.setItem('karaoke.lastSinger', v); } catch {} }
+      if (overlay === 'singer') closeOverlay();
+      if (v !== null && prev === 'search' && !mini) { overlay = 'search'; $('#searchOv').classList.remove('hidden'); } // na busca grande, continua buscando
+      res(v); }};
+    openOverlay('singer'); $('#spSong').innerHTML = `Música: <b>${esc(label)}</b>`; $('#spInput').value = ''; renderSP();
+    if (TOUCH && !ST.singers?.length) setTimeout(() => $('#spInput').focus(), 80);
+  });
+}
+function renderSP(){
+  if (!SP) return;
+  $('#spGrid').innerHTML = SP.items.map((x, i) => x.none
+    ? `<button class="spItem none${i === SP.sel ? ' sel' : ''}" data-i="${i}"><span class="spAv">—</span><span class="spN">Sem nome</span></button>`
+    : `<button class="spItem${i === SP.sel ? ' sel' : ''}" data-i="${i}">${i < 9 ? `<i class="spK">${i + 1}</i>` : ''}<span class="spAv">${x.foto ? `<img src="${esc(x.foto)}" alt="">` : esc(initials(x.name))}</span><span class="spN">${esc(x.name)}</span>${x.n ? `<small>${x.n} ${x.n === 1 ? 'música' : 'músicas'}</small>` : ''}</button>`).join('');
+  $('#spGrid .sel')?.scrollIntoView({block:'nearest'});
+}
+function spPickNew(){ const v = $('#spInput').value.trim().slice(0, 24); if (!v) { toast('Digite o nome do cantor', 'err'); $('#spInput').focus(); return; }
+  const ex = (ST.singers || []).find(x => norm(x.name) === norm(v)); SP?.done(ex ? ex.name : v); }
+$('#spGrid').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b || !SP) return; unlock(); const x = SP.items[+b.dataset.i]; SP.done(x.none ? '' : x.name); });
+$('#spAdd').onclick = spPickNew;
+$('#spManage').onclick = () => { const s = SP; SP = null; s?.done(null); openSingers(); };
+$('#singerOv').addEventListener('click', e => { if (e.target.closest('[data-close]')) { e.stopPropagation(); SP?.done(null); } }, true);
+function spKey(e, k){
+  const inInput = document.activeElement === $('#spInput');
+  if (k === 'ESC') { e.preventDefault(); if (inInput && $('#spInput').value) { $('#spInput').value = ''; $('#spInput').blur(); return; } SP.done(null); return; }
+  if (inInput) { if (k === 'ENTER') { e.preventDefault(); spPickNew(); } else if (k === 'ARROWDOWN') { e.preventDefault(); $('#spInput').blur(); } return; }
+  const d = digitOf(e), n = SP.items.length, c = spCols();
+  if (d && d !== '0' && +d <= Math.min(9, n - 1)) { e.preventDefault(); SP.done(SP.items[+d - 1].name); return; }
+  if (k === 'ENTER') { e.preventDefault(); const x = SP.items[SP.sel]; SP.done(x.none ? '' : x.name); return; }
+  const mv = {ARROWRIGHT:1, ARROWLEFT:-1, ARROWDOWN:c, ARROWUP:-c}[k];
+  if (mv) { e.preventDefault(); if (k === 'ARROWUP' && SP.sel < c) { $('#spInput').focus(); return; } SP.sel = Math.max(0, Math.min(n - 1, SP.sel + mv)); renderSP(); return; }
+  if (e.key && e.key.length === 1 && !e.ctrlKey) { $('#spInput').focus(); } // começou a digitar: vai para "novo cantor"
+}
+/* lista de cantores: renomear, tom preferido, tirar, limpar, salvar */
+let SM = null;
+function openSingers(){ SM = (ST?.singers || []).map(x => ({name:x.name, old:x.name, tom:x.tom || 0, n:x.n || 0, last:x.last || 0, foto:x.foto})); $('#smInput').value = ''; openOverlay('singers'); renderSM(); }
+function renderSM(){
+  const L = $('#smList');
+  if (!SM.length) { L.innerHTML = '<div class="smEmpty">Nenhum cantor na lista. Adicione acima ou reserve uma música dizendo quem canta.</div>'; return; }
+  L.innerHTML = SM.map((x, i) => `<div class="smRow" data-i="${i}"><span class="spAv">${x.foto ? `<img src="${esc(x.foto)}" alt="">` : esc(initials(x.name || '?'))}</span>
+    <div class="smName"><input data-f="name" value="${esc(x.name)}" maxlength="24" aria-label="Nome"><small>${x.n ? `${x.n} ${x.n === 1 ? 'música' : 'músicas'}` : 'ainda não cantou'}${x.old && x.old !== x.name ? ` · antes: ${esc(x.old)}` : ''}</small></div>
+    <div class="smTom" title="Tom preferido: muda sozinho quando a música dessa pessoa começa"><button data-f="tom-">♭</button><b>${x.tom ? (x.tom > 0 ? '+' : '') + x.tom : 'Tom normal'}</b><button data-f="tom+">♯</button></div>
+    <button class="smDel" data-f="del" title="Tirar da lista" aria-label="Tirar da lista">✕</button></div>`).join('');
+}
+$('#smList').addEventListener('input', e => { const r = e.target.closest('[data-i]'); if (r && e.target.dataset.f === 'name') SM[+r.dataset.i].name = e.target.value; });
+$('#smList').addEventListener('click', e => { const b = e.target.closest('button[data-f]'), r = e.target.closest('[data-i]'); if (!b || !r) return; const x = SM[+r.dataset.i];
+  if (b.dataset.f === 'tom-') x.tom = Math.max(-7, x.tom - 1); else if (b.dataset.f === 'tom+') x.tom = Math.min(7, x.tom + 1); else if (b.dataset.f === 'del') SM.splice(+r.dataset.i, 1); renderSM(); });
+function smAdd(){ const v = $('#smInput').value.trim().slice(0, 24); if (!v) return; if (SM.some(x => norm(x.name) === norm(v))) { toast('Esse nome já está na lista', 'err'); return; }
+  SM.unshift({name:v, old:'', tom:0, n:0}); $('#smInput').value = ''; renderSM(); }
+$('#smAddBtn').onclick = smAdd;
+$('#smInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); smAdd(); } });
+$('#smSave').onclick = async () => {
+  const names = SM.map(x => norm(x.name.trim())).filter(Boolean); if (new Set(names).size !== names.length) { toast('Tem dois cantores com o mesmo nome', 'err'); return; }
+  if (SM.some(x => !x.name.trim())) { toast('Tem cantor sem nome', 'err'); return; }
+  const r = await api('/api/singers', {op:'save', list:SM.map(x => ({name:x.name.trim(), old:x.old, tom:x.tom}))});
+  if (r.needPin) { toast('Precisa da senha', 'err'); return; }
+  for (const x of SM) if (x.old && x.old === LAST_SINGER && x.name.trim() !== x.old) { LAST_SINGER = x.name.trim(); try { localStorage.setItem('karaoke.lastSinger', LAST_SINGER); } catch {} }
+  toast(r.msg || 'Lista salva', r.ok ? 'ok' : 'err'); if (r.ok) closeOverlay(); };
+$('#smClear').onclick = async () => { if (!confirmClear) { confirmClear = true; $('#smClear').textContent = '⚠️ Clique de novo para limpar'; setTimeout(() => { confirmClear = false; $('#smClear').textContent = '🗑 Limpar lista'; }, 4000); return; }
+  confirmClear = false; $('#smClear').textContent = '🗑 Limpar lista'; const r = await api('/api/singers', {op:'clear'}); if (r.ok) { SM = []; renderSM(); toast('Lista de cantores limpa (favoritos e fotos continuam guardados)', 'ok'); } };
+let confirmClear = false;
+$('#cfSingers').onclick = () => { closeOverlay(); openSingers(); };
 
 /* ---------- tela em pé: painel embaixo do vídeo ---------- */
 const fmtT = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };

@@ -367,7 +367,7 @@ function publicState() {
   return { type: 'state', queue: S.queue.map(pub), current: pub(S.current), paused: S.paused, stopped: S.stopped,
     party: (() => { const P = partyRank(); return { ...P, rank: P.rank.slice(0, 8), ended: PARTY_ENDED }; })(), votes: S.current && VOTE.id === S.current.id ? VOTE.by.size : 0, reacts: S.current && VOTE.id === S.current.id ? VOTE.reN : 0, singerFoto: S.current && S.current.by && hasFoto(S.current.by) ? fotoUrl(S.current.by) : null,
     waiting: S.waitUntil ? { remainMs: Math.max(0, S.waitUntil - Date.now()), totalMs: (CFG.gapSeconds || 0) * 1000 } : null, volume: S.volume, applause: CFG.applause !== false, soundWhere: CFG.soundWhere === 'local' ? 'local' : 'all', tom: S.tom,
-    title: CFG.title, version: VERSION, locked: !!CFG.pin, ytFallback: ytFallbackOn(), tvName: CFG.tvName || 'TV', android: IS_ANDROID, audioDelayMs: +CFG.audioDelayMs || 0, screenFormat: CFG.screenFormat, orient: CFG.orient || 'h', videoFit: CFG.videoFit, canQuit: !!CFG.pin, catalogOk: !!catSource, phoneUrl: phoneUrl(), catV, filesV, yt: !!CFG.youtubeApiKey, counts: counts(), stats: STATS, resetTom: CFG.resetTom };
+    title: CFG.title, version: VERSION, locked: !!CFG.pin, ytFallback: ytFallbackOn(), tvName: CFG.tvName || 'TV', android: IS_ANDROID, audioDelayMs: +CFG.audioDelayMs || 0, singers: singersPublic(), askSinger: CFG.askSinger !== false, screenFormat: CFG.screenFormat, orient: CFG.orient || 'h', videoFit: CFG.videoFit, canQuit: !!CFG.pin, catalogOk: !!catSource, phoneUrl: phoneUrl(), catV, filesV, yt: !!CFG.youtubeApiKey, counts: counts(), stats: STATS, resetTom: CFG.resetTom };
 }
 const clients = new Set();
 function send(res, obj) { try { res.write(`data: ${JSON.stringify(obj)}\n\n`); } catch {} }
@@ -386,7 +386,8 @@ function startNext() {
     { const P = STATS.party = STATS.party || { start: Date.now(), list: [] }; // modo festa: quem cantou o quê nesta noite
       P.list.push({ c: S.current.code || '', t: S.current.title || '', a: S.current.artist || '', by: String(S.current.by || '').trim(), at: Date.now() }); if (P.list.length > 600) P.list.shift(); }
     saveStats();
-    if (CFG.resetTom) S.tom = 0;
+    { const sg = S.current.by ? singerOf(S.current.by) : null; if (sg) { sg.n = (sg.n || 0) + 1; sg.last = Date.now(); saveSing(); }
+      if (CFG.resetTom) S.tom = sg && sg.tom ? sg.tom : 0; else if (sg && sg.tom) S.tom = sg.tom; } // tom preferido do cantor
   } else maybeStartIdle();
   broadcastState();
 }
@@ -451,6 +452,7 @@ function label(it) { return it.type === 'yt' ? `${it.code ? it.code + ' · ' : '
    O cantor é identificado pelo nome (sem acento/maiúscula); reservas sem nome formam um grupo só. */
 const singerKey = it => String(it.by || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 function enqueue(it) {
+  if (it.by) touchSinger(it.by);
   if (!CFG.fairQueue) { S.queue.push(it); return; }
   const cnt = new Map(), key = singerKey(it);
   if (S.current) cnt.set(singerKey(S.current), 1); // quem está cantando agora já usou a rodada 0
@@ -494,6 +496,46 @@ async function ytForCode(code) {
   YTC[code] = { ids, at: Date.now() }; saveYtc();
   log(`YouTube: ${code} · ${s.title} → ${ids[0].id} (${ids[0].title})`);
   return YTC[code];
+}
+/* Cantores: lista guardada em karaoke-cantores.json (nome, tom preferido, quantas vezes cantou, quando foi a última) */
+const SING_FILE = path.join(BASE, 'karaoke-cantores.json');
+let SING = readJSON(SING_FILE, { list: [] }); if (!Array.isArray(SING.list)) SING.list = [];
+const saveSing = () => { try { fs.writeFileSync(SING_FILE, JSON.stringify(SING)); } catch (e) { log('Cantores: erro ao salvar', e.message); } };
+const SKIP_SINGER = n => !n || /^🎲/.test(n);
+const singerOf = name => { const k = singerKey({ by: name }); return k ? SING.list.find(x => singerKey({ by: x.name }) === k) : null; };
+function touchSinger(name, sang) { // quem reserva entra sozinho na lista
+  name = String(name || '').trim().slice(0, 24); if (SKIP_SINGER(name)) return;
+  let r = singerOf(name); if (!r) { r = { name, tom: 0, n: 0, at: Date.now(), last: 0 }; SING.list.push(r); }
+  if (sang) { r.n = (r.n || 0) + 1; r.last = Date.now(); } else r.last = Math.max(r.last || 0, Date.now() - 1);
+  if (SING.list.length > 300) SING.list.sort((a, b) => (b.last || 0) - (a.last || 0)).length = 300;
+  saveSing();
+}
+const singersPublic = () => [...SING.list].sort((a, b) => (b.last || 0) - (a.last || 0) || a.name.localeCompare(b.name, 'pt-BR')).slice(0, 120)
+  .map(x => ({ name: x.name, tom: x.tom || 0, n: x.n || 0, last: x.last || 0, foto: hasFoto(x.name) ? fotoUrl(x.name) : null }));
+function renameSinger(from, to) { // troca o nome em todo lugar: fila, festa, favoritos e foto
+  const kf = singerKey({ by: from }), kt = singerKey({ by: to }); if (!kf || !kt) return;
+  for (const it of [S.current, ...S.queue]) if (it && singerKey(it) === kf) it.by = to;
+  for (const e of (STATS.party?.list || [])) if (singerKey(e) === kf) e.by = to;
+  if (kf !== kt && FAV[kf]) { const src = FAV[kf], dst = FAV[kt] || { name: to, items: [] }; for (const i of src.items) if (!dst.items.some(x => x.key === i.key)) dst.items.push(i); dst.name = to; FAV[kt] = dst; delete FAV[kf]; saveFav(); }
+  else if (FAV[kt]) { FAV[kt].name = to; saveFav(); }
+  const ff = fotoFile(from), ft = fotoFile(to); if (ff && ft && ff !== ft) { try { if (fs.existsSync(ff) && !fs.existsSync(ft)) fs.renameSync(ff, ft); } catch {} }
+  saveStats();
+}
+function singersOp(b) {
+  if (b.op === 'clear') { SING.list = []; saveSing(); broadcastState(); return { ok: true, msg: 'Lista de cantores limpa', list: [] }; }
+  if (b.op === 'save') {
+    const old = new Map(SING.list.map(x => [singerKey({ by: x.name }), x])), out = [], seen = new Set();
+    for (const r of (Array.isArray(b.list) ? b.list : [])) {
+      const name = String(r.name || '').trim().slice(0, 24); if (!name || SKIP_SINGER(name)) continue;
+      const k = singerKey({ by: name }); if (seen.has(k)) continue; seen.add(k);
+      const from = String(r.old || '').trim(), prev = old.get(singerKey({ by: from || name })) || old.get(k);
+      if (from && from !== name) renameSinger(from, name);
+      out.push({ name, tom: Math.max(-7, Math.min(7, Math.round(+r.tom || 0))), n: prev?.n || 0, at: prev?.at || Date.now(), last: prev?.last || Date.now() });
+    }
+    SING.list = out; saveSing(); broadcastState(); return { ok: true, msg: `Lista salva: ${out.length} ${out.length === 1 ? 'cantor' : 'cantores'}`, list: singersPublic() };
+  }
+  if (b.op === 'add') { touchSinger(b.name); broadcastState(); return { ok: true, list: singersPublic() }; }
+  return { ok: true, list: singersPublic() };
 }
 /* Favoritos por pessoa (ligados ao nome do celular), guardados em karaoke-favoritos.json */
 const FAV_FILE = path.join(BASE, 'karaoke-favoritos.json');
@@ -1045,6 +1087,7 @@ const server = http.createServer(async (req, res) => {
         const buf = Buffer.from(m[1], 'base64'); if (buf.length > 400000 || buf[0] !== 0xff || buf[1] !== 0xd8) return json(res, { ok: false, msg: 'Imagem inválida' });
         fs.mkdirSync(FOTO_DIR, { recursive: true }); fs.writeFileSync(f, buf); broadcastState();
         return json(res, { ok: true, url: fotoUrl(name) }); }
+      if (p === '/api/singers') { if (b.op && b.op !== 'add' && !isAdmin(req)) return json(res, NOADMIN(req), 403); return json(res, singersOp(b)); }
       if (p === '/api/random') return json(res, await reserveRandom(b.by, b.cid));
       if (p === '/api/fav') return json(res, favOp(b));
       if (p === '/api/remove-own') {
@@ -1116,6 +1159,7 @@ const server = http.createServer(async (req, res) => {
         if (typeof b.learnTime === 'string' && /^\d{1,2}:\d{2}$/.test(b.learnTime) && b.learnTime !== CFG.learnTime) { CFG.learnTime = b.learnTime; if (LEARN_TASK_ON) setTimeout(() => setLearnTask(true), 500); } // muda o horário da tarefa do Windows também
         if (['auto', '16:9', '4:3', '21:9'].includes(b.screenFormat)) CFG.screenFormat = b.screenFormat;
         if (['h', 'v', 'auto'].includes(b.orient)) CFG.orient = b.orient;
+        if (typeof b.askSinger === 'boolean') CFG.askSinger = b.askSinger;
         if (['contain', 'stretchOld', 'zoomOld', 'fill'].includes(b.videoFit)) CFG.videoFit = b.videoFit;
         if (typeof b.extraCatalog === 'boolean') { CFG.extraCatalog = b.extraCatalog; if (b.extraCatalog) setTimeout(syncExtraCatalog, 500); }
         if (b.gapSeconds != null) CFG.gapSeconds = Math.max(0, Math.min(300, Math.round(+b.gapSeconds || 0)));
