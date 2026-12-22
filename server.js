@@ -20,7 +20,7 @@ const RESTARTED = process.argv.includes('--restarted');
 const LEARN_MODE = process.argv.includes('--aprender');
 const IS_ANDROID = process.argv.includes('--android'); // app do celular (Node embutido)
 const ARG_IP = (process.argv.find(a => a.startsWith('--lan-ip=')) || '').slice(9); // chamado pela tarefa agendada do Windows
-const DEF_CFG = { port: 8080, title: 'Karaokê', videoDirs: [], catalogPath: '', youtubeApiKey: '', autoUpdate: true, updateRepo: 'desde1981/karaoke-app', pin: '', authSalt: '', gapSeconds: 30, fairQueue: true, applause: true, soundWhere: 'all', orient: 'h', ytFallback: true, githubToken: '', tvName: 'TV', remoteServer: '', audioDelayMs: 0, learn: true, learnMax: 90, learnTime: '23:30', learnReserve: 20, quotaPerDay: 100, extraCatalog: true, screenFormat: 'auto', videoFit: 'contain',
+const DEF_CFG = { port: 8080, title: 'Karaokê', videoDirs: [], catalogPath: '', youtubeApiKey: '', autoUpdate: true, updateRepo: 'desde1981/karaoke-app', pin: '', authSalt: '', gapSeconds: 30, fairQueue: true, applause: true, soundWhere: 'all', orient: 'h', screenOf: '', screenAsked: '', ytFallback: true, githubToken: '', tvName: 'TV', remoteServer: '', audioDelayMs: 0, learn: true, learnMax: 90, learnTime: '23:30', learnReserve: 20, quotaPerDay: 100, extraCatalog: true, screenFormat: 'auto', videoFit: 'contain',
   openBrowser: true, kiosk: true, lanIp: '', volume: 80, resetTom: true };
 function readJSON(f, d) { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch { return d; } }
 let CFG = { ...DEF_CFG, ...readJSON(CFG_FILE, {}) };
@@ -300,6 +300,7 @@ async function remoteRefresh() {
     const before = REMOTE.files.size; REMOTE.files = m; REMOTE.fails = 0; REMOTE.at = Date.now();
     REMOTE.msg = `Conectado ao computador ${REMOTE.base.replace(/^http:\/\//, '')} — ${[...m.values()].filter(f => f.kind === 'video').length.toLocaleString('pt-BR')} vídeos`;
     if (before !== m.size) { log(REMOTE.msg); await scanVideos(); }
+    if (REMOTE.told !== REMOTE.base) { REMOTE.told = REMOTE.base; broadcastState(); } // a tela pergunta se quer virar tela desse computador
     return true;
   } catch (e) {
     if (++REMOTE.fails >= 3 && REMOTE.files.size) { REMOTE.files = new Map(); REMOTE.msg = 'Computador da casa desconectado'; log(REMOTE.msg); await scanVideos(); }
@@ -367,7 +368,7 @@ function publicState() {
   return { type: 'state', queue: S.queue.map(pub), current: pub(S.current), paused: S.paused, stopped: S.stopped,
     party: (() => { const P = partyRank(); return { ...P, rank: P.rank.slice(0, 8), ended: PARTY_ENDED }; })(), votes: S.current && VOTE.id === S.current.id ? VOTE.by.size : 0, reacts: S.current && VOTE.id === S.current.id ? VOTE.reN : 0, reactsBy: S.current && VOTE.id === S.current.id ? Object.entries(VOTE.reE || {}).sort((a, b) => b[1] - a[1]).slice(0, 5) : [], singerFoto: S.current && S.current.by && hasFoto(S.current.by) ? fotoUrl(S.current.by) : null,
     waiting: S.waitUntil ? { remainMs: Math.max(0, S.waitUntil - Date.now()), totalMs: (CFG.gapSeconds || 0) * 1000 } : null, volume: S.volume, applause: CFG.applause !== false, soundWhere: CFG.soundWhere === 'local' ? 'local' : 'all', tom: S.tom,
-    title: CFG.title, version: VERSION, locked: !!CFG.pin, ytFallback: ytFallbackOn(), tvName: CFG.tvName || 'TV', android: IS_ANDROID, audioDelayMs: +CFG.audioDelayMs || 0, singers: singersPublic(), askSinger: CFG.askSinger !== false, screenFormat: CFG.screenFormat, orient: CFG.orient || 'h', videoFit: CFG.videoFit, canQuit: !!CFG.pin, catalogOk: !!catSource, phoneUrl: phoneUrl(), catV, filesV, yt: !!CFG.youtubeApiKey, counts: counts(), stats: STATS, resetTom: CFG.resetTom };
+    title: CFG.title, version: VERSION, locked: !!CFG.pin, ytFallback: ytFallbackOn(), tvName: CFG.tvName || 'TV', android: IS_ANDROID, audioDelayMs: +CFG.audioDelayMs || 0, remoteBase: REMOTE.base && REMOTE.at && REMOTE.fails < 3 ? REMOTE.base : '', screenOf: CFG.screenOf || '', screenAsked: CFG.screenAsked || '', singers: singersPublic(), askSinger: CFG.askSinger !== false, screenFormat: CFG.screenFormat, orient: CFG.orient || 'h', videoFit: CFG.videoFit, canQuit: !!CFG.pin, catalogOk: !!catSource, phoneUrl: phoneUrl(), catV, filesV, yt: !!CFG.youtubeApiKey, counts: counts(), stats: STATS, resetTom: CFG.resetTom };
 }
 const clients = new Set();
 function send(res, obj) { try { res.write(`data: ${JSON.stringify(obj)}\n\n`); } catch {} }
@@ -1174,6 +1175,8 @@ const server = http.createServer(async (req, res) => {
         if (['auto', '16:9', '4:3', '21:9'].includes(b.screenFormat)) CFG.screenFormat = b.screenFormat;
         if (['h', 'v', 'auto'].includes(b.orient)) CFG.orient = b.orient;
         if (typeof b.askSinger === 'boolean') CFG.askSinger = b.askSinger;
+        if (typeof b.screenOf === 'string') CFG.screenOf = /^https?:\/\/[\w.:-]+$/.test(b.screenOf.trim()) ? b.screenOf.trim() : ''; // este aparelho é só a tela de outro karaokê da rede
+        if (typeof b.screenAsked === 'string') CFG.screenAsked = b.screenAsked.trim().slice(0, 80);
         if (['contain', 'stretchOld', 'zoomOld', 'fill'].includes(b.videoFit)) CFG.videoFit = b.videoFit;
         if (typeof b.extraCatalog === 'boolean') { CFG.extraCatalog = b.extraCatalog; if (b.extraCatalog) setTimeout(syncExtraCatalog, 500); }
         if (b.gapSeconds != null) CFG.gapSeconds = Math.max(0, Math.min(300, Math.round(+b.gapSeconds || 0)));

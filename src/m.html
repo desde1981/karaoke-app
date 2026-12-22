@@ -385,7 +385,8 @@ nav .live.hidden{display:none}
     <div id="mcRemBox" class="hidden"><div class="cfgSep">Músicas do computador da casa <small>o app da TV/carro toca as músicas do karaokê que está ligado na rede (ex.: o servidor ou o PC)</small></div>
       <label style="margin-top:8px">Endereço do computador <small>vazio = procurar sozinho na rede</small><input id="mcRemote" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ex.: 192.168.1.54"></label>
       <div class="remSt" id="mcRemSt"></div>
-      <button class="btn sec" id="mcRemBtn" type="button" style="width:100%;margin-top:6px">🔎 Procurar agora</button></div>
+      <button class="btn sec" id="mcRemBtn" type="button" style="width:100%;margin-top:6px">🔎 Procurar agora</button>
+      <label class="chk" style="margin-top:10px"><input type="checkbox" id="mcScreen"> Usar esta TV só como tela do computador da casa (recomendado em TV box e Fire Stick: não trava)</label></div>
     <div class="cfgSep">YouTube e GitHub <small>cole aqui quando a TV ou o carro não deixa colar</small></div>
     <label>Chave do YouTube (API) <small>para tocar e buscar músicas pelo YouTube</small><input id="mcYt" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole a chave aqui"></label>
     <label class="chk"><input type="checkbox" id="mcLearn"> Aprender sozinho: buscar músicas no YouTube todo dia</label>
@@ -952,13 +953,13 @@ async function openCfg(){
   const c = await admFetch('/api/config').catch(() => null);
   if (!c || c.ok === false) { if (c?.needPin) { askPin(openCfg); return; } toast(c?.msg || 'Não deu para abrir as configurações', 'err'); return; }
   MC = c; $('#mcParty').value = ST?.party?.name || ''; $('#mcTitle').value = c.title || ''; $('#mcGap').value = c.gapSeconds ?? 30; $('#mcOrient').value = c.orient || 'h';
-  $('#mcAsk').checked = c.askSinger !== false; $('#mcFair').checked = !!c.fairQueue; $('#mcClap').checked = c.applause !== false; $('#mcReset').checked = !!c.resetTom; $('#mcRemBox').classList.toggle('hidden', !(c.android || c.remoteServer)); $('#mcRemote').value = c.remoteServer || ''; $('#mcRemSt').textContent = c.remote?.msg || ''; $('#mcYt').value = c.youtubeApiKey || ''; $('#mcGh').value = c.githubToken || ''; $('#mcLearn').checked = !!c.learn; $('#mcPin').value = c.pin || '';
+  $('#mcAsk').checked = c.askSinger !== false; $('#mcFair').checked = !!c.fairQueue; $('#mcClap').checked = c.applause !== false; $('#mcReset').checked = !!c.resetTom; $('#mcRemBox').classList.toggle('hidden', !(c.android || c.remoteServer)); $('#mcRemote').value = c.remoteServer || ''; $('#mcScreen').checked = !!c.screenOf; $('#mcRemSt').textContent = c.remote?.msg || ''; $('#mcYt').value = c.youtubeApiKey || ''; $('#mcGh').value = c.githubToken || ''; $('#mcLearn').checked = !!c.learn; $('#mcPin').value = c.pin || '';
   $('#mcErr').textContent = ''; $('#cfgModal').classList.remove('hidden');
 }
 $('#mCfg').addEventListener('click', () => { vib(); openCfg(); });
 $('#mcRemBtn').addEventListener('click', async () => { vib(); $('#mcRemSt').textContent = 'Procurando o computador da casa…';
   const r = await admFetch('/api/remote-scan', {remoteServer: $('#mcRemote').value.trim()}).catch(() => null);
-  $('#mcRemSt').textContent = r?.msg || 'Não deu para procurar agora'; if (MC) MC.remoteServer = $('#mcRemote').value.trim(); if (r?.ok) toast('Computador da casa conectado 🎵', 'ok'); });
+  $('#mcRemSt').textContent = r?.msg || 'Não deu para procurar agora'; if (MC) { MC.remoteServer = $('#mcRemote').value.trim(); if (r?.ok) { const c2 = await admFetch('/api/config').catch(() => null); if (c2?.remote) MC.remote = c2.remote; } } if (r?.ok) toast('Computador da casa conectado 🎵', 'ok'); });
 $('#mcCancel').addEventListener('click', () => $('#cfgModal').classList.add('hidden'));
 $('#mcSave').addEventListener('click', async () => {
   const pin = $('#mcPin').value.trim(), pinChanged = pin !== (MC?.pin || '');
@@ -970,6 +971,9 @@ $('#mcSave').addEventListener('click', async () => {
   if (gh !== (MC?.githubToken || '') && !gh.startsWith('••••')) keys.githubToken = gh;
   if ($('#mcLearn').checked !== !!MC?.learn) keys.learn = $('#mcLearn').checked;
   if (!$('#mcRemBox').classList.contains('hidden') && $('#mcRemote').value.trim() !== (MC?.remoteServer || '')) keys.remoteServer = $('#mcRemote').value.trim();
+  if (!$('#mcRemBox').classList.contains('hidden') && $('#mcScreen').checked !== !!MC?.screenOf) {
+    const base = MC?.remote?.base || ''; if ($('#mcScreen').checked && !base) { $('#mcErr').textContent = 'Ainda não achei o computador da casa: toque em "Procurar agora" primeiro.'; return; }
+    keys.screenOf = $('#mcScreen').checked ? base : ''; }
   const r = await admFetch('/api/config', {...keys, title: $('#mcTitle').value.trim() || 'Karaokê', gapSeconds: +$('#mcGap').value || 0, orient: $('#mcOrient').value, askSinger: $('#mcAsk').checked, fairQueue: $('#mcFair').checked, applause: $('#mcClap').checked, resetTom: $('#mcReset').checked, pin}).catch(() => null);
   if (!r || r.ok === false) { $('#mcErr').textContent = r?.msg || 'Não deu para salvar'; return; }
   if (pinChanged) { if (pin) { const a = await api('/api/auth', {pin}); setToken(a.ok ? a.token : ''); } else setToken(''); }

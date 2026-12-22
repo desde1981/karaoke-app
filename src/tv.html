@@ -187,6 +187,12 @@ body.playing #toast{top:calc(var(--u)*26)}
 </div>
 <div class="osd" id="osd"></div>
 
+<div class="scrOv hidden" id="scrOv"><div class="gCard glass">
+  <div class="gIco">📺</div><h2 id="scrH">Encontrei o karaokê da casa</h2>
+  <p id="scrP"></p>
+  <div class="scrBtns"><button class="btn" id="scrYes">Usar esta TV como tela dele</button><button class="btn sec" id="scrNo">Usar este aparelho sozinho</button></div>
+  <small class="scrNote" id="scrNote">Recomendado em TV box e Fire Stick: as músicas vêm direto do computador, sem travar.</small>
+</div></div>
 <div class="gate hidden" id="gate"><div class="gCard glass">
   <div class="gIco">🔒</div><h2>Digite a senha do karaokê</h2>
   <p>Esta é a tela da TV, que comanda as músicas. Como ela foi aberta em outro aparelho, precisa da senha (só na primeira vez).</p>
@@ -501,7 +507,7 @@ addEventListener('resize', applyScreen);
 function placeCtl(){ const c = $('#ctlBar'); if (isVert()) $('#vdCtl').appendChild(c); else $('#player').appendChild(c); }
 $('#video').addEventListener('loadedmetadata', applyFit);
 function onState(m){
-  checkGate(m);
+  checkGate(m); checkScreenOf(m);
   if (delayNode && m.audioDelayMs != null) delayNode.delayTime.value = m.audioDelayMs / 1000;
   document.documentElement.classList.toggle('android', !!m.android);
   if (m.tvName !== favName) { favName = m.tvName; loadTvFav(); } else updFavBtn();
@@ -1178,6 +1184,7 @@ function browseKey(e, k){
 $('#btnRescan').onclick = async () => { toast('Lendo as pastas…'); const r = await api('/api/rescan', {}); toast(`${r.counts.video.toLocaleString('pt-BR')} vídeos · ${r.catalog.toLocaleString('pt-BR')} músicas no catálogo`, 'ok'); openSetup(true); };
 $('#btnFull').onclick = () => toggleFullscreen();
 async function doQuit(){ closeOverlay();
+  if (!IS_HERE && window.KaraokeAndroid) { try { KaraokeAndroid.exit(); } catch {} return; } // tela de outro computador: fecha só o app, o karaokê da casa continua
   toast('Fechando…'); try { await api('/api/quit', {}); } catch {} setTimeout(() => { try { window.close(); } catch {} document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;color:#a9a6d6;font:24px system-ui">Karaokê fechado. Pode fechar esta janela (Alt+F4).</div>'; }, 1500); }
 $('#btnQuit').onclick = () => openOverlay('quit');
 $('#qYes').onclick = doQuit; $('#qNo').onclick = () => closeOverlay();
@@ -1209,7 +1216,7 @@ function digitOf(e){ const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code); return m ?
 function toggleFullscreen(){ if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
 document.addEventListener('pointerdown', unlock);
 document.addEventListener('keydown', async e => {
-  if (GATE) return; // tela trancada pela senha
+  if (GATE || !$('#scrOv').classList.contains('hidden')) return; // tela trancada pela senha / pergunta da tela
   const k = keyName(e), K = KEYS;
   if (e.altKey || e.metaKey) return; // Alt+F4, Alt+Tab… ficam com o sistema
   if (HELP_OPEN) { if (k === 'ESC' || k === K.help) { e.preventDefault(); closeHelp(); } return; }
@@ -1442,6 +1449,36 @@ async function gateEnter(){ const pin = $('#gPin').value; if (!pin) return;
   try { localStorage.setItem('karaokeAdm', a.token); } catch {} gateFor = null; closeGate(); unlock(); toast('Tela liberada', 'ok'); }
 $('#gOk').onclick = gateEnter;
 $('#gPin').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') gateEnter(); });
+
+/* ---------- app Android: virar só a tela do karaokê da casa (vídeo e celulares direto no computador) ---------- */
+let scrDone = false, scrT = 0, scrLast = null;
+const SOZINHO = /[?&]sozinho=1/.test(location.search);
+function checkScreenOf(m){
+  if (!IS_HERE || !m.android) return;
+  if (scrLast !== null && m.screenOf && m.screenOf !== scrLast && !SOZINHO) { scrLast = m.screenOf; scrCountdown(m.screenOf); return; } // ligado agora pelo celular
+  scrLast = m.screenOf || ''; if (scrDone) return;
+  if (m.screenOf && !SOZINHO) { scrDone = true; scrCountdown(m.screenOf); return; }
+  if (m.remoteBase && !m.screenOf && m.screenAsked !== m.remoteBase && !SOZINHO) { scrDone = true;
+    $('#scrH').textContent = 'Encontrei o karaokê da casa'; $('#scrP').innerHTML = `Ele está em <b>${esc(m.remoteBase.replace(/^https?:\/\//, ''))}</b>. Quer usar esta TV só como a tela dele?`;
+    $('#scrYes').textContent = 'Sim, usar como tela'; $('#scrOv').classList.remove('hidden'); setTimeout(() => $('#scrYes').focus(), 50);
+    $('#scrYes').onclick = async () => { await api('/api/config', {screenOf: m.remoteBase}); goScreen(m.remoteBase); };
+    $('#scrNo').onclick = async () => { await api('/api/config', {screenAsked: m.remoteBase}); $('#scrOv').classList.add('hidden'); toast('Usando este aparelho sozinho'); }; }
+}
+function scrCountdown(base){
+  let n = 4; const host = base.replace(/^https?:\/\//, '');
+  $('#scrH').textContent = 'Abrindo a tela do karaokê da casa'; $('#scrYes').textContent = 'Abrir agora';
+  $('#scrOv').classList.remove('hidden'); setTimeout(() => $('#scrYes').focus(), 50);
+  const tick = () => { $('#scrP').innerHTML = `Conectando em <b>${esc(host)}</b> em ${n} s…`; if (n-- <= 0) goScreen(base); else scrT = setTimeout(tick, 1000); }; tick();
+  $('#scrYes').onclick = () => { clearTimeout(scrT); goScreen(base); };
+  $('#scrNo').onclick = async () => { clearTimeout(scrT); await api('/api/config', {screenOf: '', screenAsked: base}); $('#scrOv').classList.add('hidden'); toast('Usando este aparelho sozinho (para voltar a ser tela, use as configurações do celular)'); };
+}
+async function goScreen(base){
+  $('#scrP').innerHTML = 'Conectando…';
+  const ok = await Promise.race([fetch(base + '/api/state-ping', {mode: 'no-cors', cache: 'no-store'}).then(() => true).catch(() => false), new Promise(r => setTimeout(() => r(false), 5000))]);
+  if (!ok) { $('#scrP').innerHTML = `Não encontrei o karaokê em <b>${esc(base.replace(/^https?:\/\//, ''))}</b> agora. Usando este aparelho sozinho.`; setTimeout(() => $('#scrOv').classList.add('hidden'), 3500); return; }
+  location.href = base + '/';
+}
+$('#scrOv').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'ArrowRight' || e.key === 'ArrowDown') $('#scrNo').focus(); if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') $('#scrYes').focus(); });
 
 /* ---------- nome da festa ---------- */
 function renderPartyName(){ const n = ST?.party?.name || ''; $('#partyTag').classList.toggle('hidden', !n); $('#partyTagT').textContent = n;

@@ -72,7 +72,10 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
-                if ("127.0.0.1".equals(u.getHost()) || "localhost".equals(u.getHost())) return false;
+                String h = u.getHost() == null ? "" : u.getHost();
+                if ("127.0.0.1".equals(h) || "localhost".equals(h)) return false;
+                // karaokê de outro aparelho da rede de casa: abre aqui dentro (este aparelho vira a tela dele)
+                if (h.matches("^(10\\.|192\\.168\\.|172\\.(1[6-9]|2\\d|3[01])\\.).*")) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) {}
                 return true;
             }
@@ -234,5 +237,6 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void exit() { ui.post(MainActivity.this::exitApp); }
         @JavascriptInterface public String platform() { return "android"; }
+        @JavascriptInterface public void goLocal() { ui.post(() -> web.loadUrl("http://127.0.0.1:" + PORT + "/?sozinho=1")); } // volta a usar o karaokê deste aparelho
     }
 }
