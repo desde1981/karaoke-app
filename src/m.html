@@ -107,20 +107,50 @@ main{padding:14px 16px}
 .box{margin-top:16px;padding:14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
 .box h4{font-size:14px;margin-bottom:8px}
 .box p{font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:10px}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(6,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:rgba(11,8,32,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
-nav button{font:inherit;font-size:11px;color:var(--muted);background:none;border:0;padding:6px 0;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:3px;position:relative}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(7,1fr);padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:rgba(11,8,32,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+nav button{font:inherit;font-size:10.5px;color:var(--muted);background:none;border:0;padding:6px 0;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:3px;position:relative}
 nav button span{font-size:21px;line-height:1}
 nav button.on{color:var(--ink);background:rgba(255,255,255,.07)}
 nav .badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;height:18px;border-radius:9px;background:var(--pink);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
 #toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translate(-50%,16px);z-index:9;padding:11px 16px;border-radius:14px;font-size:14px;font-weight:600;background:rgba(24,18,56,.96);border:1px solid var(--line);opacity:0;transition:.25s;width:max-content;max-width:90vw;text-align:center;pointer-events:none}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast.ok{border-color:rgba(61,255,168,.55)}#toast.err{border-color:rgba(255,90,110,.6)}
+
+/* votar e foto */
+.avatar{width:32px;height:32px;border-radius:50%;padding:0;border:1px solid var(--line);background:rgba(0,0,0,.3);display:grid;place-items:center;overflow:hidden;flex:none;font-size:15px}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+nav .live{position:absolute;top:4px;right:calc(50% - 18px);width:9px;height:9px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 0 rgba(255,61,139,.7);animation:live 1.4s infinite}
+nav .live.hidden{display:none}
+@keyframes live{0%{box-shadow:0 0 0 0 rgba(255,61,139,.7)}70%{box-shadow:0 0 0 8px rgba(255,61,139,0)}100%{box-shadow:0 0 0 0 rgba(255,61,139,0)}}
+.autoV{display:flex;gap:10px;align-items:center;font-size:13.5px;color:var(--muted);padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin-bottom:14px}
+.autoV input{width:18px;height:18px;accent-color:var(--pink);flex:none}
+.vCard{border:1px solid var(--line);border-radius:20px;padding:18px 16px;background:linear-gradient(160deg,rgba(255,61,139,.10),rgba(61,224,255,.05));text-align:center}
+.vWho{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:6px}
+.vWho .ph{width:84px;height:84px;border-radius:50%;padding:3px;background:conic-gradient(var(--pink),var(--cyan),var(--violet),var(--pink))}
+.vWho .ph img{width:100%;height:100%;border-radius:50%;object-fit:cover;border:3px solid #0b0820;display:block}
+.vWho b{font-size:21px}
+.vWho small{color:var(--muted);font-size:13.5px}
+.vQ{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:16px 0 10px}
+.vGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.vGrid button{font:inherit;font-size:22px;font-weight:800;height:58px;border-radius:14px;border:1px solid var(--line);color:#fff;background:rgba(255,255,255,.05);transition:transform .12s}
+.vGrid button:active{transform:scale(.92)}
+.vGrid button.sel{background:linear-gradient(135deg,var(--pink),var(--violet));border-color:transparent;box-shadow:0 6px 22px rgba(255,61,139,.45);transform:scale(1.06)}
+.vFace{font-size:40px;height:52px;margin-top:12px}
+.vMsg{font-size:14px;color:var(--muted);min-height:20px}
+.vMsg b{color:var(--ink)}
+.vHow{border:1px dashed var(--line);border-radius:18px;padding:20px 16px;text-align:center;color:var(--muted);font-size:14.5px;line-height:1.55}
+.vHow .big{font-size:44px;margin-bottom:6px}
+.vHow h4{color:var(--ink);font-size:18px;margin:4px 0 10px}
+.vHow ol{text-align:left;margin:12px 0 4px;padding-left:20px}
+.vHow li{margin:5px 0}
+.vFotoTip{margin-top:14px;font-size:13px}
+.vFotoTip button{font:inherit;font-size:13px;font-weight:700;color:var(--ink);border:1px solid var(--line);background:rgba(0,0,0,.25);border-radius:99px;padding:6px 12px;margin-top:6px}
 </style>
 </head>
 <body>
 <header>
   <div class="hrow"><div><span class="dot off" id="dot"></span><span class="brand" id="brand">Karaokê</span></div>
-    <div style="display:flex;align-items:center;gap:8px"><label class="name">Seu nome <input id="by" maxlength="20" placeholder="opcional" autocomplete="nickname"></label><a href="/ajuda#celular" target="_blank" rel="noopener" aria-label="Ajuda" style="display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px solid rgba(61,224,255,.5);color:#3de0ff;font-weight:800;text-decoration:none;flex:none">?</a></div></div>
+    <div style="display:flex;align-items:center;gap:8px"><button class="avatar" id="avatarBtn" aria-label="Sua foto" title="Sua foto (aparece na tela da nota)"><span>📷</span></button><input type="file" id="fotoIn" accept="image/*" class="hidden"><label class="name">Seu nome <input id="by" maxlength="20" placeholder="opcional" autocomplete="nickname"></label><a href="/ajuda#celular" target="_blank" rel="noopener" aria-label="Ajuda" style="display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px solid rgba(61,224,255,.5);color:#3de0ff;font-weight:800;text-decoration:none;flex:none">?</a></div></div>
 </header>
 
 <section class="now" id="now">
@@ -189,6 +219,10 @@ nav .badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;heigh
     <ul class="list" id="fList"></ul>
   </div>
 
+  <div class="view hidden" id="v-vote">
+    <label class="autoV"><input type="checkbox" id="autoVote"> Abrir esta aba sozinha quando alguém começar a cantar</label>
+    <div id="voteBox"></div>
+  </div>
   <div class="view hidden" id="v-queue">
     <div class="qTools" id="qTools"><span id="qInfo"></span><button class="chip hidden" id="qEdit">↕ Organizar fila</button></div>
     <ul class="list" id="qList"></ul>
@@ -203,9 +237,16 @@ nav .badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;heigh
   <button data-v="explore"><span>🧭</span>Explorar</button>
   <button data-v="fav"><span>⭐</span>Favoritos</button>
   <button data-v="yt"><span>▶️</span>YouTube</button>
+  <button data-v="vote"><span>🎤</span>Votar<i class="live hidden" id="voteLive"></i></button>
   <button data-v="queue"><span>📋</span>Fila<i class="badge hidden" id="qBadge">0</i></button>
 </nav>
 <div id="toast"></div>
+<div class="modal hidden" id="fotoModal"><div class="card" style="text-align:center">
+  <div style="width:110px;height:110px;margin:0 auto 10px;border-radius:50%;overflow:hidden;border:3px solid var(--pink)"><img id="fotoPrev" alt="" style="width:100%;height:100%;object-fit:cover"></div>
+  <h3 style="margin:4px 0">Sua foto</h3><p style="color:var(--muted);font-size:14px;margin:4px 0 0">Aparece na TV na tela da nota, quando você cantar.</p>
+  <div class="row"><button class="btn sec" id="fotoDel">Apagar</button><button class="btn" id="fotoNew">Trocar</button></div>
+  <button class="btn sec" id="fotoClose" style="width:100%;margin-top:8px">Fechar</button>
+</div></div>
 <div class="modal hidden" id="pvModal"><div class="card" style="width:min(460px,100%)">
   <h3>🎧 Prévia</h3><p id="pvT"></p>
   <div id="pvBox" style="aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden"></div>
@@ -311,6 +352,7 @@ function onState(m){
   LOADED_VER = LOADED_VER || m.version;
   ST = m;
   if (m.catV !== catV) { catV = m.catV; loadCatalog(); }
+  setTimeout(() => voteOnState(m), 0);
   if (m.filesV !== filesV) { filesV = m.filesV; loadFiles(); }
   $('#brand').textContent = m.title; document.title = m.title + ' · controle';
   const c = m.current;
@@ -435,7 +477,8 @@ $('#xAvail').addEventListener('click', e => { xAvail = !xAvail; e.target.classLi
 let view = 'code';
 document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => go(b.dataset.v)));
 function go(v){ view = v; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-  for (const id of ['code', 'search', 'explore', 'fav', 'yt', 'queue']) $('#v-' + id).classList.toggle('hidden', id !== v);
+  for (const id of ['code', 'search', 'explore', 'fav', 'yt', 'vote', 'queue']) $('#v-' + id).classList.toggle('hidden', id !== v);
+  if (v === 'vote') renderVote();
   if (v === 'search') { doSearch(); } if (v === 'fav') { loadFav(); } if (v === 'explore') xRender(); window.scrollTo({top:0}); }
 
 /* código */
@@ -633,6 +676,61 @@ let favT = 0; byIn.addEventListener('input', () => { clearTimeout(favT); favT = 
 
 renderSinger(); renderDigits(); connect(); loadFav();
 if (TOKEN) api('/api/auth', {token:TOKEN}).then(r => { if (!r.ok) setToken(''); });
+
+/* ---------- votar: nota de 1 a 10 enquanto alguém canta ---------- */
+const FACES = ['', '😬', '😕', '😐', '🙂', '😊', '😀', '😃', '🤩', '🔥', '🏆'];
+let MYVOTE = {id: null, v: 0}, lastCurId = null;
+try { $('#autoVote').checked = localStorage.getItem('karaoke.autoVote') === '1'; } catch {}
+$('#autoVote').addEventListener('change', e => { try { localStorage.setItem('karaoke.autoVote', e.target.checked ? '1' : '0'); } catch {} });
+const sameName = (a, b) => a && b && a.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim() === b.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function renderVote(){
+  const c = ST?.current, box = $('#voteBox');
+  if (!c) { box.innerHTML = `<div class="vHow"><div class="big">🎤</div><h4>Ninguém está cantando agora</h4>
+    Volte aqui quando alguém começar a cantar e dê a sua nota.
+    <ol><li>Enquanto a música toca, escolha uma nota de <b>1 a 10</b> (dá para mudar até o fim).</li><li>No fim da música, a TV mostra a <b>média das notas</b> da plateia, com som e efeitos.</li><li>Se ninguém votar, não aparece nota.</li></ol>
+    <div class="vFotoTip">Quer aparecer com foto na tela da nota?<br><button id="vFotoBtn">📷 Colocar minha foto</button></div></div>`; return; }
+  if (MYVOTE.id !== c.id) MYVOTE = {id: c.id, v: 0};
+  const mine = c.by && sameName(meName(), c.by);
+  const who = `<div class="vWho">${ST.singerFoto ? `<div class="ph"><img src="${esc(ST.singerFoto)}" alt=""></div>` : ''}<b>${esc(c.by || 'Quem está cantando')}</b><small>${esc(c.title || '')}${c.artist ? ' · ' + esc(c.artist) : ''}</small></div>`;
+  if (mine) { box.innerHTML = `<div class="vCard">${who}<div class="vFace">🎤</div><div class="vMsg"><b>É você que está cantando!</b><br>A plateia está votando — a nota aparece na TV no fim da música.${ST.votes ? `<br>${ST.votes} ${ST.votes === 1 ? 'voto' : 'votos'} até agora` : ''}</div></div>`; return; }
+  box.innerHTML = `<div class="vCard">${who}<div class="vQ">Sua nota</div>
+    <div class="vGrid">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button data-n="${n}" class="${MYVOTE.v === n ? 'sel' : ''}">${n}</button>`).join('')}</div>
+    <div class="vFace">${MYVOTE.v ? FACES[MYVOTE.v] : ''}</div>
+    <div class="vMsg">${MYVOTE.v ? `Seu voto: <b>${MYVOTE.v}</b> · dá para mudar até a música acabar` : 'Toque numa nota de 1 a 10'}${ST.votes ? `<br>${ST.votes} ${ST.votes === 1 ? 'pessoa votou' : 'pessoas votaram'}` : ''}</div></div>`;
+}
+$('#voteBox').addEventListener('click', async e => {
+  if (e.target.closest('#vFotoBtn')) { pickFoto(); return; }
+  const b = e.target.closest('button[data-n]'); if (!b || !ST?.current) return; vib(); const v = +b.dataset.n, id = ST.current.id;
+  MYVOTE = {id, v}; renderVote();
+  const r = await api('/api/vote', {id, v, client: CID, name: meName()});
+  if (!r.ok) { MYVOTE = {id, v: 0}; renderVote(); toast(r.msg, 'err'); } });
+function voteOnState(m){
+  const c = m.current; $('#voteLive').classList.toggle('hidden', !c);
+  if (c && c.id !== lastCurId) { lastCurId = c.id;
+    const mine = c.by && sameName(meName(), c.by), typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+    if ($('#autoVote').checked && view !== 'vote' && !mine && !typing && $('#pvModal').classList.contains('hidden')) go('vote'); }
+  if (!c) lastCurId = null;
+  if (view === 'vote') renderVote();
+}
+/* foto: recorta em quadrado, reduz e envia */
+function avatarUrl(){ const n = meName(); return n ? `/api/foto?n=${encodeURIComponent(n)}&t=${FOTO_T}` : ''; }
+let FOTO_T = Date.now(), HAS_FOTO = false;
+function renderAvatar(){ const n = meName(); if (!n) { $('#avatarBtn').innerHTML = '<span>📷</span>'; HAS_FOTO = false; return; }
+  const img = new Image(); img.onload = () => { HAS_FOTO = true; $('#avatarBtn').innerHTML = ''; $('#avatarBtn').appendChild(img); }; img.onerror = () => { HAS_FOTO = false; $('#avatarBtn').innerHTML = '<span>📷</span>'; }; img.src = avatarUrl(); }
+function pickFoto(){ if (!meName()) { toast('Escreva seu nome no topo primeiro — a foto fica ligada ao nome', 'err'); byIn.focus(); return; } $('#fotoIn').click(); }
+$('#avatarBtn').addEventListener('click', () => { vib(); if (!HAS_FOTO) { pickFoto(); return; } $('#fotoPrev').src = avatarUrl(); $('#fotoModal').classList.remove('hidden'); });
+$('#fotoClose').addEventListener('click', () => $('#fotoModal').classList.add('hidden'));
+$('#fotoModal').addEventListener('click', e => { if (e.target.id === 'fotoModal') $('#fotoModal').classList.add('hidden'); });
+$('#fotoNew').addEventListener('click', () => { $('#fotoModal').classList.add('hidden'); pickFoto(); });
+$('#fotoDel').addEventListener('click', async () => { $('#fotoModal').classList.add('hidden'); const r = await api('/api/photo', {name: meName(), data: null}); if (r.ok) { FOTO_T = Date.now(); renderAvatar(); toast('Foto apagada', 'ok'); } });
+$('#fotoIn').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const bmp = await createImageBitmap(f); const S = 360, cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const k = Math.min(bmp.width, bmp.height); cv.getContext('2d').drawImage(bmp, (bmp.width - k) / 2, (bmp.height - k) / 2, k, k, 0, 0, S, S);
+    const data = cv.toDataURL('image/jpeg', 0.85); const r = await api('/api/photo', {name: meName(), data});
+    if (r.ok) { FOTO_T = Date.now(); renderAvatar(); toast('Foto salva! Ela aparece na tela da nota 📸', 'ok'); } else toast(r.msg || 'Não deu certo', 'err');
+  } catch { toast('Não consegui abrir essa imagem', 'err'); } });
+byIn.addEventListener('change', () => { FOTO_T = Date.now(); renderAvatar(); });
+renderAvatar();
 </script>
 </body>
 </html>

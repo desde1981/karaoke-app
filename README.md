@@ -297,6 +297,7 @@ Em **Configurações → Senha dos comandos no celular**, você pode criar uma s
 ## 7. Fila de reservas
 
 - O **topo da tela** mostra as **3 próximas** músicas com o nome de quem vai cantar. Quando há mais, aparece **+N**.
+- **Nota da plateia**: enquanto alguém canta, quem está com o celular vota de 1 a 10 na aba **🎤 Votar**. No fim da música a TV mostra a média (0 a 100) subindo com rufar de tambores, com som e efeitos conforme a faixa (Perfeito, Arrasou, Mandou bem, Foi bom, Valeu a coragem). Sem votos, não aparece nota. Cada pessoa pode pôr a sua foto no celular (📷 ao lado do nome) para aparecer na tela da nota.
 - **Aplausos da plateia** (ligado por padrão): no fim de cada música toca alguns segundos de aplausos e gritos de plateia (gravações reais, sorteadas a cada música; créditos em `src/sons/CREDITOS.txt`). Desmarque em F2 se preferir sem.
 - **Fila justa** (ligada por padrão): **intercala os cantores**. Exemplo: se a Maria reserva 3 músicas seguidas e depois o Pedro reserva 1, o Pedro canta antes da 2ª da Maria.
 - **Intervalo entre músicas** (padrão 30 segundos): aparece "Prepare-se" com o nome da próxima pessoa e uma contagem regressiva.

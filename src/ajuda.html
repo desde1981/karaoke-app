@@ -117,9 +117,11 @@ mark{background:rgba(255,61,139,.35);color:inherit;border-radius:3px}
 <tr><td>🧭 Explorar</td><td>Navegar por <b>ritmo</b> (Sertanejo, Rock, Pagode, Infantil…), por <b>época</b> (anos 60 a 2020), Lançamentos, Mais cantadas e Favoritos da galera. Toque no artista para ver as músicas dele.</td></tr>
 <tr><td>⭐ Favoritos</td><td>A sua lista. Toque na estrela de qualquer música para guardar. A lista fica salva pelo seu nome.</td></tr>
 <tr><td>▶️ YouTube</td><td>Procura direto no YouTube ou cola um link de vídeo para reservar.</td></tr>
+<tr><td>🎤 Votar</td><td>Enquanto alguém canta, dê uma nota de 1 a 10 (veja <a href="#nota">Nota da plateia</a>). Marque <b>Abrir esta aba sozinha</b> para ela aparecer quando uma música começar.</td></tr>
 <tr><td>📋 Fila</td><td>Mostra a fila. <b>↕ Organizar fila</b> permite mudar a ordem (com senha, se houver).</td></tr>
 </table>
 <ul>
+<li><b>📷 Sua foto:</b> toque no círculo da câmera ao lado do seu nome. A foto aparece na TV, na tela da nota, quando você cantar. Tocando de novo, dá para trocar ou apagar.</li>
 <li><b>🎧 Prévia:</b> ouve um trecho da música no próprio celular antes de reservar.</li>
 <li><b>Volume e tom:</b> os botões no topo controlam o que está tocando na TV.</li>
 <li><b>🔒 Senha:</b> se a TV tiver senha, pular, parar, mudar volume e mexer na fila pedem a senha uma vez. Reservar músicas nunca pede senha.</li>
@@ -178,6 +180,30 @@ mark{background:rgba(255,61,139,.35);color:inherit;border-radius:3px}
 <p>No fim de cada música toca uma gravação curta de plateia, sorteada. Para desligar: <span class="path">F2 → Geral → Aplausos da plateia</span>.</p>
 </section>
 
+<section id="nota" data-g="Usando" data-t="Nota da plateia">
+<h2>⭐ Nota da plateia</h2>
+<p class="lead">Quem está com o celular dá uma nota para quem está cantando. No fim da música, a TV mostra a média.</p>
+<ol>
+<li>Enquanto a música toca, abra a aba <b>🎤 Votar</b> no celular (um pontinho rosa pisca nela quando alguém está cantando).</li>
+<li>Toque numa nota de <b>1 a 10</b>. Dá para mudar até a música acabar. Cada celular vale um voto; quem está cantando não vota na própria música.</li>
+<li>Na TV aparece quantos votos já chegaram (🗳️ no canto).</li>
+<li>Quando a música acaba, a TV mostra a <b>nota de 0 a 100</b> (média dos votos × 10), subindo com rufar de tambores, e depois o resultado com som e efeitos. Se ninguém votou, não aparece nota.</li>
+</ol>
+<table>
+<tr><th>Nota</th><th>Resultado</th><th>Efeito</th></tr>
+<tr><td>95 a 100</td><td>🏆 PERFEITO!</td><td>Fanfarra, fogos de artifício, confete dourado e plateia em festa</td></tr>
+<tr><td>85 a 94</td><td>🌟 ARRASOU!</td><td>Acorde de metais, chuva de confete e plateia animada</td></tr>
+<tr><td>70 a 84</td><td>👏 MANDOU BEM!</td><td>Glockenspiel, brilhos e aplausos</td></tr>
+<tr><td>50 a 69</td><td>🙂 FOI BOM!</td><td>Duas notinhas, bolhas e aplausos educados</td></tr>
+<tr><td>abaixo de 50</td><td>😅 VALEU A CORAGEM!</td><td>Trombone “uó-uó”, confete caindo e aplausinho</td></tr>
+</table>
+<ul>
+<li>A <b>foto</b> de quem cantou aparece na tela da nota, se a pessoa tiver colocado uma no celular (ligada ao nome).</li>
+<li>Com votos, os aplausos normais do fim da música dão lugar ao som da nota. A tela da nota fica uns 10 segundos; <kbd>Esc</kbd> ou <kbd>Enter</kbd> fecham antes.</li>
+<li>As notas entram no <a href="#festa">Modo festa</a>: a maior nota da noite e a melhor nota de cada cantor.</li>
+</ul>
+</section>
+
 <section id="favoritos" data-g="Usando" data-t="Favoritos">
 <h2>Favoritos</h2>
 <ul>
@@ -193,6 +219,7 @@ mark{background:rgba(255,61,139,.35);color:inherit;border-radius:3px}
 <ul>
 <li><b>Ranking</b> de quem cantou mais, com medalhas para os três primeiros e a última música de cada um;</li>
 <li>quantas músicas tocaram, quantos cantores e quanto tempo de festa;</li>
+<li>a <b>maior nota</b> da noite (e a melhor nota de cada cantor), se houve votação;</li>
 <li>a <b>música da noite</b> — a que mais se repetiu.</li>
 </ul>
 <p>O resumo aparece <b>sozinho</b> quando a fila acaba (a partir de 3 músicas cantadas). Para começar uma festa nova, aperte <kbd>Z</kbd> com o resumo aberto.</p>

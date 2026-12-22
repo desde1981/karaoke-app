@@ -311,6 +311,20 @@ body.playing #toast{top:calc(var(--u)*26)}
     <div class="stats" id="statsBox"></div>
   </div>
 </div>
+<div class="voteBadge hidden" id="voteBadge"><span class="vbI">🗳️</span><b id="vbN">0</b><span id="vbL">votos</span></div>
+<div class="scoreLayer hidden" id="scoreOv">
+  <canvas id="fxCanvas"></canvas>
+  <div class="scoreCard" id="scoreCard">
+    <div class="scTop">Nota da plateia</div>
+    <div class="scFoto" id="scFoto"></div>
+    <div class="scWho"><b id="scSinger"></b><span id="scSong"></span></div>
+    <div class="scRing"><svg viewBox="0 0 200 200"><defs><linearGradient id="scGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" id="scG1"/><stop offset="1" id="scG2"/></linearGradient></defs>
+      <circle cx="100" cy="100" r="86" class="scTrack"/><circle cx="100" cy="100" r="86" class="scArc" id="scArc"/></svg><div class="scNum" id="scNum">0</div></div>
+    <div class="scLabel" id="scLabel"></div>
+    <div class="scStars" id="scStars"></div>
+    <div class="scVotes" id="scVotes"></div>
+  </div>
+</div>
 <div class="helpLayer hidden" id="helpOv">
   <div class="panel glass helpPanel"><iframe id="helpFrame" title="Ajuda"></iframe></div>
 </div>
@@ -358,6 +372,7 @@ function connect(){
   es.onmessage = ev => { const m = JSON.parse(ev.data);
     if (m.type === 'state') onState(m);
     else if (m.type === 'toast') toast(m.msg, m.kind);
+    else if (m.type === 'score') showScore(m);
     else if (m.type === 'cmd' && m.cmd === 'restart' && current && current.id === m.id) restartLocal();
     else if (m.type === 'cmd' && m.cmd === 'androidExit' && window.KaraokeAndroid) KaraokeAndroid.exit(); };
 }
@@ -388,7 +403,9 @@ function onState(m){
   LOADED_VER = LOADED_VER || m.version;
   const wasBusy = ST && (ST.current || ST.queue.length);
   const first = !ST; ST = m; $('#verTag').textContent = 'versão ' + m.version;
-  if (wasBusy && !m.current && !m.queue.length && !overlay && (m.stats?.party?.list?.length || 0) >= 3) setTimeout(() => { if (!ST.current && !ST.queue.length && !overlay) openStats(); }, 1500); // fim da fila: mostra a festa
+  { const n = m.current ? m.votes || 0 : 0, vb = $('#voteBadge'); vb.classList.toggle('hidden', !n);
+    if (n && $('#vbN').textContent !== String(n)) { $('#vbN').textContent = n; $('#vbL').textContent = n === 1 ? 'voto' : 'votos'; vb.classList.remove('pop'); void vb.offsetWidth; vb.classList.add('pop'); } }
+  if (wasBusy && !m.current && !m.queue.length && !overlay && (m.stats?.party?.list?.length || 0) >= 3) { const tryParty = () => { if (!$('#scoreOv').classList.contains('hidden')) { setTimeout(tryParty, 1500); return; } if (!ST.current && !ST.queue.length && !overlay) openStats(); }; setTimeout(tryParty, 1500); } // fim da fila: mostra a festa
   if (m.catV !== catV) { catV = m.catV; loadCatalog(); }
   if (m.filesV !== filesV) { filesV = m.filesV; loadFiles(); }
   if (first || $('#brandTitle').textContent !== m.title) { $('#brandTitle').textContent = m.title; document.title = m.title; }
@@ -591,13 +608,79 @@ function updatePrep(t, d){
 /* ---------- aplausos no fim da música: gravações reais de plateia, sorteadas sem repetir a anterior ---------- */
 const CLAPS = 9; let clapFor = null, clapLast = 0, clapAudio = null;
 function applause(id){
-  if (clapFor === id || ST?.applause === false || !SOM()) return; clapFor = id;
+  if (clapFor === id || ST?.applause === false || !SOM() || (ST?.votes > 0 && ST?.current?.id === id)) return; // com votos, quem fala é a nota clapFor = id;
   try {
     let n; do n = 1 + Math.floor(Math.random() * CLAPS); while (n === clapLast && CLAPS > 1); clapLast = n;
     if (clapAudio) clapAudio.pause();
     clapAudio = new Audio('/sons/plateia-' + n + '.mp3'); clapAudio.volume = Math.min(1, ((ST?.volume ?? 80) / 100) ** 1.6 * 0.9);
     clapAudio.play().catch(() => {});
   } catch (e) { console.warn('aplausos', e); }
+}
+
+/* ---------- nota da plateia: contagem de 0 até a nota, som e efeitos conforme a faixa ---------- */
+const ZONES = {5:{t:'PERFEITO!', e:'🏆', c1:'#fff3b0', c2:'#ffb200', fx:'fireworks'}, 4:{t:'ARRASOU!', e:'🌟', c1:'#ff8ad0', c2:'#ff3d8b', fx:'confetti'},
+  3:{t:'MANDOU BEM!', e:'👏', c1:'#9ff4ff', c2:'#3de0ff', fx:'sparkles'}, 2:{t:'FOI BOM!', e:'🙂', c1:'#c9b4ff', c2:'#8a5cff', fx:'bubbles'}, 1:{t:'VALEU A CORAGEM!', e:'😅', c1:'#b8c7ff', c2:'#6f8cff', fx:'drizzle'}};
+let scoreT = [], scoreAudio = [], fxRun = null, scoreHideT = 0;
+const playSfx = (f, vol = 1) => { if (!SOM()) return null; try { const a = new Audio('/sons/' + f); a.volume = Math.min(1, ((ST?.volume ?? 80) / 100) ** 1.6 * vol); a.play().catch(() => {}); scoreAudio.push(a); return a; } catch { return null; } };
+function hideScore(){ for (const t of scoreT) clearTimeout(t); scoreT = []; for (const a of scoreAudio) try { a.pause(); } catch {} scoreAudio = [];
+  const L = $('#scoreOv'); if (L.classList.contains('hidden')) return; L.classList.remove('in'); clearTimeout(scoreHideT); scoreHideT = setTimeout(() => { L.classList.add('hidden'); fxStop(); }, 600); }
+function showScore(m){
+  hideScore(); clearTimeout(scoreHideT); fxStop(); const Z = ZONES[m.zone] || ZONES[3], L = $('#scoreOv'), C = $('#scoreCard');
+  setTimeout(() => {
+    L.classList.remove('hidden'); void L.offsetWidth; L.classList.add('in'); C.className = 'scoreCard z' + m.zone;
+    $('#scFoto').innerHTML = m.foto ? `<img src="${esc(m.foto)}" alt="">` : ''; $('#scFoto').classList.toggle('hidden', !m.foto);
+    $('#scSinger').textContent = m.singer || ''; $('#scSinger').classList.toggle('hidden', !m.singer);
+    $('#scSong').textContent = m.title ? (m.title + (m.artist ? ' · ' + m.artist : '')) : '';
+    $('#scG1').setAttribute('stop-color', Z.c1); $('#scG2').setAttribute('stop-color', Z.c2);
+    $('#scLabel').textContent = ''; $('#scLabel').classList.remove('on'); $('#scStars').innerHTML = ''; $('#scVotes').textContent = '';
+    const arc = $('#scArc'), len = 2 * Math.PI * 86; arc.style.strokeDasharray = len; arc.style.strokeDashoffset = len;
+    playSfx('nota-rufar.mp3', 0.9);
+    const T = 3100, t0 = performance.now(), ease = x => 1 - Math.pow(1 - x, 3);
+    const step = now => { const x = Math.min(1, (now - t0) / T), v = Math.round(ease(x) * m.score);
+      $('#scNum').textContent = v; arc.style.strokeDashoffset = len * (1 - v / 100);
+      if (x < 1) requestAnimationFrame(step); else land(); };
+    requestAnimationFrame(step);
+    function land(){
+      C.classList.add('landed'); playSfx('nota-' + m.zone + '.mp3', 1);
+      $('#scLabel').innerHTML = `<span>${Z.e}</span> ${Z.t}`; $('#scLabel').classList.add('on');
+      const stars = m.zone; $('#scStars').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= stars ? 'on' : ''}" style="animation-delay:${i * 90}ms">★</i>`).join('');
+      $('#scVotes').textContent = `${m.votes} ${m.votes === 1 ? 'voto' : 'votos'} da plateia`;
+      fxStart(Z.fx, Z.c1, Z.c2);
+      scoreT.push(setTimeout(hideScore, 6800));
+    }
+  }, 350);
+}
+document.addEventListener('keydown', e => { if (!$('#scoreOv').classList.contains('hidden') && (e.key === 'Escape' || e.key === 'Enter')) { e.stopImmediatePropagation(); e.preventDefault(); hideScore(); } }, true);
+$('#scoreOv').addEventListener('click', hideScore);
+/* efeitos em canvas: fogos, confete, brilhos, bolhas, garoa de confete */
+function fxStop(){ if (fxRun) cancelAnimationFrame(fxRun.raf); fxRun = null; const c = $('#fxCanvas'); c.getContext('2d').clearRect(0, 0, c.width, c.height); }
+function fxStart(kind, c1, c2){
+  fxStop(); const cv = $('#fxCanvas'), dpr = Math.min(2, devicePixelRatio || 1), W = cv.width = innerWidth * dpr, H = cv.height = innerHeight * dpr, g = cv.getContext('2d');
+  const P = [], R = (a, b) => a + Math.random() * (b - a), pal = [c1, c2, '#ffffff', '#ff3d8b', '#3de0ff', '#ffd25a', '#8a5cff'];
+  const conf = (x, y, n, sp, spread = Math.PI * 2, dir = -Math.PI / 2) => { for (let i = 0; i < n; i++) { const a = dir + R(-spread / 2, spread / 2), v = R(sp * .4, sp);
+    P.push({t:'c', x, y, vx:Math.cos(a) * v, vy:Math.sin(a) * v, w:R(6, 13) * dpr, h:R(3, 7) * dpr, r:R(0, 6), vr:R(-.25, .25), col:pal[i % pal.length], life:R(160, 260), g:.12 * dpr, drag:.985}); } };
+  const burst = (x, y, col) => { const n = 70; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, v = R(2.5, 6) * dpr;
+    P.push({t:'s', x, y, vx:Math.cos(a) * v, vy:Math.sin(a) * v, rad:R(1.6, 2.8) * dpr, col, life:R(60, 95), g:.05 * dpr, drag:.975, tr:[]}); } };
+  let frame = 0, until = kind === 'fireworks' ? 420 : 300;
+  if (kind === 'fireworks') { conf(W * .5, H * .62, 160, 17 * dpr, Math.PI * .9); }
+  if (kind === 'confetti') { conf(W * .15, H * .95, 110, 20 * dpr, .7, -Math.PI / 2 + .45); conf(W * .85, H * .95, 110, 20 * dpr, .7, -Math.PI / 2 - .45); }
+  if (kind === 'sparkles') for (let i = 0; i < 70; i++) P.push({t:'k', x:R(0, W), y:R(H * .1, H), vx:R(-.3, .3), vy:R(-1.4, -.4) * dpr, rad:R(3, 7) * dpr, col:pal[i % 3], life:R(120, 240), ph:R(0, 6), g:0, drag:1});
+  if (kind === 'bubbles') for (let i = 0; i < 40; i++) P.push({t:'b', x:R(W * .1, W * .9), y:H + R(0, H * .4), vx:R(-.4, .4), vy:R(-2.2, -1) * dpr, rad:R(8, 22) * dpr, col:pal[i % 2], life:400, ph:R(0, 6), g:0, drag:1});
+  if (kind === 'drizzle') for (let i = 0; i < 50; i++) P.push({t:'c', x:R(0, W), y:R(-H * .5, 0), vx:R(-.5, .5), vy:R(1, 2.5) * dpr, w:R(6, 11) * dpr, h:R(3, 6) * dpr, r:R(0, 6), vr:R(-.1, .1), col:pal[i % 4], life:400, g:.01 * dpr, drag:1});
+  const loop = () => { frame++; g.clearRect(0, 0, W, H);
+    if (kind === 'fireworks' && frame < 330 && frame % 26 === 1) burst(R(W * .12, W * .88), R(H * .12, H * .45), pal[(frame / 26 | 0) % pal.length]);
+    if (kind === 'confetti' && frame === 70) conf(W * .5, H * .9, 120, 21 * dpr, 1.1);
+    g.globalCompositeOperation = 'lighter';
+    for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.life--; if (p.life <= 0 || p.y > H + 60) { P.splice(i, 1); continue; }
+      p.vx *= p.drag; p.vy = p.vy * p.drag + p.g; p.x += p.vx; p.y += p.vy; const fade = Math.min(1, p.life / 40);
+      if (p.t === 'c') { g.globalCompositeOperation = 'source-over'; p.r += p.vr; g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.globalAlpha = fade; g.fillStyle = p.col; g.fillRect(-p.w / 2, -p.h / 2 * Math.abs(Math.cos(p.r * 2)), p.w, p.h * Math.abs(Math.cos(p.r * 2)) + 1); g.restore(); g.globalCompositeOperation = 'lighter'; }
+      else if (p.t === 's') { g.globalAlpha = fade; g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, p.rad, 0, 7); g.fill(); g.globalAlpha = fade * .25; g.beginPath(); g.arc(p.x, p.y, p.rad * 3, 0, 7); g.fill(); }
+      else if (p.t === 'k') { const tw = (Math.sin(frame * .15 + p.ph) + 1) / 2; g.globalAlpha = fade * (.3 + .7 * tw); g.fillStyle = p.col; const r = p.rad * (.6 + .6 * tw);
+        g.beginPath(); for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4, rr = j % 2 ? r * .28 : r; g.lineTo(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr); } g.closePath(); g.fill(); }
+      else if (p.t === 'b') { p.x += Math.sin(frame * .03 + p.ph) * .6; g.globalAlpha = fade * .55; g.strokeStyle = p.col; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(p.x, p.y, p.rad, 0, 7); g.stroke(); g.globalAlpha = fade * .12; g.fillStyle = p.col; g.fill(); } }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    if (frame < until || P.length) fxRun.raf = requestAnimationFrame(loop); };
+  fxRun = {raf: requestAnimationFrame(loop)};
 }
 
 /* ---------- código digitado ---------- */
@@ -900,14 +983,16 @@ $('#btnResetKeys').onclick = () => { KEYS = {...DEFKEYS}; saveKeys(); renderKeys
 function openStats(){
   const c = ST.counts, s = ST.stats, P = s.party || {list: []}, L = P.list || [], n = x => Number(x).toLocaleString('pt-BR');
   const by = new Map(), songs = new Map();
-  for (const x of L) { const k = x.by || 'Sem nome'; const o = by.get(k) || {n: 0, last: ''}; o.n++; o.last = x.t; by.set(k, o);
+  let best = null;
+  for (const x of L) { const k = x.by || 'Sem nome'; const o = by.get(k) || {n: 0, last: '', best: null}; o.n++; o.last = x.t; if (x.score != null && (o.best == null || x.score > o.best)) o.best = x.score; by.set(k, o);
+    if (x.score != null && (!best || x.score > best.score)) best = x;
     const sk = x.c || x.t; if (sk) { const o2 = songs.get(sk) || {n: 0, t: x.t, a: x.a}; o2.n++; songs.set(sk, o2); } }
   const rank = [...by.entries()].sort((a, b) => b[1].n - a[1].n), medal = ['🥇', '🥈', '🥉'];
   const top = [...songs.values()].sort((a, b) => b.n - a.n)[0];
   const mins = L.length ? Math.max(1, Math.round((Date.now() - (P.start || L[0].at)) / 60000)) : 0;
   const dur = mins >= 60 ? `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}` : `${mins} min`;
-  $('#partyBox').innerHTML = L.length ? `<div class="pRank">${rank.slice(0, 8).map(([name, o], i) => `<div class="pRow${i < 3 ? ' top' : ''}"><span class="pPos">${medal[i] || (i + 1) + 'º'}</span><b>${esc(name)}</b><small>${esc(o.last)}</small><span class="pN">${o.n} ${o.n === 1 ? 'música' : 'músicas'}</span></div>`).join('')}</div>
-    <div class="pFacts"><div><span>Músicas</span><b>${n(L.length)}</b></div><div><span>Cantores</span><b>${n(rank.length)}</b></div><div><span>Duração</span><b>${dur}</b></div>${top && top.n > 1 ? `<div class="wide"><span>Música da noite</span><b>${esc(top.t)}</b><small>${esc(top.a)} · ${top.n}×</small></div>` : ''}</div>`
+  $('#partyBox').innerHTML = L.length ? `<div class="pRank">${rank.slice(0, 8).map(([name, o], i) => `<div class="pRow${i < 3 ? ' top' : ''}"><span class="pPos">${medal[i] || (i + 1) + 'º'}</span><b>${esc(name)}</b><small>${esc(o.last)}</small>${o.best != null ? `<span class="pSc">⭐ ${o.best}</span>` : '<span></span>'}<span class="pN">${o.n} ${o.n === 1 ? 'música' : 'músicas'}</span></div>`).join('')}</div>
+    <div class="pFacts"><div><span>Músicas</span><b>${n(L.length)}</b></div><div><span>Cantores</span><b>${n(rank.length)}</b></div><div><span>Duração</span><b>${dur}</b></div>${best ? `<div class="wide"><span>Maior nota</span><b>⭐ ${best.score} · ${esc(best.by || 'Sem nome')}</b><small>${esc(best.t)}</small></div>` : ''}${top && top.n > 1 ? `<div class="wide"><span>Música da noite</span><b>${esc(top.t)}</b><small>${esc(top.a)} · ${top.n}×</small></div>` : ''}</div>`
     : `<p class="pEmpty">A festa ainda não começou. Quando as músicas forem tocando, aparece aqui quem cantou mais.</p>`;
   $('#statsBox').innerHTML = [[s.total, 'Músicas tocadas (sempre)'], [ST.queue.length, 'Na fila agora'], [CAT.size, 'Músicas no catálogo']]
     .map(([v, l]) => `<div class="stat"><b>${n(v)}</b><span>${l}</span></div>`).join('');
