@@ -400,19 +400,22 @@ const hasFoto = name => { const f = fotoFile(name); try { return !!f && fs.statS
 const fotoUrl = name => { const f = fotoFile(name); try { return f ? `/api/foto?n=${encodeURIComponent(name)}&v=${Math.floor(fs.statSync(f).mtimeMs)}` : null; } catch { return null; } };
 function scoreZone(sc) { return sc >= 95 ? 5 : sc >= 85 ? 4 : sc >= 70 ? 3 : sc >= 50 ? 2 : 1; }
 function finishScore(c) { // fim da música: média dos votos, de 0 a 100; sem votos, não mostra nada
-  if (!c || VOTE.id !== c.id || !VOTE.by.size) return false;
-  const vals = [...VOTE.by.values()].map(x => x.v), avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  if (!c || VOTE.id !== c.id || (!VOTE.by.size && !VOTE.reN)) return false; // sem votos e sem reações: não mostra nota
+  const vals = [...VOTE.by.values()].map(x => x.v), avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
   // a nota dos votos vale até 90; os outros 10 pontos são a energia da plateia (reações), para que só dê 100 com votos altos E muita reação
   const base = Math.round(avg * 9), singer = String(c.by || '').trim();
   // energia: reações de cada pessoa contam até 25 (uma pessoa sozinha não enche a barra), comparadas com a média da festa
   const eff = [...VOTE.re.values()].reduce((a, r) => a + Math.min(25, r.n || 0), 0);
   const P = STATS.party, past = ((P && P.list) || []).filter(x => x.score != null && x.re != null).map(x => x.re);
   const ref = past.length ? past.reduce((a, b) => a + b, 0) / past.length : 0, target = Math.max(20, ref * 1.5); // 10 pontos = 50% acima da média de reações da festa
-  const bonus = Math.min(10, Math.round(10 * Math.min(1, eff / target))), score = Math.min(100, base + bonus);
+  let bonus = Math.min(10, Math.round(10 * Math.min(1, eff / target))), score = Math.min(100, base + bonus), baseShow = base;
+  if (!vals.length) { // ninguém votou, mas a plateia reagiu: as reações viram a nota, de 50 a 85 (menos que uma nota de verdade)
+    if (!eff) { VOTE = { id: null, by: new Map(), re: new Map(), reN: 0, reE: {} }; return false; }
+    baseShow = 50; bonus = Math.round(35 * Math.min(1, eff / target)); score = 50 + bonus; }
   if (P && P.list) for (let i = P.list.length - 1; i >= 0; i--) { const x = P.list[i]; if (x.c === (c.code || '') && x.t === (c.title || '') && x.score == null) { x.score = score; x.votes = vals.length; x.re = eff; break; } }
   saveStats();
-  broadcast({ type: 'score', id: c.id, score, base, bonus: score - base, reacts: VOTE.reN, votes: vals.length, zone: scoreZone(score), singer, foto: singer && hasFoto(singer) ? fotoUrl(singer) : null, title: c.title || '', artist: c.artist || '' });
-  log(`Nota da plateia: ${score} (${vals.length} voto${vals.length > 1 ? 's' : ''}) — ${singer || 'sem nome'} — ${c.title || c.code || ''}`);
+  broadcast({ type: 'score', id: c.id, score, base: baseShow, bonus: score - baseShow, reacts: VOTE.reN, votes: vals.length, zone: scoreZone(score), singer, foto: singer && hasFoto(singer) ? fotoUrl(singer) : null, title: c.title || '', artist: c.artist || '' });
+  log(`Nota da plateia: ${score} (${vals.length ? vals.length + ' voto' + (vals.length > 1 ? 's' : '') : 'só reações'}) — ${singer || 'sem nome'} — ${c.title || c.code || ''}`);
   VOTE = { id: null, by: new Map(), re: new Map(), reN: 0, reE: {} }; return true;
 }
 

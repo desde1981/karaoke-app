@@ -704,7 +704,7 @@ function updatePrep(t, d){
 /* ---------- aplausos no fim da música: gravações reais de plateia, sorteadas sem repetir a anterior ---------- */
 const CLAPS = 9; let clapFor = null, clapLast = 0, clapAudio = null;
 function applause(id){
-  if (clapFor === id || ST?.applause === false || !SOM() || (ST?.votes > 0 && ST?.current?.id === id)) return; // com votos, quem fala é a nota clapFor = id;
+  if (clapFor === id || ST?.applause === false || !SOM() || ((ST?.votes > 0 || ST?.reacts > 0) && ST?.current?.id === id)) return; // com votos ou reações, quem fala é a nota clapFor = id;
   try {
     let n; do n = 1 + Math.floor(Math.random() * CLAPS); while (n === clapLast && CLAPS > 1); clapLast = n;
     if (clapAudio) clapAudio.pause();
@@ -723,7 +723,7 @@ function rxStack(list){
 }
 function floatReact(e){
   if (document.hidden || reactN > 70 || !$('#scoreOv').classList.contains('hidden')) return;
-  const L = $('#reactLayer'), el = document.createElement('span'), right = (reactSide++ % 3) !== 0; // 2 de cada 3 pela direita
+  const L = $('#reactLayer'), el = document.createElement('span'), right = (reactSide++ % 2) === 0; // metade de cada lado
   el.className = 'rx'; el.textContent = e;
   el.style.setProperty('--x', (right ? 100 - (2 + Math.random() * 6) : 2 + Math.random() * 6) + 'vw');
   el.style.setProperty('--sw', ((Math.random() * 2 - 1) * 3.5) + 'vw'); el.style.setProperty('--d', (3.2 + Math.random() * 1.4) + 's');
@@ -768,7 +768,7 @@ function showScore(m){
       C.classList.add('landed'); playSfx('nota-' + m.zone + '.mp3', 1);
       $('#scLabel').innerHTML = `<span>${Z.e}</span> ${Z.t}`; $('#scLabel').classList.add('on');
       const stars = m.zone; $('#scStars').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= stars ? 'on' : ''}" style="animation-delay:${i * 90}ms">★</i>`).join('');
-      $('#scVotes').textContent = `${m.votes} ${m.votes === 1 ? 'voto' : 'votos'} da plateia`;
+      $('#scVotes').textContent = m.votes ? `${m.votes} ${m.votes === 1 ? 'voto' : 'votos'} da plateia` : 'Nota pelas reações da plateia (ninguém votou)';
       fxStart(Z.fx, Z.c1, Z.c2);
       scoreT.push(setTimeout(hideScore, 6800));
     }
