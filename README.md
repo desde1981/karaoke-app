@@ -208,11 +208,12 @@ O **número no nome do arquivo** é o código da música:
 | `End` | Tira a última reserva da fila |
 | `F2` | Configurações |
 | `F3` | Buscar pelo nome |
-| `F4` | 🎲 Música aleatória (sorteia e coloca na fila) |
+| `F1` | ❓ Ajuda (abre na parte da tela em que você está) |
+| `F5` | 🎲 Música aleatória (sorteia e coloca na fila) |
 | `F6` | ⭐ Abrir os favoritos |
 | `F7` | ⭐ Favoritar / desfavoritar a música que está tocando |
 | `F9` (duas vezes) | Troca a versão do YouTube por outra (só em música do YouTube) |
-| `F10` | Contadores (músicas tocadas) |
+| `F10` | 🎉 Festa de hoje: ranking de quem cantou mais e contadores |
 | `F11` | Entra / sai da tela cheia |
 | `F12` | Fechar o karaokê (pede confirmação) |
 | `Esc` | Para a música / fecha janelas |
@@ -227,10 +228,11 @@ O teclado do Mac não tem algumas teclas do PC, e as teclas F precisam do **fn**
 |---|---|
 | `F2` (Configurações) | `fn` + `F2` |
 | `F3` (Buscar) | `fn` + `F3`, ou só comece a digitar |
-| `F4` (Aleatória) | `fn` + `F4` |
+| `F1` (Ajuda) | `fn` + `F1` |
+| `F5` (Aleatória) | `fn` + `F5` |
 | `F6` / `F7` (Favoritos) | `fn` + `F6` / `fn` + `F7` |
 | `F9` (Trocar versão) | `fn` + `F9` |
-| `F10` (Contadores) | `fn` + `F10` |
+| `F10` (Festa) | `fn` + `F10` |
 | `F11` (Tela cheia) | `fn` + `F11`, ou `Cmd` + `Ctrl` + `F` |
 | `F12` (Fechar) | `fn` + `F12` |
 | `PgUp` / `PgDn` (Volume) | `fn` + `↑` / `fn` + `↓` |
@@ -305,7 +307,7 @@ Em **Configurações → Senha dos comandos no celular**, você pode criar uma s
 
 ### Música aleatória 🎲
 
-Tecla `F4`, botão 🎲 na barra do mouse ou botão "🎲 Aleatória" no celular. O programa sorteia uma música e coloca na fila:
+Tecla `F5`, botão 🎲 na barra do mouse ou botão "🎲 Aleatória" no celular. O programa sorteia uma música e coloca na fila:
 - só sorteia entre as que **tocam de verdade**: com vídeo na pasta ou com versão do YouTube já conhecida, sem gastar cota;
 - não repete as que já estão na fila nem as que tocaram há pouco.
 

@@ -123,7 +123,7 @@ body.playing #toast{top:calc(var(--u)*26)}
         <circle cx="30" cy="16" r="10" stroke="url(#g)" stroke-width="4"/><path d="M23 23 8 40l2 2 17-15" stroke="url(#g)" stroke-width="4" stroke-linejoin="round"/><circle cx="30" cy="16" r="3" fill="url(#g)"/></svg>
       <span id="brandTitle">Karaokê</span>
     </div>
-    <div class="topright"><span id="folderChip" class="chip">…</span><span id="clock">--:--</span></div>
+    <div class="topright"><span id="folderChip" class="chip">…</span><button class="helpBtn" data-help="inicio" title="Ajuda (F1)">?</button><span id="clock">--:--</span></div>
   </header>
   <main class="homeMain">
     <section class="entry glass">
@@ -180,7 +180,7 @@ body.playing #toast{top:calc(var(--u)*26)}
 
 <div class="overlay hidden" id="searchOv">
   <div class="panel glass" style="height:86vh">
-    <h2>Buscar música <small><kbd>↑</kbd><kbd>↓</kbd> escolher · <kbd>Enter</kbd> reservar · <kbd>Tab</kbd> trocar fonte · <kbd>Esc</kbd> fechar</small><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
+    <h2>Buscar música <small><kbd>↑</kbd><kbd>↓</kbd> escolher · <kbd>Enter</kbd> reservar · <kbd>Tab</kbd> trocar fonte · <kbd>Esc</kbd> fechar</small><button class="xHelp" data-help="" aria-label="Ajuda" title="Ajuda (F1)">?</button><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
     <input id="searchInput" type="text" placeholder="Nome da música, artista ou trecho da letra…" autocomplete="off" spellcheck="false">
     <div class="sMeta"><span id="sCount"></span><span id="sFilter"></span></div>
     <ul class="results" id="results"></ul>
@@ -189,7 +189,7 @@ body.playing #toast{top:calc(var(--u)*26)}
 
 <div class="overlay hidden" id="setupOv">
   <div class="panel glass setupPanel">
-    <h2>Configurações <button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
+    <h2>Configurações <button class="xHelp" data-help="" aria-label="Ajuda" title="Ajuda (F1)">?</button><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
     <div class="cfTabs" id="cfTabs">
       <button data-tab="geral" class="on">⚙️ Geral</button><button data-tab="musicas">🎵 Músicas</button><button data-tab="tela">📺 Tela e som</button><button data-tab="youtube">▶️ YouTube</button><button data-tab="teclas">⌨️ Teclas</button><button data-tab="sistema">🔄 Sistema</button>
     </div>
@@ -239,7 +239,7 @@ body.playing #toast{top:calc(var(--u)*26)}
       <section class="form cfSec" data-sec="youtube">
         <label style="grid-column:1/-1">Chave da API do YouTube <small>(para buscar e tocar músicas do YouTube)</small><input type="text" id="cfYt" spellcheck="false" placeholder="AIza…"></label>
         <h3>Aprender sozinho</h3>
-        <div class="cfChecks"><label class="chk"><input type="checkbox" id="cfLearn"> Ligado: todo dia, no horário abaixo, usar a sobra da cota do dia para deixar pronta a versão do YouTube das músicas sem vídeo na pasta <small>(sempre guarda 20 buscas de reserva)</small></label></div>
+        <div class="cfChecks"><label class="chk"><input type="checkbox" id="cfLearn"> Ligado: todo dia, no horário abaixo, usar a sobra da cota do dia para deixar pronta a versão do YouTube das músicas sem vídeo na pasta. Sempre guarda 20 buscas de reserva.</label></div>
         <label>Horário<input type="time" id="cfLearnTime" style="font:inherit;font-size:calc(var(--u)*1.8);color:var(--ink);color-scheme:dark;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:calc(var(--u)*.9);padding:calc(var(--u)*.9) calc(var(--u)*1.2)"></label>
         <p class="cfNote">A cota do YouTube zera às 04h (mar–nov) ou 05h (nov–mar) de Brasília. Escolha um horário em que o computador esteja ligado — por exemplo 03:00 num servidor ou 23:30 num PC.</p>
         <div class="row" style="grid-column:1/-1;flex-wrap:wrap"><span id="learnInfo" style="flex:1 1 100%;color:var(--muted)"></span>
@@ -269,7 +269,7 @@ body.playing #toast{top:calc(var(--u)*26)}
 
 <div class="overlay hidden" id="browseOv">
   <div class="panel glass" style="height:86vh;max-width:calc(var(--u)*100)">
-    <h2 id="bTitle">Escolher pasta <small><kbd>↑</kbd><kbd>↓</kbd> navegar · <kbd>Enter</kbd> abrir/escolher · <kbd>⌫</kbd> voltar · <kbd>Esc</kbd> cancelar</small><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
+    <h2 id="bTitle">Escolher pasta <small><kbd>↑</kbd><kbd>↓</kbd> navegar · <kbd>Enter</kbd> abrir/escolher · <kbd>⌫</kbd> voltar · <kbd>Esc</kbd> cancelar</small><button class="xHelp" data-help="" aria-label="Ajuda" title="Ajuda (F1)">?</button><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
     <div class="bPath" id="bPath"></div>
     <ul class="bList" id="bList"></ul>
   </div>
@@ -290,7 +290,7 @@ body.playing #toast{top:calc(var(--u)*26)}
 
 <div class="overlay hidden" id="versOv">
   <div class="panel glass" style="max-width:calc(var(--u)*95)">
-    <h2>Trocar a versão <small><kbd>↑</kbd><kbd>↓</kbd> escolher · <kbd>Enter</kbd> tocar · <kbd>Esc</kbd> continuar a atual</small><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
+    <h2>Trocar a versão <small><kbd>↑</kbd><kbd>↓</kbd> escolher · <kbd>Enter</kbd> tocar · <kbd>Esc</kbd> continuar a atual</small><button class="xHelp" data-help="" aria-label="Ajuda" title="Ajuda (F1)">?</button><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
     <div class="sMeta"><span id="vCount">Procurando outras versões…</span><span id="vNow"></span></div>
     <ul class="results" id="vList"></ul>
     <div class="row" style="justify-content:flex-end"><button class="btn sec" id="vBack">Continuar a atual <kbd>Esc</kbd></button><button class="btn" id="vSkip" style="background:linear-gradient(90deg,#ff5a6e,#c2185b)">Nenhuma serve — próxima música <kbd>End</kbd></button></div>
@@ -306,9 +306,13 @@ body.playing #toast{top:calc(var(--u)*26)}
 
 <div class="overlay hidden" id="statsOv">
   <div class="panel glass" style="max-width:calc(var(--u)*90)">
-    <h2>Contadores <small><kbd>Z</kbd> zera o parcial · <kbd>Esc</kbd> fecha</small><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
+    <h2>🎉 Festa de hoje <small><kbd>Z</kbd> começa uma festa nova · <kbd>Esc</kbd> fecha</small><button class="xHelp" data-help="" aria-label="Ajuda" title="Ajuda (F1)">?</button><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
+    <div class="party" id="partyBox"></div>
     <div class="stats" id="statsBox"></div>
   </div>
+</div>
+<div class="helpLayer hidden" id="helpOv">
+  <div class="panel glass helpPanel"><iframe id="helpFrame" title="Ajuda"></iframe></div>
 </div>
 <div id="toast"></div>
 
@@ -328,13 +332,14 @@ const cmd = (c, arg) => api('/api/cmd', {cmd:c, arg});
 /* ---------- teclas (guardadas nesta TV) ---------- */
 const ACTIONS = [['confirm','Confirmar / tocar'],['clear','Limpar código'],['cancel','Cancelar / pular música'],['pause','Pausar'],
   ['next','Próxima música'],['restart','Reiniciar (2× rápido = anterior)'],['volUp','Volume +'],['volDown','Volume −'],['tomUp','Tom + (mais agudo)'],['tomDown','Tom − (mais grave)'],['dislike','Trocar versão do YouTube'],
-  ['search','Buscar por nome'],['favs','Abrir favoritos'],['fav','Favoritar a música atual'],['random','Música aleatória'],['stats','Contadores'],['setup','Configurações'],['fullscreen','Tela cheia'],['exit','Parar / voltar'],['quit','Fechar o karaokê']];
+  ['search','Buscar por nome'],['favs','Abrir favoritos'],['fav','Favoritar a música atual'],['random','Música aleatória'],['stats','Festa e contadores'],['help','Ajuda'],['setup','Configurações'],['fullscreen','Tela cheia'],['exit','Parar / voltar'],['quit','Fechar o karaokê']];
 // nenhuma letra é atalho: letras sempre começam a busca pelo nome
-const DEFKEYS = {next:'ARROWRIGHT',restart:'ARROWLEFT',confirm:'ENTER',clear:'DELETE',cancel:'END',pause:'SPACE',volUp:'PAGEUP',volDown:'PAGEDOWN',tomUp:'ARROWUP',tomDown:'ARROWDOWN',dislike:'F9',search:'F3',random:'F4',favs:'F6',fav:'F7',stats:'F10',setup:'F2',fullscreen:'F11',exit:'ESC',quit:'F12'};
+const DEFKEYS = {next:'ARROWRIGHT',restart:'ARROWLEFT',confirm:'ENTER',clear:'DELETE',cancel:'END',pause:'SPACE',volUp:'PAGEUP',volDown:'PAGEDOWN',tomUp:'ARROWUP',tomDown:'ARROWDOWN',dislike:'F9',search:'F3',random:'F5',favs:'F6',fav:'F7',stats:'F10',setup:'F2',help:'F1',fullscreen:'F11',exit:'ESC',quit:'F12'};
 const isLetter = k => /^\p{L}$/u.test(k || '');
 let KEYS = {...DEFKEYS}; try { Object.assign(KEYS, JSON.parse(localStorage.getItem('karaoke.keys') || '{}')); } catch {}
 for (const a in KEYS) if (isLetter(KEYS[a]) || !(a in DEFKEYS)) KEYS[a] = DEFKEYS[a]; // teclas antigas em letras voltam para o padrão novo
 for (const a in KEYS) if (Object.entries(KEYS).some(([b, k]) => b !== a && k && k === KEYS[a] && b < a)) KEYS[a] = '';
+if (KEYS.random === 'F4') KEYS.random = 'F5'; // F4 ficava no caminho do Alt+F4
 const saveKeys = () => { try { localStorage.setItem('karaoke.keys', JSON.stringify(KEYS)); } catch {} };
 const keyLabel = k => ({SPACE:'Espaço', ENTER:'Enter', ESC:'Esc', ARROWUP:'↑', ARROWDOWN:'↓', ARROWLEFT:'←', ARROWRIGHT:'→', BACKSPACE:'⌫', PAGEUP:'PgUp', PAGEDOWN:'PgDn', DELETE:'Del', END:'End', HOME:'Home', INSERT:'Ins'}[k] || k || '—');
 
@@ -381,7 +386,9 @@ function onState(m){
   if (m.videoFit && m.videoFit !== FIT) { FIT = m.videoFit; applyFit(); }
   if (LOADED_VER && m.version && m.version !== LOADED_VER) { location.reload(); return; }
   LOADED_VER = LOADED_VER || m.version;
+  const wasBusy = ST && (ST.current || ST.queue.length);
   const first = !ST; ST = m; $('#verTag').textContent = 'versão ' + m.version;
+  if (wasBusy && !m.current && !m.queue.length && !overlay && (m.stats?.party?.list?.length || 0) >= 3) setTimeout(() => { if (!ST.current && !ST.queue.length && !overlay) openStats(); }, 1500); // fim da fila: mostra a festa
   if (m.catV !== catV) { catV = m.catV; loadCatalog(); }
   if (m.filesV !== filesV) { filesV = m.filesV; loadFiles(); }
   if (first || $('#brandTitle').textContent !== m.title) { $('#brandTitle').textContent = m.title; document.title = m.title; }
@@ -666,8 +673,19 @@ document.addEventListener('click', e => { if (e.target.closest('[data-close]')) 
 document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !overlay && !$('#player').classList.contains('hidden') && !e.target.closest('.ctlBar')) showCtl(); });
 /* botão Voltar do Android: fecha o que estiver aberto; só pergunta se quer sair quando não há nada aberto */
 document.addEventListener('click', e => { if (e.target.closest('#sSrcBtn')) { src = src === 'catalogo' ? 'fav' : src === 'fav' ? 'pasta' : src === 'pasta' ? 'youtube' : 'catalogo'; ytQuery = ''; results = []; doSearch(); } }); // trocar a fonte da busca pelo toque
-window.androidBack = () => { if (overlay) { if (overlay === 'unlock') return false; closeOverlay(); return true; } if (codeBuf) { codeBuf = ''; renderCode(); return true; }
+window.androidBack = () => { if (HELP_OPEN) { closeHelp(); return true; } if (overlay) { if (overlay === 'unlock') return false; closeOverlay(); return true; } if (codeBuf) { codeBuf = ''; renderCode(); return true; }
   if ($('#ctlBar').classList.contains('show')) { $('#ctlBar').classList.remove('show'); return true; } return false; };
+/* ajuda: abre na parte que explica a tela atual */
+const HELPSEC = {search:'busca', stats:'festa', keypad:'inicio', vers:'tocando', browse:'config-musicas', quit:'config-sistema', favs:'favoritos', unlock:'problemas'};
+function helpSection(){ if (overlay === 'setup') return 'config-' + ($('#cfTabs .on')?.dataset.tab || 'geral'); if (overlay && HELPSEC[overlay]) return HELPSEC[overlay];
+  return ST?.current ? 'tocando' : 'inicio'; }
+let HELP_OPEN = false;
+function openHelp(sec){ sec = sec || helpSection(); HELP_OPEN = true; // abre por cima de qualquer tela, sem fechar o que estava aberto
+  $('#helpFrame').src = '/ajuda?tv=1#' + sec; $('#helpOv').classList.remove('hidden'); setTimeout(() => $('#helpFrame').focus(), 300); }
+function closeHelp(){ HELP_OPEN = false; $('#helpOv').classList.add('hidden'); $('#helpFrame').blur(); }
+$('#helpOv').addEventListener('click', e => { if (e.target.id === 'helpOv') closeHelp(); });
+window.addEventListener('message', e => { if (e.data === 'karaoke:closeHelp' && HELP_OPEN) closeHelp(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-help]'); if (!b) return; e.preventDefault(); e.stopPropagation(); unlock?.(); openHelp(b.dataset.help || helpSection()); }, true);
 function openOverlay(n){ closeOverlay(); overlay = n; $('#' + n + 'Ov').classList.remove('hidden'); }
 function closeOverlay(){ if (!overlay) return; $('#' + overlay + 'Ov').classList.add('hidden'); overlay = null; capture = null; document.activeElement?.blur?.(); }
 
@@ -880,10 +898,19 @@ $('#qYes').onclick = doQuit; $('#qNo').onclick = () => closeOverlay();
 $('#btnResetKeys').onclick = () => { KEYS = {...DEFKEYS}; saveKeys(); renderKeys(); toast('Teclas padrão restauradas', 'ok'); };
 
 function openStats(){
-  const c = ST.counts, s = ST.stats;
-  $('#statsBox').innerHTML = [[s.total, 'Músicas tocadas (geral)'], [s.partial, 'Músicas tocadas (parcial)'], [ST.queue.length, 'Na fila agora'],
-    [c.video, 'Vídeos na pasta'], [c.rps, 'Arquivos .rps (não tocam)'], [CAT.size, 'Músicas no catálogo']]
-    .map(([n, l]) => `<div class="stat"><b>${Number(n).toLocaleString('pt-BR')}</b><span>${l}</span></div>`).join('');
+  const c = ST.counts, s = ST.stats, P = s.party || {list: []}, L = P.list || [], n = x => Number(x).toLocaleString('pt-BR');
+  const by = new Map(), songs = new Map();
+  for (const x of L) { const k = x.by || 'Sem nome'; const o = by.get(k) || {n: 0, last: ''}; o.n++; o.last = x.t; by.set(k, o);
+    const sk = x.c || x.t; if (sk) { const o2 = songs.get(sk) || {n: 0, t: x.t, a: x.a}; o2.n++; songs.set(sk, o2); } }
+  const rank = [...by.entries()].sort((a, b) => b[1].n - a[1].n), medal = ['🥇', '🥈', '🥉'];
+  const top = [...songs.values()].sort((a, b) => b.n - a.n)[0];
+  const mins = L.length ? Math.max(1, Math.round((Date.now() - (P.start || L[0].at)) / 60000)) : 0;
+  const dur = mins >= 60 ? `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}` : `${mins} min`;
+  $('#partyBox').innerHTML = L.length ? `<div class="pRank">${rank.slice(0, 8).map(([name, o], i) => `<div class="pRow${i < 3 ? ' top' : ''}"><span class="pPos">${medal[i] || (i + 1) + 'º'}</span><b>${esc(name)}</b><small>${esc(o.last)}</small><span class="pN">${o.n} ${o.n === 1 ? 'música' : 'músicas'}</span></div>`).join('')}</div>
+    <div class="pFacts"><div><span>Músicas</span><b>${n(L.length)}</b></div><div><span>Cantores</span><b>${n(rank.length)}</b></div><div><span>Duração</span><b>${dur}</b></div>${top && top.n > 1 ? `<div class="wide"><span>Música da noite</span><b>${esc(top.t)}</b><small>${esc(top.a)} · ${top.n}×</small></div>` : ''}</div>`
+    : `<p class="pEmpty">A festa ainda não começou. Quando as músicas forem tocando, aparece aqui quem cantou mais.</p>`;
+  $('#statsBox').innerHTML = [[s.total, 'Músicas tocadas (sempre)'], [ST.queue.length, 'Na fila agora'], [CAT.size, 'Músicas no catálogo']]
+    .map(([v, l]) => `<div class="stat"><b>${n(v)}</b><span>${l}</span></div>`).join('');
   if (overlay !== 'stats') openOverlay('stats');
 }
 
@@ -894,6 +921,9 @@ function toggleFullscreen(){ if (document.fullscreenElement) document.exitFullsc
 document.addEventListener('pointerdown', unlock);
 document.addEventListener('keydown', async e => {
   const k = keyName(e), K = KEYS;
+  if (e.altKey || e.metaKey) return; // Alt+F4, Alt+Tab… ficam com o sistema
+  if (HELP_OPEN) { if (k === 'ESC' || k === K.help) { e.preventDefault(); closeHelp(); } return; }
+  if (k === K.help && k) { e.preventDefault(); openHelp(); return; }
   if (actx && actx.state !== 'running') { unlock(); if (k !== 'ESC') { e.preventDefault(); return; } }
   if (e.repeat && !['ARROWUP', 'ARROWDOWN'].includes(k) && k !== K.volUp && k !== K.volDown) { if (overlay !== 'search' && overlay !== 'setup') e.preventDefault(); return; }
 
@@ -927,7 +957,7 @@ document.addEventListener('keydown', async e => {
   if (overlay === 'quit') { e.preventDefault(); if (k === 'ENTER' || k === K.quit) doQuit(); else if (k === 'ESC') closeOverlay(); return; }
   if (overlay === 'setup') { if (k === 'ESC') { e.preventDefault(); closeOverlay(); } return; }
   if (overlay === 'stats') { e.preventDefault();
-    if (k === 'Z') { await cmd('zeroPartial'); toast('Contador parcial zerado', 'ok'); }
+    if (k === 'Z') { await cmd('zeroPartial'); toast('Festa nova começada', 'ok'); setTimeout(openStats, 300); }
     else if (k === 'ESC' || k === K.stats || k === K.confirm || k === K.exit) closeOverlay(); return; }
 
   const d = digitOf(e);
@@ -983,6 +1013,7 @@ function doAction(act){
     case 'favs': openSearch(); src = 'fav'; doSearch(); break;
     case 'random': api('/api/random', {}).then(r => { sfx(r.ok ? 'ok' : 'err'); toast(r.msg, r.ok ? 'ok' : 'err'); }); break;
     case 'stats': openStats(); break;
+    case 'help': openHelp(); break;
     case 'setup': openSetup(); break;
     case 'fullscreen': toggleFullscreen(); break;
     case 'quit': openOverlay('quit'); break;
@@ -999,14 +1030,14 @@ function renderHints(){
   const main = [[[['0–9', 'keypad']], 'Código', 'keypad'], [[[K.confirm, 'confirm']], 'Tocar', 'confirm'], [[[K.exit, 'exit']], 'Parar', 'exit'],
     [[[K.setup, 'setup']], 'Config.', 'setup'], [[[K.search, 'search']], 'Buscar', 'search'], [[[K.random, 'random']], 'Aleatória', 'random'],
     [[[K.favs, 'favs']], 'Favoritos', 'favs'], [[[K.fav, 'fav']], 'Favoritar', 'fav'], [[[K.dislike, 'dislike']], 'Trocar versão', 'dislike'],
-    [[[K.stats, 'stats']], 'Mais cantadas', 'stats'], [[[K.fullscreen, 'fullscreen']], 'Tela cheia', 'fullscreen'], [[[K.quit, 'quit']], 'Fechar', 'quit']]
+    [[[K.help, 'help']], 'Ajuda', 'help'], [[[K.stats, 'stats']], 'Festa', 'stats'], [[[K.fullscreen, 'fullscreen']], 'Tela cheia', 'fullscreen'], [[[K.quit, 'quit']], 'Fechar', 'quit']]
     .filter(([keys]) => keys.every(([k]) => k)).sort((a, b) => KEYRANK(a[0][0][0]) - KEYRANK(b[0][0][0]));
   const play = [[[[K.pause, 'pause']], 'Pausar', 'pause'], [[[K.restart, 'restart']], 'Reiniciar', 'restart'], [[[K.next, 'next']], 'Próxima', 'next'],
     [[[K.tomDown, 'tomDown'], [K.tomUp, 'tomUp']], 'Tom'], [[[K.volDown, 'volDown'], [K.volUp, 'volUp']], 'Volume'],
     [[[K.clear, 'clear']], 'Limpar código', 'clear'], [[[K.cancel, 'cancel']], 'Tirar última reserva', 'cancel']].filter(([keys]) => keys.every(([k]) => k));
   const item = ([keys, l, la]) => `<span class="hint"${la ? ` data-act="${la}"` : ''}>${keys.map(([k, a]) => `<kbd data-act="${a}">${keyLabel(k)}</kbd>`).join('')} ${l}</span>`;
   $('#hints').innerHTML = `<div class="hintRow"><b>Teclas</b>${main.map(item).join('')}</div><div class="hintRow"><b>Na música</b>${play.map(item).join('')}</div>`;
-  $('#quick').innerHTML = [['🔍', 'Buscar', 'search'], ['🎲', 'Aleatória', 'random'], ['⭐', 'Favoritos', 'favs'], ['📊', 'Ranking', 'stats']]
+  $('#quick').innerHTML = [['🔍', 'Buscar', 'search'], ['🎲', 'Aleatória', 'random'], ['⭐', 'Favoritos', 'favs'], ['🎉', 'Festa', 'stats']]
     .map(([i, l, a]) => `<button class="qTile" data-act="${a}"><span class="qi">${i}</span><span class="ql">${l}</span></button>`).join('');
 }
 function renderHomeStats(){

@@ -380,6 +380,8 @@ function startNext() {
   if (S.current) {
     S.current.startedAt = Date.now(); STATS.total++; STATS.partial++;
     if (S.current.code) { STATS.plays = STATS.plays || {}; STATS.plays[S.current.code] = (STATS.plays[S.current.code] || 0) + 1; } // mais cantadas
+    { const P = STATS.party = STATS.party || { start: Date.now(), list: [] }; // modo festa: quem cantou o quê nesta noite
+      P.list.push({ c: S.current.code || '', t: S.current.title || '', a: S.current.artist || '', by: String(S.current.by || '').trim(), at: Date.now() }); if (P.list.length > 600) P.list.shift(); }
     saveStats();
     if (CFG.resetTom) S.tom = 0;
   } else maybeStartIdle();
@@ -850,7 +852,7 @@ function command(cmd, arg) {
       for (const q of S.queue) if (!seen.has(q.id) && !removed.has(q.id)) next.push(q); // reservas feitas enquanto alguém organizava vão para o fim
       S.queue = next; break;
     }
-    case 'zeroPartial': STATS.partial = 0; saveStats(); break;
+    case 'zeroPartial': STATS.partial = 0; STATS.party = { start: Date.now(), list: [] }; saveStats(); break;
     default: return false;
   }
   broadcastState(); return true;
@@ -920,6 +922,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/' || p === '/tv') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(page('tv.html')); }
       { const m = /^\/sons\/(plateia-\d+\.mp3)$/.exec(p); if (m) { let b; try { b = page('sons/' + m[1]); } catch { res.writeHead(404); return res.end(); } // aplausos da plateia
         res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': b.length, 'Cache-Control': 'max-age=86400' }); return res.end(b); } }
+      if (p === '/ajuda' || p === '/ajuda/') { const b = page('ajuda.html'); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': b.length }); return res.end(b); }
       if (p === '/m' || p === '/m/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(page('m.html')); }
       if (p === '/api/catalog') {
         const gz = /gzip/.test(req.headers['accept-encoding'] || '');

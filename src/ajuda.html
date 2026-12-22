@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ajuda — Karaokê</title>
+<style>
+:root{--bg:#0b0a20;--panel:#12112b;--ink:#f4f3ff;--muted:#a9a6d6;--dim:#6f6ca3;--pink:#ff3d8b;--cyan:#3de0ff;--violet:#8a5cff;--ok:#3dffa8;--warn:#ffcf5a;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;font-size:17px;line-height:1.6}
+body.tv{background:transparent}
+.app{display:grid;grid-template-columns:290px minmax(0,1fr);height:100%}
+nav{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:rgba(0,0,0,.18)}
+.nhead{padding:22px 20px 12px;display:flex;align-items:center;gap:10px}
+.nhead b{font-size:20px}
+.nhead .logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,var(--pink),var(--violet));font-weight:800}
+.find{margin:0 16px 10px;position:relative}
+.find input{width:100%;font:inherit;font-size:15px;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:9px 12px 9px 34px;outline:none}
+.find input:focus{border-color:var(--cyan)}
+.find::before{content:"🔍";position:absolute;left:10px;top:8px;font-size:14px;opacity:.7}
+.toc{overflow-y:auto;padding:0 10px 20px;flex:1}
+.toc h4{margin:16px 10px 6px;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--pink);opacity:.9}
+.toc a{display:block;padding:7px 12px;border-radius:8px;color:var(--muted);text-decoration:none;font-size:15px}
+.toc a:hover{background:rgba(255,255,255,.05);color:var(--ink)}
+.toc a.on{background:rgba(61,224,255,.12);color:var(--ink);box-shadow:inset 3px 0 0 var(--cyan)}
+main{overflow-y:auto;padding:30px 48px 55vh;scroll-behavior:smooth;min-height:0;position:relative}
+.nhead .btn{margin-left:auto}
+.btn{font:inherit;font-size:14px;font-weight:600;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:10px;padding:7px 14px;cursor:pointer}
+.btn:hover{border-color:var(--cyan)}
+section{max-width:900px;padding-bottom:14px;margin-bottom:26px;border-bottom:1px solid var(--line)}
+section:last-of-type{border-bottom:0}
+h1{font-size:30px;margin:0 0 4px}
+h2{font-size:25px;margin:6px 0 4px;scroll-margin-top:70px}
+h3{font-size:18px;margin:22px 0 6px;color:var(--cyan)}
+.lead{color:var(--muted);margin:0 0 14px}
+p{margin:8px 0}
+ul,ol{margin:8px 0;padding-left:24px}
+li{margin:4px 0}
+kbd{font-family:inherit;font-size:.85em;font-weight:700;padding:1px 7px;border-radius:6px;border:1px solid var(--line);border-bottom-width:2px;background:rgba(255,255,255,.08);white-space:nowrap}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.9em;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:6px;padding:1px 6px;word-break:break-all}
+pre{font-family:Consolas,"Cascadia Mono",monospace;font-size:14px;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow-x:auto;line-height:1.5}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:15.5px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+td:first-child{white-space:nowrap}
+.tip,.warn,.note{border-radius:10px;padding:10px 14px;margin:12px 0;border:1px solid}
+.tip{background:rgba(61,255,168,.06);border-color:rgba(61,255,168,.35)}
+.warn{background:rgba(255,207,90,.07);border-color:rgba(255,207,90,.4)}
+.note{background:rgba(61,224,255,.06);border-color:rgba(61,224,255,.35)}
+.tip b:first-child,.warn b:first-child,.note b:first-child{margin-right:4px}
+.path{color:var(--cyan);font-weight:600}
+.hide{display:none!important}
+mark{background:rgba(255,61,139,.35);color:inherit;border-radius:3px}
+.empty{color:var(--muted);padding:30px 0}
+@media (max-width:760px){
+  html,body{font-size:16px}
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  nav,main{min-width:0}
+  .nhead{padding:12px 14px 8px}
+  .find{margin:0 14px 8px}
+  table{display:block;overflow-x:auto}
+  nav{border-right:0;border-bottom:1px solid var(--line)}
+  .toc{display:flex;overflow-x:auto;padding:0 10px 10px;gap:4px;flex:none}
+  .toc h4{display:none}
+  .toc a{white-space:nowrap;flex:none;background:rgba(255,255,255,.05)}
+  main{padding:18px 18px 60px}
+  td:first-child{white-space:normal}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav>
+    <div class="nhead"><span class="logo">?</span><b>Ajuda</b><button class="btn" id="closeBtn">Fechar <kbd>Esc</kbd></button></div>
+    <div class="find"><input id="q" type="search" placeholder="Procurar na ajuda…" autocomplete="off"></div>
+    <div class="toc" id="toc"></div>
+  </nav>
+  <main id="main">
+
+<section id="inicio" data-g="Primeiros passos" data-t="Como funciona">
+<h1>Como funciona</h1>
+<p class="lead">Um karaokê para a TV de casa, com controle pelo celular, vídeos do seu computador e do YouTube.</p>
+<ul>
+<li><b>O programa</b> roda num computador (Windows, Linux, Mac) ou num celular/TV Box Android. Ele guarda a fila, o catálogo e os vídeos.</li>
+<li><b>A tela da TV</b> é onde aparecem o vídeo, a letra e a fila — e de onde sai o som. Ela abre sozinha no computador do karaokê e também pode ser aberta em outro aparelho pela rede.</li>
+<li><b>O celular</b> é o controle remoto: cada pessoa escolhe e reserva as suas músicas pelo QR Code da tela.</li>
+</ul>
+<h3>Escolher uma música na TV</h3>
+<ol>
+<li><b>Pelo código:</b> digite os 5 números da música (estão no <span class="path">catálogo em PDF</span> e na busca) e aperte <kbd>Enter</kbd>. Se nada estiver tocando, ela começa; se estiver, vai para a fila.</li>
+<li><b>Pelo nome:</b> comece a digitar qualquer letra — a busca abre sozinha no topo da tela. Use <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>Enter</kbd>.</li>
+<li><b>Pelos atalhos</b> da tela inicial: 🔍 Buscar, 🎲 Aleatória, ⭐ Favoritos e 🎉 Festa (clique com o mouse ou toque na tela).</li>
+</ol>
+<div class="tip"><b>Dica:</b> o jeito mais prático numa festa é cada um usar o próprio celular — aponte a câmera para o QR Code da tela.</div>
+<h3>O que aparece na tela inicial</h3>
+<ul>
+<li><b>Topo:</b> avisos (por exemplo, quando ainda não há pasta de vídeos), o botão <b>?</b> desta ajuda e o relógio.</li>
+<li><b>Painel do código:</b> os 5 números, a música encontrada, os atalhos e os números do catálogo (quantas músicas existem, quantas têm vídeo na pasta e quantas estão prontas no YouTube).</li>
+<li><b>Fila de reservas</b> e o <b>QR Code</b> para o celular.</li>
+<li><b>Rodapé:</b> todas as teclas, em ordem. Clicar numa delas também funciona.</li>
+</ul>
+</section>
+
+<section id="celular" data-g="Primeiros passos" data-t="Controle pelo celular">
+<h2>Controle pelo celular</h2>
+<p class="lead">Não precisa instalar nada: o controle abre no navegador do celular.</p>
+<ol>
+<li>Conecte o celular no <b>mesmo Wi-Fi</b> do karaokê.</li>
+<li>Aponte a câmera para o <b>QR Code</b> da TV (ou digite o endereço que aparece embaixo dele).</li>
+<li>Escreva <b>Seu nome</b> no topo — é ele que aparece na fila, nos favoritos e no ranking da festa.</li>
+</ol>
+<h3>As abas do celular</h3>
+<table>
+<tr><th>Aba</th><th>Para que serve</th></tr>
+<tr><td>🔢 Código</td><td>Teclado numérico para reservar pelo código, como no karaokê tradicional.</td></tr>
+<tr><td>🔍 Buscar</td><td>Procura por nome da música, artista ou começo da letra. <b>Só as que tocam</b> esconde as que não têm vídeo nem versão do YouTube. <b>🎲 Aleatória</b> sorteia uma.</td></tr>
+<tr><td>🧭 Explorar</td><td>Navegar por <b>ritmo</b> (Sertanejo, Rock, Pagode, Infantil…), por <b>época</b> (anos 60 a 2020), Lançamentos, Mais cantadas e Favoritos da galera. Toque no artista para ver as músicas dele.</td></tr>
+<tr><td>⭐ Favoritos</td><td>A sua lista. Toque na estrela de qualquer música para guardar. A lista fica salva pelo seu nome.</td></tr>
+<tr><td>▶️ YouTube</td><td>Procura direto no YouTube ou cola um link de vídeo para reservar.</td></tr>
+<tr><td>📋 Fila</td><td>Mostra a fila. <b>↕ Organizar fila</b> permite mudar a ordem (com senha, se houver).</td></tr>
+</table>
+<ul>
+<li><b>🎧 Prévia:</b> ouve um trecho da música no próprio celular antes de reservar.</li>
+<li><b>Volume e tom:</b> os botões no topo controlam o que está tocando na TV.</li>
+<li><b>🔒 Senha:</b> se a TV tiver senha, pular, parar, mudar volume e mexer na fila pedem a senha uma vez. Reservar músicas nunca pede senha.</li>
+</ul>
+</section>
+
+<section id="busca" data-g="Usando" data-t="Busca na TV">
+<h2>Busca na TV</h2>
+<p>Comece a digitar o nome da música, do artista ou um pedaço da letra — ou aperte <kbd>F3</kbd>. Nenhuma letra é atalho: todas servem para buscar.</p>
+<table>
+<tr><th>Tecla</th><th>O que faz</th></tr>
+<tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Escolhe o resultado</td></tr>
+<tr><td><kbd>Enter</kbd></td><td>Toca ou reserva a escolhida</td></tr>
+<tr><td><kbd>Tab</kbd></td><td>Troca a fonte: <b>Catálogo inteiro</b> → <b>Favoritos</b> → <b>Só com vídeo</b> → <b>YouTube</b></td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Fecha a busca</td></tr>
+</table>
+<ul>
+<li>Cada resultado mostra de onde vai tocar: <b>vídeo</b> (está na sua pasta), <b>YouTube</b> (versão karaokê já conhecida) ou <b>sem vídeo</b>.</li>
+<li>Se não achar no catálogo, a busca procura sozinha no <b>YouTube</b> (precisa da chave do YouTube).</li>
+<li><b>Colar um link</b> do YouTube (<kbd>Ctrl</kbd>+<kbd>V</kbd>) na busca reserva aquele vídeo.</li>
+<li>A estrela ☆ ao lado de cada resultado guarda a música nos favoritos desta TV.</li>
+</ul>
+</section>
+
+<section id="fila" data-g="Usando" data-t="Fila e reservas">
+<h2>Fila e reservas</h2>
+<ul>
+<li>As músicas reservadas entram na fila, na ordem em que chegaram — ou intercaladas, com a <b>fila justa</b> (abaixo).</li>
+<li>Entre uma música e outra há um <b>intervalo</b> (30 s por padrão) mostrando quem canta a seguir. <kbd>Enter</kbd> começa antes da hora.</li>
+<li><kbd>End</kbd> tira a <b>última</b> música reservada. Pelo celular dá para tirar ou reordenar qualquer uma.</li>
+</ul>
+<h3>Fila justa</h3>
+<p>Com ela ligada (<span class="path">F2 → Geral</span>), quem reservou várias seguidas não passa na frente dos outros: o programa intercala os cantores — uma de cada um, depois a segunda de cada um, e assim por diante. Funciona pelo <b>nome</b> escrito no celular.</p>
+</section>
+
+<section id="tocando" data-g="Usando" data-t="Durante a música">
+<h2>Durante a música</h2>
+<table>
+<tr><th>Tecla</th><th>O que faz</th></tr>
+<tr><td><kbd>Espaço</kbd></td><td>Pausa / continua</td></tr>
+<tr><td><kbd>←</kbd></td><td>Volta ao começo (duas vezes rápido: música anterior)</td></tr>
+<tr><td><kbd>→</kbd></td><td>Pula para a próxima</td></tr>
+<tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Tom mais agudo / mais grave (meio tom por vez)</td></tr>
+<tr><td><kbd>PgUp</kbd> <kbd>PgDn</kbd></td><td>Volume</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Para a música</td></tr>
+<tr><td><kbd>F7</kbd></td><td>Favorita a música que está tocando</td></tr>
+<tr><td><kbd>F9</kbd></td><td>Trocar versão (só para músicas do YouTube)</td></tr>
+</table>
+<h3>Barra do mouse</h3>
+<p>Mexa o mouse (ou toque na tela) para mostrar a barra no topo com os mesmos comandos. Ela some sozinha depois de alguns segundos.</p>
+<h3>Trocar versão (vídeo ruim do YouTube)</h3>
+<p>Se a versão do YouTube estiver ruim (sem letra, som baixo, cortada), aperte <kbd>F9</kbd> ou 👎. Aparecem outras versões: escolha uma e ela começa na hora. A ruim nunca mais é usada, e a escolha vale para todos. Opções: <b>Continuar a atual</b> ou <b>Nenhuma serve — próxima</b>.</p>
+<h3>Tom</h3>
+<p>O tom muda sem alterar a velocidade. Com <span class="path">F2 → Geral → Voltar o tom ao normal a cada música</span>, cada música começa no tom original.</p>
+<h3>Aplausos</h3>
+<p>No fim de cada música toca uma gravação curta de plateia, sorteada. Para desligar: <span class="path">F2 → Geral → Aplausos da plateia</span>.</p>
+</section>
+
+<section id="favoritos" data-g="Usando" data-t="Favoritos">
+<h2>Favoritos</h2>
+<ul>
+<li><b>No celular:</b> toque na estrela ☆ de qualquer música. A lista é guardada pelo <b>nome</b> escrito no topo — usando o mesmo nome em outro celular, a lista vem junto.</li>
+<li><b>Na TV:</b> <kbd>F7</kbd> favorita a música atual; <kbd>F6</kbd> abre os favoritos; na busca, a estrela ao lado de cada música.</li>
+<li>A TV tem a sua própria lista, com o nome definido em <span class="path">F2 → Geral → Nome para os favoritos desta TV</span>. Usando no celular o mesmo nome da TV, as duas listas ficam iguais.</li>
+</ul>
+</section>
+
+<section id="festa" data-g="Usando" data-t="Modo festa">
+<h2>🎉 Modo festa</h2>
+<p>Aperte <kbd>F10</kbd> (ou o atalho 🎉 Festa) para ver o resumo da noite:</p>
+<ul>
+<li><b>Ranking</b> de quem cantou mais, com medalhas para os três primeiros e a última música de cada um;</li>
+<li>quantas músicas tocaram, quantos cantores e quanto tempo de festa;</li>
+<li>a <b>música da noite</b> — a que mais se repetiu.</li>
+</ul>
+<p>O resumo aparece <b>sozinho</b> quando a fila acaba (a partir de 3 músicas cantadas). Para começar uma festa nova, aperte <kbd>Z</kbd> com o resumo aberto.</p>
+<div class="note"><b>Importante:</b> o ranking usa o <b>nome</b> escrito no celular. Músicas reservadas na TV ou sem nome aparecem como “Sem nome”.</div>
+</section>
+
+<section id="teclas" data-g="Usando" data-t="Todas as teclas">
+<h2>Todas as teclas</h2>
+<table>
+<tr><th>Tecla</th><th>Função</th></tr>
+<tr><td><kbd>Esc</kbd></td><td>Parar / voltar / fechar janelas</td></tr>
+<tr><td><kbd>0</kbd>–<kbd>9</kbd></td><td>Código da música</td></tr>
+<tr><td><kbd>Enter</kbd></td><td>Tocar ou reservar; começar a próxima antes do fim do intervalo</td></tr>
+<tr><td><kbd>F1</kbd></td><td>Esta ajuda</td></tr>
+<tr><td><kbd>F2</kbd></td><td>Configurações</td></tr>
+<tr><td><kbd>F3</kbd></td><td>Buscar por nome</td></tr>
+<tr><td><kbd>F5</kbd></td><td>Música aleatória</td></tr>
+<tr><td><kbd>F6</kbd></td><td>Favoritos</td></tr>
+<tr><td><kbd>F7</kbd></td><td>Favoritar a música atual</td></tr>
+<tr><td><kbd>F9</kbd></td><td>Trocar versão do YouTube</td></tr>
+<tr><td><kbd>F10</kbd></td><td>Festa e contadores</td></tr>
+<tr><td><kbd>F11</kbd></td><td>Tela cheia</td></tr>
+<tr><td><kbd>F12</kbd></td><td>Fechar o karaokê</td></tr>
+<tr><td><kbd>Espaço</kbd></td><td>Pausar</td></tr>
+<tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Reiniciar / próxima</td></tr>
+<tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Tom</td></tr>
+<tr><td><kbd>PgUp</kbd> <kbd>PgDn</kbd></td><td>Volume</td></tr>
+<tr><td><kbd>Del</kbd></td><td>Limpar o código digitado</td></tr>
+<tr><td><kbd>End</kbd></td><td>Tirar a última reserva</td></tr>
+<tr><td><kbd>Backspace</kbd></td><td>Apagar o último número</td></tr>
+<tr><td><kbd>+</kbd> <kbd>−</kbd></td><td>Também mudam o tom</td></tr>
+</table>
+<p>Combinações com <kbd>Alt</kbd> (como <kbd>Alt</kbd>+<kbd>F4</kbd> para fechar a janela) continuam funcionando normalmente.</p>
+<p>Para trocar qualquer tecla: <span class="path">F2 → Teclas</span>, clique na ação e aperte a tecla nova. As letras não podem ser usadas (ficam livres para a busca), nem os números.</p>
+</section>
+
+<section id="config-geral" data-g="Configurações (F2)" data-t="Geral">
+<h2>Configurações — Geral</h2>
+<p>Abra com <kbd>F2</kbd>. As mudanças só valem depois de clicar em <b>Salvar</b>, no rodapé. <kbd>Esc</kbd> fecha sem salvar.</p>
+<table>
+<tr><th>Opção</th><th>O que faz</th></tr>
+<tr><td>Nome na tela</td><td>O título que aparece no topo (padrão “Karaokê”).</td></tr>
+<tr><td>Nome para os favoritos desta TV</td><td>Nome da lista de favoritos da TV. Use o mesmo no celular para compartilhar a lista.</td></tr>
+<tr><td>Senha</td><td>Protege os comandos pelo celular (pular, parar, volume, fila, desligar) e as configurações abertas por outro computador. Reservar nunca pede senha. Vazio = sem senha.</td></tr>
+<tr><td>Intervalo entre músicas</td><td>Segundos mostrando quem canta a seguir. 0 = emenda direto.</td></tr>
+<tr><td>Volume inicial</td><td>Volume com que o karaokê começa.</td></tr>
+<tr><td>Fila justa</td><td>Intercala os cantores (veja <a href="#fila">Fila e reservas</a>).</td></tr>
+<tr><td>Voltar o tom ao normal</td><td>Cada música começa no tom original.</td></tr>
+<tr><td>Aplausos da plateia</td><td>Gravação de plateia no fim de cada música.</td></tr>
+</table>
+</section>
+
+<section id="config-musicas" data-g="Configurações (F2)" data-t="Músicas e pastas">
+<h2>Configurações — Músicas</h2>
+<h3>Pastas dos vídeos</h3>
+<p>Os vídeos (MP4 e outros) precisam ter o <b>código da música no nome do arquivo</b> — por exemplo <code>01234 - Artista - Música.mp4</code>. Pode ter várias pastas; as subpastas também são lidas.</p>
+<ul>
+<li><b>+ Pasta deste computador:</b> navegue até a pasta e confirme.</li>
+<li><b>+ Pasta da rede:</b> usa uma pasta compartilhada de outro computador (passo a passo abaixo).</li>
+<li><b>Ler as pastas de novo:</b> depois de copiar vídeos novos. Ele também relê sozinho de tempos em tempos.</li>
+</ul>
+<h3>Pasta da rede — passo a passo</h3>
+<p><b>No computador que tem os vídeos (Windows):</b></p>
+<ol>
+<li>Botão direito na pasta → <b>Propriedades</b> → aba <b>Compartilhamento</b> → <b>Compartilhamento Avançado</b>.</li>
+<li>Marque <b>Compartilhar esta pasta</b>, dê um nome simples (ex.: <code>Karaoke</code>) → <b>Permissões</b> → <b>Todos: Leitura</b> → OK.</li>
+<li>Descubra o IP do computador: no <b>cmd</b>, rode <code>ipconfig</code> e anote o <b>Endereço IPv4</b> (ex.: 192.168.1.34). Vale fixar esse IP no roteador.</li>
+<li>Use um usuário do Windows com senha. Para criar um só para isso, no cmd <b>como administrador</b>: <code>net user karaoke UmaSenha /add</code></li>
+<li>Confira se a rede do Windows está como <b>Privada</b> (Configurações → Rede e Internet).</li>
+</ol>
+<p><b>No karaokê:</b> <span class="path">F2 → Músicas → + Pasta da rede</span>, preencha <code>\\192.168.1.34\Karaoke</code>, usuário e senha → <b>Conectar</b> → <b>Salvar</b>. A pasta é reconectada sozinha toda vez que o karaokê liga.</p>
+<div class="warn"><b>Se der erro:</b>
+<ul>
+<li><b>“recusou o usuário ou a senha”:</b> tente o usuário como <code>NOMEDOPC\karaoke</code>. Se a pasta estiver dentro de <code>C:\Users\…</code>, dê permissão de leitura ao usuário na aba <b>Segurança</b> da pasta.</li>
+<li><b>“não respondeu”:</b> o computador está desligado, com outro IP ou com a rede como Pública.</li>
+<li><b>“não existe a pasta compartilhada”:</b> confira o nome do compartilhamento.</li>
+</ul></div>
+<p>O computador com os vídeos precisa estar <b>ligado</b> para eles tocarem. Sem ele, o karaokê continua funcionando com o YouTube.</p>
+<h3>Vídeos no Google Drive</h3>
+<p>No Windows, instale o <b>Google Drive para computador</b> e escolha a pasta em <code>G:\Meu Drive</code> com <b>+ Pasta deste computador</b> — os vídeos são baixados só na hora de tocar. Para uma pasta compartilhada com você: no site do Drive, botão direito → <b>Organizar → Adicionar atalho ao Drive</b>. No Linux, use o <b>rclone</b> para montar o Drive como pasta.</p>
+<h3>Catálogo</h3>
+<ul>
+<li><b>Catálogo do programa:</b> mais de 37 mil músicas, atualizado sozinho. Deixe ligado.</li>
+<li><b>Tocar a versão karaokê do YouTube</b> para as músicas sem vídeo na pasta (precisa da chave do YouTube).</li>
+<li><b>Catálogo próprio (.ini):</b> opcional; se você tiver um catálogo seu, ele tem prioridade.</li>
+</ul>
+</section>
+
+<section id="config-tela" data-g="Configurações (F2)" data-t="Tela e som">
+<h2>Configurações — Tela e som</h2>
+<table>
+<tr><th>Opção</th><th>O que faz</th></tr>
+<tr><td>Onde o som sai</td><td><b>Em todas as telas abertas</b> (padrão) ou <b>só no computador onde o karaokê está instalado</b> — as outras telas abertas pela rede mostram só a imagem.</td></tr>
+<tr><td>Tocar o som nesta tela</td><td>Exceção só para o navegador onde você marcar/desmarcar. Ex.: duas TVs mostrando a mesma coisa, só uma com som.</td></tr>
+<tr><td>Formato da tela</td><td>Automático, 16:9, 4:3 ou 21:9. O 16:9 num monitor ultra-wide simula como fica numa TV. Muda na hora.</td></tr>
+<tr><td>Vídeos antigos (4:3)</td><td>Com faixas pretas, esticado ou com zoom (corta um pouco em cima e embaixo).</td></tr>
+<tr><td>Atraso do som</td><td>Em milissegundos, para alinhar som e imagem quando a tela é espelhada sem fio ou o som vai para uma caixa Bluetooth.</td></tr>
+<tr><td>Computador da casa (Android)</td><td>No app Android: endereço do karaokê do PC, para tocar os vídeos dele pela rede. Normalmente ele acha sozinho.</td></tr>
+</table>
+<div class="note"><b>Onde o som sai?</b> Sempre no aparelho em que a tela do karaokê está aberta — nunca no servidor sozinho. Se o som está no lugar errado, confira também a saída de áudio escolhida no Windows (ícone de volume).</div>
+</section>
+
+<section id="config-youtube" data-g="Configurações (F2)" data-t="YouTube">
+<h2>Configurações — YouTube</h2>
+<h3>Chave da API do YouTube (gratuita)</h3>
+<p>Necessária para buscar no YouTube e tocar músicas que não estão na sua pasta. As versões que outros já encontraram tocam mesmo sem chave.</p>
+<ol>
+<li>Entre em <code>console.cloud.google.com</code> com uma conta Google.</li>
+<li>No topo, <b>Selecionar projeto → Novo projeto</b>, dê um nome (ex.: Karaoke) e crie.</li>
+<li>Menu ☰ → <b>APIs e serviços → Biblioteca</b> → procure <b>YouTube Data API v3</b> → <b>Ativar</b>.</li>
+<li><b>APIs e serviços → Credenciais → Criar credenciais → Chave de API</b>.</li>
+<li>Copie a chave (começa com <code>AIza</code>) e cole em <span class="path">F2 → YouTube → Chave da API</span> → <b>Salvar</b>.</li>
+</ol>
+<p>A cota gratuita dá cerca de <b>100 buscas por dia</b> e zera às 04h (março–novembro) ou 05h (novembro–março), horário de Brasília. Tocar uma versão já conhecida não gasta cota.</p>
+<h3>Aprender sozinho</h3>
+<p>Todo dia, no horário escolhido, o karaokê usa a sobra da cota para descobrir as versões do YouTube das músicas que não têm vídeo na pasta — assim elas já estão prontas na hora da festa. Ele sempre guarda <b>20 buscas de reserva</b>.</p>
+<ul>
+<li>Escolha um horário em que o computador esteja <b>ligado</b>: 03:00 num servidor, 23:30 num PC.</li>
+<li>No Windows, <b>Agendar no Windows</b> faz rodar mesmo com o programa fechado.</li>
+<li>Deixe ligado em <b>um só computador</b> — todos que usam a mesma chave dividem a mesma cota.</li>
+<li>Se uma pasta da rede estiver fora do ar, ele não aprende (para não gastar cota à toa) e tenta de novo a cada hora.</li>
+<li>O mesmo computador também consulta, em segundo plano, o <b>ano de cada música</b> (para as épocas do Explorar).</li>
+</ul>
+<h3>Compartilhar com todos</h3>
+<p>O que for aprendido é enviado ao projeto no GitHub e chega a todos os karaokês (PC, notebook, Android). Para isso o computador que aprende precisa do <b>token do GitHub</b> do dono do projeto:</p>
+<ol>
+<li>No GitHub: foto → <b>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</b>.</li>
+<li><b>Resource owner:</b> a organização do projeto; <b>Repository access:</b> só o repositório do karaokê; <b>Permissions → Contents: Read and write</b>.</li>
+<li>Copie o token (<code>github_pat_…</code>), cole em <span class="path">F2 → YouTube → Token do GitHub</span> → <b>Salvar</b> → <b>Compartilhar agora</b>.</li>
+</ol>
+<p><b>Desfazer “não gostei”</b> volta a liberar as versões que foram marcadas como ruins.</p>
+</section>
+
+<section id="config-teclas" data-g="Configurações (F2)" data-t="Teclas">
+<h2>Configurações — Teclas</h2>
+<p>Clique numa ação e aperte a tecla nova. Se a tecla já era de outra ação, a outra fica sem tecla. <b>Restaurar teclas padrão</b> volta tudo como era. As teclas valem só para esta TV (este navegador). Veja a lista em <a href="#teclas">Todas as teclas</a>.</p>
+</section>
+
+<section id="config-sistema" data-g="Configurações (F2)" data-t="Sistema e atualização">
+<h2>Configurações — Sistema</h2>
+<ul>
+<li><b>Atualizar automaticamente:</b> o programa procura versões novas sozinho e se atualiza quando nada está tocando, no Windows e no Linux. <b>Procurar atualização</b> verifica na hora.</li>
+<li><b>Tela cheia:</b> também com <kbd>F11</kbd>.</li>
+<li><b>Fechar o karaokê:</b> fecha a tela e o programa (<kbd>F12</kbd>). Com senha, dá para desligar também pelo celular.</li>
+</ul>
+<p>No Mac, as versões novas são baixadas manualmente da página de downloads.</p>
+</section>
+
+<section id="servidor" data-g="Instalação" data-t="Servidor em casa (Linux)">
+<h2>Servidor em casa (Linux)</h2>
+<p>O karaokê pode ficar num computador Linux ligado 24 horas (sem tela). A TV e os celulares acessam pelo IP dele, por exemplo <code>http://192.168.1.54:8080/</code>.</p>
+<pre>sudo apt install -y curl cifs-utils
+sudo mkdir -p /opt/karaoke &amp;&amp; cd /opt/karaoke
+URL=$(curl -s https://api.github.com/repos/desde1981/karaoke-app/releases/latest | grep -o 'https://[^"]*Linux.tar.gz')
+curl -L "$URL" | sudo tar xz &amp;&amp; sudo chmod +x Karaoke
+echo '{ "openBrowser": false }' | sudo tee karaoke-config.json</pre>
+<p>Depois crie o serviço <code>/etc/systemd/system/karaoke.service</code> (com <code>WorkingDirectory=/opt/karaoke</code>, <code>ExecStart=/opt/karaoke/Karaoke</code> e <code>Restart=always</code>) e ative com <code>sudo systemctl enable --now karaoke</code>. A partir daí ele liga sozinho e se atualiza sozinho.</p>
+<ul>
+<li>As configurações (<kbd>F2</kbd>) abrem de qualquer computador da rede de casa, pedindo a senha se houver.</li>
+<li>Acerte o fuso: <code>sudo timedatectl set-timezone America/Sao_Paulo</code>.</li>
+<li>Ver o que ele está fazendo: <code>journalctl -u karaoke -f</code>.</li>
+</ul>
+</section>
+
+<section id="android" data-g="Instalação" data-t="App Android">
+<h2>App Android</h2>
+<ul>
+<li>Funciona em celular, tablet e TV Box. Toca o <b>YouTube</b> e também os <b>vídeos do PC de casa</b> pela rede (ele acha o PC sozinho).</li>
+<li>Instale pelo arquivo <code>Karaoke-Android.apk</code> da página de downloads (ou pelo QR Code da página do projeto). O Android vai pedir permissão para instalar apps de fora da loja.</li>
+<li>Toque na tela para mostrar a barra de comandos; as listas rolam com o dedo; ✕ fecha as janelas.</li>
+<li>O botão <b>Voltar</b> fecha o que estiver aberto; apertado duas vezes sem nada aberto, sai do app.</li>
+<li>Som atrasado em caixa Bluetooth: ajuste o <span class="path">Atraso do som</span> em Tela e som.</li>
+</ul>
+</section>
+
+<section id="problemas" data-g="Ajuda" data-t="Solução de problemas">
+<h2>Solução de problemas</h2>
+<h3>Não sai som</h3>
+<ul>
+<li>Clique ou toque uma vez na tela — os navegadores só liberam o som depois de uma interação.</li>
+<li>Confira <span class="path">F2 → Tela e som → Tocar o som nesta tela</span> e <b>Onde o som sai</b>.</li>
+<li>Confira a saída de áudio do Windows (ícone de volume → dispositivo de saída).</li>
+</ul>
+<h3>A música não tem vídeo</h3>
+<ul>
+<li>Confira se a pasta está em <span class="path">F2 → Músicas</span> e clique em <b>Ler as pastas de novo</b>.</li>
+<li>O nome do arquivo precisa começar com o código da música.</li>
+<li>Vídeos em formato protegido de outros programas de karaokê não tocam; ligue a opção do YouTube para tocar a versão de lá.</li>
+</ul>
+<h3>O YouTube não encontra nada</h3>
+<ul>
+<li>Confira a chave em <span class="path">F2 → YouTube</span>.</li>
+<li>A cota do dia pode ter acabado — ela zera de madrugada.</li>
+</ul>
+<h3>O celular não abre o QR Code</h3>
+<ul>
+<li>O celular precisa estar no <b>mesmo Wi-Fi</b> (não na rede de visitantes).</li>
+<li>No Windows, permita o karaokê no firewall quando ele perguntar (redes privadas).</li>
+</ul>
+<h3>A pasta da rede não conecta</h3>
+<p>Veja os erros mais comuns em <a href="#config-musicas">Músicas e pastas</a>.</p>
+<h3>As configurações não abrem em outro computador</h3>
+<p>Só abrem pela rede de casa. Se houver senha, ela é pedida ao apertar <kbd>F2</kbd>.</p>
+</section>
+
+<section id="sobre" data-g="Ajuda" data-t="Sobre">
+<h2>Sobre</h2>
+<p>Programa feito para uso pessoal, sem fins comerciais, distribuído sem garantia. Use apenas vídeos e catálogos que você tem direito de usar.</p>
+<p>Sons de plateia: gravações de uso livre (créditos no arquivo <code>src/sons/CREDITOS.txt</code> do projeto). Anos das músicas: base pública de músicas MusicBrainz.</p>
+</section>
+
+    <p class="empty hide" id="none">Nada encontrado. Tente outra palavra.</p>
+  </main>
+</div>
+<script>
+'use strict';
+const IN_TV = /[?&]tv=1/.test(location.search) && window.parent !== window;
+if (IN_TV) document.body.classList.add('tv');
+const close = () => { if (IN_TV) parent.postMessage('karaoke:closeHelp', '*'); else if (history.length > 1) history.back(); else window.close(); };
+document.getElementById('closeBtn').onclick = close;
+if (!IN_TV && window.opener == null && history.length <= 1) document.getElementById('closeBtn').classList.add('hide');
+document.addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'F1') { e.preventDefault(); close(); } });
+const secs = [...document.querySelectorAll('section')], toc = document.getElementById('toc'), main = document.getElementById('main');
+let g = '', html = '';
+for (const s of secs) { if (s.dataset.g !== g) { g = s.dataset.g; html += `<h4>${g}</h4>`; } html += `<a href="#${s.id}" data-id="${s.id}">${s.dataset.t}</a>`; }
+toc.innerHTML = html;
+const links = [...toc.querySelectorAll('a')];
+function mark(id){ for (const a of links) a.classList.toggle('on', a.dataset.id === id); const a = links.find(x => x.dataset.id === id); a?.scrollIntoView({block:'nearest'}); }
+function go(id, smooth){ const s = document.getElementById(id); if (!s) return; main.scrollTo({top: s.offsetTop - 24, behavior: smooth ? 'smooth' : 'auto'}); mark(id); }
+toc.addEventListener('click', e => { const a = e.target.closest('a[data-id]'); if (!a) return; e.preventDefault(); history.replaceState(null, '', '#' + a.dataset.id); go(a.dataset.id, true); });
+main.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; e.preventDefault(); go(a.getAttribute('href').slice(1), true); });
+main.addEventListener('scroll', () => { let cur = secs[0].id; for (const s of secs) if (!s.classList.contains('hide') && s.offsetTop - 60 <= main.scrollTop) cur = s.id; mark(cur); }, {passive:true});
+// procurar na ajuda
+const q = document.getElementById('q'), base = new Map(secs.map(s => [s, s.innerHTML]));
+const fold = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+q.addEventListener('input', () => { const w = fold(q.value.trim()); let n = 0;
+  for (const s of secs) { s.innerHTML = base.get(s); const hit = !w || fold(s.textContent).includes(w); s.classList.toggle('hide', !hit); if (hit) n++;
+    if (w && hit) { const walk = document.createTreeWalker(s, NodeFilter.SHOW_TEXT); const nodes = []; while (walk.nextNode()) nodes.push(walk.currentNode);
+      for (const t of nodes) { const f = fold(t.data), i = f.indexOf(w); if (i < 0) continue; const r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + w.length); const m = document.createElement('mark'); r.surroundContents(m); } } }
+  for (const a of links) a.classList.toggle('hide', document.getElementById(a.dataset.id).classList.contains('hide'));
+  document.getElementById('none').classList.toggle('hide', n > 0); main.scrollTop = 0; });
+const start = (location.hash || '#inicio').slice(1);
+requestAnimationFrame(() => go(document.getElementById(start) ? start : 'inicio'));
+window.addEventListener('hashchange', () => go(location.hash.slice(1)));
+</script>
+</body>
+</html>
