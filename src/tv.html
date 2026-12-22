@@ -450,10 +450,13 @@ async function loadFiles(){ const d = await (await fetch('/api/files')).json(); 
 
 /* ---------- estado vindo do servidor ---------- */
 let ST = null;
+let lostT = 0;
 function connect(){
   const es = new EventSource('/api/events?tv=1');
-  es.onopen = () => $('#offline').classList.add('hidden');
-  es.onerror = () => $('#offline').classList.remove('hidden');
+  es.onopen = () => { $('#offline').classList.add('hidden'); clearTimeout(lostT); lostT = 0; };
+  es.onerror = () => { $('#offline').classList.remove('hidden');
+    // esta TV é só a tela do karaokê da casa e ele sumiu (desligado/fora da rede): depois de 15 s volta a usar o próprio aparelho
+    if (!IS_HERE && window.KaraokeAndroid && KaraokeAndroid.goLocal && !lostT) lostT = setTimeout(() => KaraokeAndroid.goLocal(), 15000); };
   es.onmessage = ev => { const m = JSON.parse(ev.data);
     if (m.type === 'state') onState(m);
     else if (m.type === 'toast') toast(m.msg, m.kind);

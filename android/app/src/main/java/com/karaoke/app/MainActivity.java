@@ -22,6 +22,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -78,6 +79,11 @@ public class MainActivity extends Activity {
                 if (h.matches("^(10\\.|192\\.168\\.|172\\.(1[6-9]|2\\d|3[01])\\.).*")) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) {}
                 return true;
+            }
+            @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                // o karaokê da casa não respondeu (computador desligado ou fora da rede): volta a usar este aparelho sozinho
+                if (r.isForMainFrame() && r.getUrl().getHost() != null && !"127.0.0.1".equals(r.getUrl().getHost()))
+                    ui.postDelayed(() -> web.loadUrl("http://127.0.0.1:" + PORT + "/?sozinho=1&perdeu=1"), 1500);
             }
         });
         web.loadData("<html><body style='background:#0b0820;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0'><div style='text-align:center'><div style='font-size:42px;font-weight:800'>🎤 Karaokê</div><div style='opacity:.7;margin-top:12px'>Iniciando…</div></div></body></html>", "text/html; charset=utf-8", "UTF-8");

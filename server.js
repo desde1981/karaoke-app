@@ -1,4 +1,5 @@
 'use strict';
+process.env.UV_THREADPOOL_SIZE = process.env.UV_THREADPOOL_SIZE || "16"; // pasta da rede travada não segura o resto do servidor
 /*  Karaokê — servidor local
  *  - Serve a tela da TV (/) e o controle do celular (/m)
  *  - Lê os vídeos da pasta (nome do arquivo = código) e o catálogo Dados_Ct.Ini
@@ -134,9 +135,14 @@ function findIni(dir, depth) {
   return out;
 }
 let catSig = '';
-function loadCatalog(force) {
+// stat sem travar o servidor: pasta da rede de um computador desligado demora minutos para responder
+const statT = (f, ms = 4000) => Promise.race([fsp.stat(f).catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
+const SLOW = new Map(); // caminho -> até quando evitar (pasta da rede que não respondeu)
+const slowNow = f => [...SLOW].some(([k, t]) => t > Date.now() && f.startsWith(k));
+async function catStats() { return (await Promise.all(INI_LIST.map(async f => { if (slowNow(f)) return null; const st = await statT(f); if (!st) { SLOW.set(path.dirname(f), Date.now() + 120000); return null; } return { f, mtime: st.mtimeMs, size: st.size, extra: isExtra(f) }; }))).filter(Boolean); }
+function loadCatalog(force, pre) {
   if (force) refreshIniList();
-  const files = INI_LIST.map(f => { try { const st = fs.statSync(f); return { f, mtime: st.mtimeMs, size: st.size, extra: isExtra(f) }; } catch { return null; } }).filter(Boolean)
+  const files = pre ? pre.sort((a, b) => (b.extra - a.extra) || a.mtime - b.mtime) : INI_LIST.filter(f => !slowNow(f)).map(f => { try { const st = fs.statSync(f); return { f, mtime: st.mtimeMs, size: st.size, extra: isExtra(f) }; } catch { return null; } }).filter(Boolean)
     .sort((a, b) => (b.extra - a.extra) || a.mtime - b.mtime); // o complementar entra primeiro: os seus arquivos sempre prevalecem
   const sig = files.map(x => x.f + '|' + x.mtime + '|' + x.size).join('\n');
   if (!force && sig === catSig) return false;
@@ -218,7 +224,7 @@ async function connectShare(addr, user, pass, quiet) {
         if (root) { log('Instalando cifs-utils para abrir pastas da rede…'); await run('apt-get', ['install', '-y', 'cifs-utils'], { env: { ...process.env, DEBIAN_FRONTEND: 'noninteractive' } }); }
         if (!fs.existsSync('/sbin/mount.cifs') && !fs.existsSync('/usr/sbin/mount.cifs')) return { ok: false, msg: 'Falta instalar o cifs-utils no computador do karaokê: sudo apt install cifs-utils' };
       }
-      const base = [`//${s.host}/${s.share}`, mp, '-o'], o = `credentials=${cred},ro,iocharset=utf8,uid=${process.getuid?.() ?? 0},gid=${process.getgid?.() ?? 0},file_mode=0444,dir_mode=0555`;
+      const base = [`//${s.host}/${s.share}`, mp, '-o'], o = `credentials=${cred},ro,iocharset=utf8,uid=${process.getuid?.() ?? 0},gid=${process.getgid?.() ?? 0},file_mode=0444,dir_mode=0555,soft,echo_interval=5`;
       const cmd = (x, opt) => root ? run(x, opt) : run(pre[0], [...pre.slice(1), x, ...opt]);
       r = await cmd('mount', ['-t', 'cifs', ...base, o]);
       if (r.code !== 0) r = await cmd('mount', ['-t', 'cifs', ...base, o + ',vers=2.0']);
@@ -261,7 +267,7 @@ async function scanVideos() {
   const ds = [];
   for (const d of CFG.videoDirs) {
     cnt = { video: 0, rps: 0, other: 0 };
-    let exists = false; try { exists = fs.statSync(d).isDirectory(); } catch {}
+    let exists = false; if (!slowNow(d)) { const st = await statT(d); exists = !!st && st.isDirectory(); if (!st) SLOW.set(d, Date.now() + 120000); }
     if (exists) await walk(d, 0);
     ds.push({ path: d, exists, ...cnt });
   }
@@ -1426,7 +1432,7 @@ server.on('listening', async () => {
   setTimeout(() => checkUpdate(false), 60000);
   setInterval(() => checkUpdate(false), 6 * 3600000);
   setInterval(tryApplyUpdate, 60000);
-  setInterval(() => { if (loadCatalog(false)) broadcastState(); }, 30000);
+  let catBusy = false; setInterval(async () => { if (catBusy) return; catBusy = true; try { if (loadCatalog(false, await catStats())) broadcastState(); } finally { catBusy = false; } }, 30000);
   setInterval(() => scanVideos(), 300000);
   setTimeout(() => learnRepo().then(syncExtraCatalog), 20000); setInterval(() => learnRepo().then(syncExtraCatalog), 12 * 3600000);
   if (remoteActive()) { setTimeout(remoteDiscover, 2000); setInterval(() => { if (REMOTE.base && REMOTE.fails < 3) remoteRefresh(); else remoteDiscover(); }, 60000); }
