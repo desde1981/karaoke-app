@@ -311,7 +311,9 @@ body.playing #toast{top:calc(var(--u)*26)}
     <div class="stats" id="statsBox"></div>
   </div>
 </div>
-<div class="voteBadge hidden" id="voteBadge"><span class="vbI">🗳️</span><b id="vbN">0</b><span id="vbL">votos</span></div>
+<div class="reactLayer" id="reactLayer"></div>
+<div class="voteBadge hidden" id="voteBadge"><span class="vbI">🗳️</span><b id="vbN">0</b><span id="vbL">votos</span><span class="vbR hidden" id="vbR"></span></div>
+<div class="voteHint hidden" id="voteHint">📱 Vote e mande ❤️ pelo celular</div>
 <div class="scoreLayer hidden" id="scoreOv">
   <canvas id="fxCanvas"></canvas>
   <div class="scoreCard" id="scoreCard">
@@ -322,6 +324,7 @@ body.playing #toast{top:calc(var(--u)*26)}
       <circle cx="100" cy="100" r="86" class="scTrack"/><circle cx="100" cy="100" r="86" class="scArc" id="scArc"/></svg><div class="scNum" id="scNum">0</div></div>
     <div class="scLabel" id="scLabel"></div>
     <div class="scStars" id="scStars"></div>
+    <div class="scBonus" id="scBonus"></div>
     <div class="scVotes" id="scVotes"></div>
   </div>
 </div>
@@ -373,6 +376,7 @@ function connect(){
     if (m.type === 'state') onState(m);
     else if (m.type === 'toast') toast(m.msg, m.kind);
     else if (m.type === 'score') showScore(m);
+    else if (m.type === 'react') floatReact(m.e);
     else if (m.type === 'cmd' && m.cmd === 'restart' && current && current.id === m.id) restartLocal();
     else if (m.type === 'cmd' && m.cmd === 'androidExit' && window.KaraokeAndroid) KaraokeAndroid.exit(); };
 }
@@ -403,7 +407,10 @@ function onState(m){
   LOADED_VER = LOADED_VER || m.version;
   const wasBusy = ST && (ST.current || ST.queue.length);
   const first = !ST; ST = m; $('#verTag').textContent = 'versão ' + m.version;
-  { const n = m.current ? m.votes || 0 : 0, vb = $('#voteBadge'); vb.classList.toggle('hidden', !n);
+  { const n = m.current ? m.votes || 0 : 0, rn = m.current ? m.reacts || 0 : 0, vb = $('#voteBadge'); vb.classList.toggle('hidden', !n && !rn);
+    $('#vbR').classList.toggle('hidden', !rn); $('#vbR').textContent = rn ? `· ❤️ ${rn}` : '';
+    $('#vbN').parentElement.querySelector('.vbI').classList.toggle('hidden', !n); $('#vbN').classList.toggle('hidden', !n); $('#vbL').classList.toggle('hidden', !n);
+    voteHint(m);
     if (n && $('#vbN').textContent !== String(n)) { $('#vbN').textContent = n; $('#vbL').textContent = n === 1 ? 'voto' : 'votos'; vb.classList.remove('pop'); void vb.offsetWidth; vb.classList.add('pop'); } }
   if (wasBusy && !m.current && !m.queue.length && !overlay && (m.stats?.party?.list?.length || 0) >= 3) { const tryParty = () => { if (!$('#scoreOv').classList.contains('hidden')) { setTimeout(tryParty, 1500); return; } if (!ST.current && !ST.queue.length && !overlay) openStats(); }; setTimeout(tryParty, 1500); } // fim da fila: mostra a festa
   if (m.catV !== catV) { catV = m.catV; loadCatalog(); }
@@ -617,6 +624,22 @@ function applause(id){
   } catch (e) { console.warn('aplausos', e); }
 }
 
+/* ---------- reações: sobem pelas laterais da tela, longe da letra ---------- */
+let reactN = 0, reactSide = 0;
+function floatReact(e){
+  if (document.hidden || reactN > 45 || !$('#scoreOv').classList.contains('hidden')) return;
+  const L = $('#reactLayer'), el = document.createElement('span'), right = (reactSide++ % 3) !== 0; // 2 de cada 3 pela direita
+  el.className = 'rx'; el.textContent = e;
+  el.style.setProperty('--x', (right ? 100 - (2 + Math.random() * 6) : 2 + Math.random() * 6) + 'vw');
+  el.style.setProperty('--sw', ((Math.random() * 2 - 1) * 3.5) + 'vw'); el.style.setProperty('--d', (3.2 + Math.random() * 1.4) + 's');
+  el.style.setProperty('--s', (0.85 + Math.random() * 0.5).toFixed(2));
+  reactN++; el.addEventListener('animationend', () => { el.remove(); reactN--; }); L.appendChild(el);
+}
+/* aviso discreto no começo de cada música, para lembrar que dá para votar */
+let hintFor = null, hintT = 0;
+function voteHint(m){ const c = m.current; if (!c || c.id === hintFor) return; hintFor = c.id; const h = $('#voteHint');
+  clearTimeout(hintT); hintT = setTimeout(() => { if (ST?.current?.id !== c.id) return; h.classList.remove('hidden'); setTimeout(() => h.classList.add('hidden'), 9000); }, 12000); }
+
 /* ---------- nota da plateia: contagem de 0 até a nota, som e efeitos conforme a faixa ---------- */
 const ZONES = {5:{t:'PERFEITO!', e:'🏆', c1:'#fff3b0', c2:'#ffb200', fx:'fireworks'}, 4:{t:'ARRASOU!', e:'🌟', c1:'#ff8ad0', c2:'#ff3d8b', fx:'confetti'},
   3:{t:'MANDOU BEM!', e:'👏', c1:'#9ff4ff', c2:'#3de0ff', fx:'sparkles'}, 2:{t:'FOI BOM!', e:'🙂', c1:'#c9b4ff', c2:'#8a5cff', fx:'bubbles'}, 1:{t:'VALEU A CORAGEM!', e:'😅', c1:'#b8c7ff', c2:'#6f8cff', fx:'drizzle'}};
@@ -632,13 +655,19 @@ function showScore(m){
     $('#scSinger').textContent = m.singer || ''; $('#scSinger').classList.toggle('hidden', !m.singer);
     $('#scSong').textContent = m.title ? (m.title + (m.artist ? ' · ' + m.artist : '')) : '';
     $('#scG1').setAttribute('stop-color', Z.c1); $('#scG2').setAttribute('stop-color', Z.c2);
-    $('#scLabel').textContent = ''; $('#scLabel').classList.remove('on'); $('#scStars').innerHTML = ''; $('#scVotes').textContent = '';
+    $('#scLabel').textContent = ''; $('#scLabel').classList.remove('on'); $('#scBonus').classList.remove('on'); $('#scBonus').innerHTML = ''; $('#scStars').innerHTML = ''; $('#scVotes').textContent = '';
     const arc = $('#scArc'), len = 2 * Math.PI * 86; arc.style.strokeDasharray = len; arc.style.strokeDashoffset = len;
     playSfx('nota-rufar.mp3', 0.9);
     const T = 3100, t0 = performance.now(), ease = x => 1 - Math.pow(1 - x, 3);
-    const step = now => { const x = Math.min(1, (now - t0) / T), v = Math.round(ease(x) * m.score);
+    const base = m.bonus ? m.base : m.score;
+    const step = now => { const x = Math.min(1, (now - t0) / T), v = Math.round(ease(x) * base);
       $('#scNum').textContent = v; arc.style.strokeDashoffset = len * (1 - v / 100);
-      if (x < 1) requestAnimationFrame(step); else land(); };
+      if (x < 1) requestAnimationFrame(step); else if (m.bonus) bonusUp(); else land(); };
+    function bonusUp(){ // energia da plateia: +pontos das reações
+      $('#scBonus').innerHTML = `<b>+${m.bonus}</b> energia da plateia <span>❤️ ${m.reacts} ${m.reacts === 1 ? 'reação' : 'reações'}</span>`; $('#scBonus').classList.add('on');
+      let v = base; const tick = () => { v++; $('#scNum').textContent = v; arc.style.strokeDashoffset = len * (1 - v / 100); $('#scNum').classList.remove('tick'); void $('#scNum').offsetWidth; $('#scNum').classList.add('tick');
+        if (v < m.score) scoreT.push(setTimeout(tick, 170)); else scoreT.push(setTimeout(land, 250)); };
+      scoreT.push(setTimeout(tick, 450)); }
     requestAnimationFrame(step);
     function land(){
       C.classList.add('landed'); playSfx('nota-' + m.zone + '.mp3', 1);
