@@ -187,6 +187,14 @@ body.playing #toast{top:calc(var(--u)*26)}
 </div>
 <div class="osd" id="osd"></div>
 
+<div class="gate hidden" id="gate"><div class="gCard glass">
+  <div class="gIco">🔒</div><h2>Digite a senha do karaokê</h2>
+  <p>Esta é a tela da TV, que comanda as músicas. Como ela foi aberta em outro aparelho, precisa da senha (só na primeira vez).</p>
+  <input id="gPin" type="password" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="Senha">
+  <div class="gErr" id="gErr"></div>
+  <button class="btn" id="gOk">Entrar</button>
+  <a class="gGuest" href="/m">Sou convidado: abrir o controle do celular →</a>
+</div></div>
 <div class="overlay hidden" id="unlockOv">
   <div class="panel glass" style="max-width:calc(var(--u)*70);text-align:center;align-items:center">
     <h2>🔊 Ativar o som</h2><p>O navegador pede uma tecla antes de tocar com som.<br>Aperte <kbd>qualquer tecla</kbd> ou clique na tela.</p>
@@ -493,6 +501,7 @@ addEventListener('resize', applyScreen);
 function placeCtl(){ const c = $('#ctlBar'); if (isVert()) $('#vdCtl').appendChild(c); else $('#player').appendChild(c); }
 $('#video').addEventListener('loadedmetadata', applyFit);
 function onState(m){
+  checkGate(m);
   if (delayNode && m.audioDelayMs != null) delayNode.delayTime.value = m.audioDelayMs / 1000;
   document.documentElement.classList.toggle('android', !!m.android);
   if (m.tvName !== favName) { favName = m.tvName; loadTvFav(); } else updFavBtn();
@@ -1200,6 +1209,7 @@ function digitOf(e){ const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code); return m ?
 function toggleFullscreen(){ if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
 document.addEventListener('pointerdown', unlock);
 document.addEventListener('keydown', async e => {
+  if (GATE) return; // tela trancada pela senha
   const k = keyName(e), K = KEYS;
   if (e.altKey || e.metaKey) return; // Alt+F4, Alt+Tab… ficam com o sistema
   if (HELP_OPEN) { if (k === 'ESC' || k === K.help) { e.preventDefault(); closeHelp(); } return; }
@@ -1414,6 +1424,24 @@ $('#smClear').onclick = async () => { if (!confirmClear) { confirmClear = true; 
   confirmClear = false; $('#smClear').textContent = '🗑 Limpar lista'; const r = await api('/api/singers', {op:'clear'}); if (r.ok) { SM = []; renderSM(); toast('Lista de cantores limpa (favoritos e fotos continuam guardados)', 'ok'); } };
 let confirmClear = false;
 $('#cfSingers').onclick = () => { closeOverlay(); openSingers(); };
+
+/* ---------- tela da TV aberta em outro aparelho, com senha: pede a senha na entrada ---------- */
+let GATE = false, gateFor = null;
+async function checkGate(m){
+  if (IS_HERE || !m.locked) { if (GATE) closeGate(); gateFor = null; return; }
+  const k = m.locked + '|' + ADM(); if (gateFor === k) return; gateFor = k;
+  const c = await api('/api/config').catch(() => null);
+  if (c && c.ok === false && c.needPin) openGate(); else if (GATE) closeGate();
+}
+// sem a senha, esta tela não toca som
+function openGate(){ GATE = true; try { video.muted = true; yt?.mute?.(); } catch {} $('#gate').classList.remove('hidden'); $('#gErr').textContent = ''; setTimeout(() => $('#gPin').focus(), 50); }
+function closeGate(){ GATE = false; try { video.muted = !SOM(); if (SOM()) yt?.unMute?.(); } catch {} $('#gate').classList.add('hidden'); }
+async function gateEnter(){ const pin = $('#gPin').value; if (!pin) return;
+  const a = await api('/api/auth', {pin}).catch(() => ({ok:false}));
+  if (!a.ok) { $('#gErr').textContent = a.msg || 'Senha incorreta'; $('#gPin').select(); return; }
+  try { localStorage.setItem('karaokeAdm', a.token); } catch {} gateFor = null; closeGate(); unlock(); toast('Tela liberada', 'ok'); }
+$('#gOk').onclick = gateEnter;
+$('#gPin').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') gateEnter(); });
 
 /* ---------- nome da festa ---------- */
 function renderPartyName(){ const n = ST?.party?.name || ''; $('#partyTag').classList.toggle('hidden', !n); $('#partyTagT').textContent = n;

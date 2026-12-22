@@ -94,7 +94,9 @@ main{padding:14px 16px}
 .singer input[type=checkbox]{width:20px;height:20px;accent-color:var(--pink)}
 .singer input[type=text]{flex:1 1 150px;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,.35);border:1.5px solid rgba(255,61,139,.5);border-radius:10px;padding:8px 10px;outline:none}
 .recent{display:flex;flex-wrap:wrap;gap:6px;width:100%}
-.recent button{font:inherit;font-size:12.5px;color:var(--ink);padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:rgba(0,0,0,.25)}
+.recent button{font:inherit;font-size:14px;font-weight:600;color:var(--ink);padding:5px 12px 5px 5px;border-radius:99px;border:1px solid var(--line);background:rgba(0,0,0,.25);display:inline-flex;align-items:center;gap:7px}
+.recent button i{font-style:normal;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;background:linear-gradient(135deg,var(--pink),var(--violet))}
+.recent button.on{border-color:var(--pink);background:rgba(255,61,139,.22)}
 .lockBar>span:last-child{display:flex;gap:6px;flex:none}
 .lockBar .qb{color:#ffb3bd;border-color:rgba(255,90,110,.45)}
 .star{font:inherit;font-size:20px;line-height:1;width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--dim);flex:none}
@@ -443,17 +445,23 @@ byIn.addEventListener('change', () => { try { localStorage.setItem('karaoke.by',
 const meName = () => byIn.value.trim();
 function singerOk(){ if (!$('#meChk').checked && !$('#other').value.trim()) { toast('Digite o nome de quem vai cantar', 'err'); $('#other').focus(); window.scrollTo({top:0, behavior:'smooth'}); return false; } return true; }
 let RECENT = []; try { RECENT = JSON.parse(localStorage.getItem('karaoke.recent') || '[]'); } catch {}
-function renderSinger(){ const me = $('#meChk').checked, n = meName();
+function singerOptions(){ // cantores cadastrados no karaokê + os últimos usados neste celular, sem repetir e sem eu mesmo
+  const me = norm(meName() || ''), seen = new Set(), out = [];
+  for (const x of [...(ST?.singers || []).map(s => s.name), ...RECENT]) { const k = norm(x || '').trim(); if (!k || k === me || seen.has(k)) continue; seen.add(k); out.push(x); }
+  return out.slice(0, 24); }
+function renderSinger(){ const me = $('#meChk').checked, n = meName(), opts = singerOptions(), cur = norm($('#other').value.trim());
   $('#meLbl').textContent = n ? `Eu (${n})` : 'Eu (preencha seu nome acima)';
-  $('#other').classList.toggle('hidden', me); $('#recent').classList.toggle('hidden', me || !RECENT.length);
-  $('#recent').innerHTML = RECENT.map(r => `<button data-n="${esc(r)}">${esc(r)}</button>`).join('');
+  $('#other').classList.toggle('hidden', me); $('#other').placeholder = opts.length ? 'Ou digite um nome novo' : 'Nome de quem vai cantar';
+  $('#recent').classList.toggle('hidden', me || !opts.length);
+  $('#recent').innerHTML = opts.map(r => `<button data-n="${esc(r)}" class="${norm(r) === cur ? 'on' : ''}"><i>${esc(String(r).trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase())}</i>${esc(r)}</button>`).join('');
   $('#singer').style.borderColor = me ? '' : 'rgba(255,61,139,.55)'; }
 const by = () => { if ($('#meChk').checked) return meName(); const o = $('#other').value.trim();
   if (o) { RECENT = [o, ...RECENT.filter(x => x.toLowerCase() !== o.toLowerCase())].slice(0, 8); try { localStorage.setItem('karaoke.recent', JSON.stringify(RECENT)); } catch {} setTimeout(renderSinger, 0); }
   return o; };
-$('#meChk').addEventListener('change', () => { renderSinger(); if (!$('#meChk').checked) setTimeout(() => $('#other').focus(), 50); });
+$('#meChk').addEventListener('change', () => { renderSinger(); if (!$('#meChk').checked && !singerOptions().length) setTimeout(() => $('#other').focus(), 50); }); // com cantores na lista, escolhe tocando no nome (sem abrir o teclado)
 byIn.addEventListener('input', renderSinger);
-$('#recent').addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if (b) { $('#other').value = b.dataset.n; vib(); } });
+$('#other').addEventListener('input', renderSinger);
+$('#recent').addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if (b) { $('#other').value = b.dataset.n; vib(); renderSinger(); } });
 
 /* catálogo */
 let CAT = new Map(), NORM = null, KIND = new Map(), catV = -1, filesV = -1, ST = null;
@@ -475,7 +483,7 @@ function onState(m){
   LOADED_VER = LOADED_VER || m.version;
   ST = m;
   if (m.catV !== catV) { catV = m.catV; loadCatalog(); }
-  setTimeout(() => { voteOnState(m); renderParty(); }, 0);
+  setTimeout(() => { voteOnState(m); renderParty(); if (!$('#meChk').checked) renderSinger(); }, 0);
   if (m.filesV !== filesV) { filesV = m.filesV; loadFiles(); }
   $('#brand').textContent = m.title; document.title = m.title + ' · controle';
   const c = m.current;
