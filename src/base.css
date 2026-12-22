@@ -151,7 +151,7 @@ kbd{font-family:inherit;font-weight:700;color:var(--ink);padding:calc(var(--u)*.
 .ctlBar button.on{color:#ffd54a}
 .form .chk input[type=time]{width:auto;min-width:6.5em;height:auto;accent-color:auto}
 /* telas de toque (app do Android, tablet): listas com rolagem pelo dedo e botão ✕ para fechar */
-.xClose{display:none;font:inherit;font-size:calc(var(--u)*2.2);line-height:1;color:var(--ink);background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:calc(var(--u)*.8);width:calc(var(--u)*5);height:calc(var(--u)*5);cursor:pointer;flex:none;margin-left:calc(var(--u)*1)}
+.xClose{display:inline-grid;place-items:center;cursor:pointer;font:inherit;font-size:calc(var(--u)*2.2);line-height:1;color:var(--ink);background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:calc(var(--u)*.8);width:calc(var(--u)*5);height:calc(var(--u)*5);cursor:pointer;flex:none;margin-left:calc(var(--u)*1)}
 html.touch .xClose{display:inline-grid;place-items:center}
 html.touch .panel h2 small{display:none}
 html.touch .panel{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
@@ -213,7 +213,7 @@ html.touch .setupPanel{overflow:hidden!important}
 .helpBtn{width:calc(var(--u)*3.6);height:calc(var(--u)*3.6);font-size:calc(var(--u)*1.9)}
 .xHelp{width:calc(var(--u)*3.4);height:calc(var(--u)*3.4);font-size:calc(var(--u)*1.7);margin-left:auto}
 .panel h2 .xHelp+.xClose{margin-left:calc(var(--u)*.8)}
-html:not(.touch) .panel h2 .xClose{display:none}
+
 /* festa */
 .party{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:calc(var(--u)*2);margin-bottom:calc(var(--u)*1.6)}
 .pRank{display:grid;gap:calc(var(--u)*.7);align-content:start}
@@ -581,4 +581,39 @@ html:not(.vert) body.playing .spItem.sel{transform:none}
 @keyframes rsPop{from{transform:translate(-50%,-50%) scale(.4)}to{transform:translate(-50%,-50%) scale(1)}}
 .vdChip .rxStack{width:calc(var(--u)*4.4);height:calc(var(--u)*1.9)}
 .vdChip .rxStack span{font-size:calc(var(--u)*1.6)}.vdChip .rxStack .rs0{font-size:calc(var(--u)*1.8)}
+.xClose:hover{background:rgba(255,90,110,.2);border-color:rgba(255,90,110,.5)}
+#iHint{cursor:pointer}
+.partyTag{margin-left:calc(var(--u)*2);margin-right:auto;font:inherit;font-weight:750;font-size:calc(var(--u)*1.7);color:#ffe08a;background:linear-gradient(135deg,rgba(255,210,90,.16),rgba(255,61,139,.14));border:1px solid rgba(255,210,90,.4);border-radius:99px;padding:calc(var(--u)*.6) calc(var(--u)*1.6);cursor:pointer;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.partyTag.hidden{display:none}
+.stFoot{display:flex;align-items:flex-end;gap:calc(var(--u)*1.2);flex-wrap:wrap;border-top:1px solid var(--line);padding-top:calc(var(--u)*1.4)}
+.stName{flex:1;min-width:calc(var(--u)*24);display:flex;flex-direction:column;gap:calc(var(--u)*.4);font-size:calc(var(--u)*1.2);color:var(--muted)}
+.stName input{font:inherit;font-size:calc(var(--u)*1.7);color:var(--ink);background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:calc(var(--u)*1);padding:calc(var(--u)*.7) calc(var(--u)*1.1);outline:none}
+.stName input:focus{border-color:var(--pink)}
+html.vert .partyTag{display:none}
+/* topo: nome da festa e aviso da pasta encolhem em vez de empurrar a tela */
+.top{min-width:0;gap:calc(var(--u)*1.2)}
+.top .brand{flex:none}
+.top .topright{min-width:0;flex:1 1 auto;justify-content:flex-end}
+.top #folderChip{min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .topright>button,.top .topright>#clock{flex:none}
+.partyTag{flex:0 1 auto;min-width:0;max-width:34%;margin-right:0}
+.pMini:not(.hidden){flex:1 1 auto}
+.qList:empty{flex:0 1 0;min-height:0;margin:0;padding:0}
+.pMini li{padding-top:calc(var(--u)*.2);padding-bottom:calc(var(--u)*.2)}
+.pmHead{min-width:0}.pmHead>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pmHead .pmEnd{flex:none}
+/* cantores (gerenciar), versão compacta com música tocando */
+html:not(.vert) body.playing #singersOv .smPanel{height:auto!important;max-height:58vh;width:min(62%,calc(var(--u)*72));gap:calc(var(--u)*.8)}
+html:not(.vert) body.playing .smLead{display:none}
+html:not(.vert) body.playing .smAdd input{font-size:calc(var(--u)*1.4);padding:calc(var(--u)*.5) calc(var(--u)*.9)}
+html:not(.vert) body.playing .smAdd .btn,html:not(.vert) body.playing .smFoot .btn{padding:calc(var(--u)*.5) calc(var(--u)*1.2);font-size:calc(var(--u)*1.3)}
+html:not(.vert) body.playing .smList{min-height:0;gap:calc(var(--u)*.5)}
+html:not(.vert) body.playing .smRow{padding:calc(var(--u)*.4) calc(var(--u)*.8);gap:calc(var(--u)*.8)}
+html:not(.vert) body.playing .smRow .spAv{width:calc(var(--u)*3);height:calc(var(--u)*3);font-size:calc(var(--u)*1.2)}
+html:not(.vert) body.playing .smName input{font-size:calc(var(--u)*1.4)}
+html:not(.vert) body.playing .smName small{font-size:calc(var(--u)*.95)}
+html:not(.vert) body.playing .smTom button,html:not(.vert) body.playing .smDel{width:calc(var(--u)*2.8);height:calc(var(--u)*2.8);font-size:calc(var(--u)*1.3)}
+html:not(.vert) body.playing .smTom b{min-width:calc(var(--u)*6);font-size:calc(var(--u)*1.1)}
+html:not(.vert) body.playing .smFoot{padding-top:calc(var(--u)*.6)}
+/* configurações e festa também mais enxutas com música */
+html:not(.vert) body.playing #setupOv .panel,html:not(.vert) body.playing #statsOv .panel{width:min(70%,calc(var(--u)*86))!important}
 </style>

@@ -10,3 +10,4 @@ open('public/m.html','w').write(open('src/m.html').read())
 PY
 rm -rf public/sons && cp -r src/sons public/sons
 cp src/ajuda.html public/ajuda.html
+rm -rf public/icones && cp -r src/icones public/icones

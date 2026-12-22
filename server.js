@@ -402,10 +402,14 @@ function scoreZone(sc) { return sc >= 95 ? 5 : sc >= 85 ? 4 : sc >= 70 ? 3 : sc 
 function finishScore(c) { // fim da música: média dos votos, de 0 a 100; sem votos, não mostra nada
   if (!c || VOTE.id !== c.id || !VOTE.by.size) return false;
   const vals = [...VOTE.by.values()].map(x => x.v), avg = vals.reduce((a, b) => a + b, 0) / vals.length;
-  const base = Math.round(avg * 10), singer = String(c.by || '').trim();
-  // energia da plateia: reações durante a música valem até +5 pontos (1 por pessoa que reagiu + 1 a cada 15 reações)
-  const bonus = Math.min(5, VOTE.re.size + Math.floor(VOTE.reN / 15)), score = Math.min(100, base + bonus);
-  const P = STATS.party; if (P && P.list) for (let i = P.list.length - 1; i >= 0; i--) { const x = P.list[i]; if (x.c === (c.code || '') && x.t === (c.title || '') && x.score == null) { x.score = score; x.votes = vals.length; break; } }
+  // a nota dos votos vale até 90; os outros 10 pontos são a energia da plateia (reações), para que só dê 100 com votos altos E muita reação
+  const base = Math.round(avg * 9), singer = String(c.by || '').trim();
+  // energia: reações de cada pessoa contam até 25 (uma pessoa sozinha não enche a barra), comparadas com a média da festa
+  const eff = [...VOTE.re.values()].reduce((a, r) => a + Math.min(25, r.n || 0), 0);
+  const P = STATS.party, past = ((P && P.list) || []).filter(x => x.score != null && x.re != null).map(x => x.re);
+  const ref = past.length ? past.reduce((a, b) => a + b, 0) / past.length : 0, target = Math.max(20, ref * 1.5); // 10 pontos = 50% acima da média de reações da festa
+  const bonus = Math.min(10, Math.round(10 * Math.min(1, eff / target))), score = Math.min(100, base + bonus);
+  if (P && P.list) for (let i = P.list.length - 1; i >= 0; i--) { const x = P.list[i]; if (x.c === (c.code || '') && x.t === (c.title || '') && x.score == null) { x.score = score; x.votes = vals.length; x.re = eff; break; } }
   saveStats();
   broadcast({ type: 'score', id: c.id, score, base, bonus: score - base, reacts: VOTE.reN, votes: vals.length, zone: scoreZone(score), singer, foto: singer && hasFoto(singer) ? fotoUrl(singer) : null, title: c.title || '', artist: c.artist || '' });
   log(`Nota da plateia: ${score} (${vals.length} voto${vals.length > 1 ? 's' : ''}) — ${singer || 'sem nome'} — ${c.title || c.code || ''}`);
@@ -423,7 +427,7 @@ function partyRank() {
   const rank = [...m.values()].map(o => ({ name: o.name, n: o.n, avg: o.sc.length ? Math.round((o.sc.reduce((a, b) => a + b, 0) + mean * K) / (o.sc.length + K)) : null,
     raw: o.sc.length ? Math.round(o.sc.reduce((a, b) => a + b, 0) / o.sc.length) : null, best: o.best, foto: hasFoto(o.name) ? fotoUrl(o.name) : null }))
     .sort((a, b) => byScore ? ((b.avg ?? -1) - (a.avg ?? -1)) || (b.n - a.n) || ((b.best ?? 0) - (a.best ?? 0)) : (b.n - a.n) || ((b.best ?? 0) - (a.best ?? 0)) || a.name.localeCompare(b.name));
-  return { by: byScore ? 'nota' : 'musicas', rank, songs: L.length, start: (STATS.party && STATS.party.start) || 0 };
+  return { by: byScore ? 'nota' : 'musicas', rank, songs: L.length, start: (STATS.party && STATS.party.start) || 0, name: (STATS.party && STATS.party.name) || '' };
 }
 let PARTY_ENDED = false;
 function partyEnd() { const P = partyRank(); if (!P.songs) return false; PARTY_ENDED = true;
@@ -943,6 +947,7 @@ function command(cmd, arg) {
     case 'partyContinue': partyClose(false); break;
     case 'partyNew': partyClose(true); break;
     case 'zeroPartial': STATS.partial = 0; STATS.party = { start: Date.now(), list: [] }; saveStats(); break;
+    case 'partyName': STATS.party = STATS.party || { start: Date.now(), list: [] }; STATS.party.name = String(arg || '').replace(/\s+/g, ' ').trim().slice(0, 40); saveStats(); break; // ex.: "Aniversário da Ana"
     default: return false;
   }
   broadcastState(); return true;
@@ -1010,6 +1015,10 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === '/api/state-ping') return json(res, { karaoke: true, version: VERSION, title: CFG.title, android: IS_ANDROID });
       if (p === '/' || p === '/tv') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(page('tv.html')); }
+      if (p === '/manifest.webmanifest') { const b = Buffer.from(JSON.stringify({ name: CFG.title || 'Karaokê', short_name: 'Karaokê', start_url: '/m', scope: '/', display: 'fullscreen', orientation: 'portrait', background_color: '#0b0820', theme_color: '#0b0820', icons: [{ src: '/icone.svg', sizes: 'any', type: 'image/svg+xml' }, { src: '/icone-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icone-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] }));
+        res.writeHead(200, { 'Content-Type': 'application/manifest+json', 'Content-Length': b.length }); return res.end(b); } // celular: "instalar como app", abre em tela cheia
+      { const m = /^\/(icone(?:-\d+)?\.(?:png|svg))$/.exec(p); if (m) { let b; try { b = page('icones/' + m[1]); } catch { res.writeHead(404); return res.end(); }
+        res.writeHead(200, { 'Content-Type': m[1].endsWith('svg') ? 'image/svg+xml' : 'image/png', 'Content-Length': b.length, 'Cache-Control': 'max-age=86400' }); return res.end(b); } }
       { const m = /^\/sons\/(plateia-\d+\.mp3)$/.exec(p); if (m) { let b; try { b = page('sons/' + m[1]); } catch { res.writeHead(404); return res.end(); } // aplausos da plateia
         res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': b.length, 'Cache-Control': 'max-age=86400' }); return res.end(b); } }
       if (p === '/api/foto') { const f = fotoFile(u.searchParams.get('n') || ''); let buf; try { buf = fs.readFileSync(f); } catch { res.writeHead(404); return res.end(); }

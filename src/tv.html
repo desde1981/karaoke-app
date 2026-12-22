@@ -123,6 +123,7 @@ body.playing #toast{top:calc(var(--u)*26)}
         <circle cx="30" cy="16" r="10" stroke="url(#g)" stroke-width="4"/><path d="M23 23 8 40l2 2 17-15" stroke="url(#g)" stroke-width="4" stroke-linejoin="round"/><circle cx="30" cy="16" r="3" fill="url(#g)"/></svg>
       <span id="brandTitle">Karaokê</span>
     </div>
+    <button class="partyTag hidden" id="partyTag" title="Nome da festa (clique para mudar)">🎉 <span id="partyTagT"></span></button>
     <div class="topright"><span id="folderChip" class="chip">…</span><button class="helpBtn" data-help="inicio" title="Ajuda (F1)">?</button><button class="quitBtn" id="homeQuit" title="Fechar o karaokê (F12)" aria-label="Fechar o karaokê"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8" /><path d="M6.4 6.6a8 8 0 1 0 11.2 0" /></svg></button><span id="clock">--:--</span></div>
   </header>
   <main class="homeMain">
@@ -215,6 +216,7 @@ body.playing #toast{top:calc(var(--u)*26)}
         <label>Intervalo entre músicas <small>(segundos; 0 = sem intervalo)</small><input type="number" id="cfGap" min="0" max="300" step="5"></label>
         <label class="adv">Volume inicial (%)<input type="number" id="cfVol" min="0" max="100" step="5"></label>
         <div class="cfChecks">
+          <label>Nome da festa<input type="text" id="cfParty" maxlength="40" placeholder="Ex.: Aniversário da Ana"></label>
           <label class="chk"><input type="checkbox" id="cfAsk"> Perguntar quem vai cantar ao reservar pela TV</label>
           <button class="btn sec" id="cfSingers" type="button" style="justify-self:start">👥 Cantores…</button>
           <label class="chk"><input type="checkbox" id="cfFair"> Fila justa: intercalar os cantores</label>
@@ -344,9 +346,10 @@ body.playing #toast{top:calc(var(--u)*26)}
 
 <div class="overlay hidden" id="statsOv">
   <div class="panel glass" style="max-width:calc(var(--u)*90)">
-    <h2>🎉 Festa de hoje <small><kbd>Z</kbd> começa uma festa nova · <kbd>Esc</kbd> fecha</small><button class="xHelp" data-help="" aria-label="Ajuda" title="Ajuda (F1)">?</button><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
+    <h2>🎉 <span id="statsTitle">Festa de hoje</span><button class="xHelp" data-help="" aria-label="Ajuda" title="Ajuda (F1)">?</button><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
     <div class="party" id="partyBox"></div>
     <div class="stats" id="statsBox"></div>
+    <div class="stFoot"><label class="stName">Nome da festa<input type="text" id="pName" maxlength="40" placeholder="Ex.: Aniversário da Ana"></label><button class="btn sec" id="pNew">✨ Nova festa <kbd>Z</kbd></button><button class="btn" data-close="1">Fechar <kbd>Esc</kbd></button></div>
   </div>
 </div>
 <div class="reactLayer" id="reactLayer"></div>
@@ -672,7 +675,7 @@ function renderQueue(){
       <div class="qt">${itTitle(q)}</div><div class="qa">${esc(q.artist || '')}${q.by ? ` · <span class="by">${esc(q.by)}</span>` : ''}</div></div></li>`).join('')
     + (Q.length > 7 ? `<li style="grid-template-columns:1fr;justify-items:center;color:var(--muted)">+ ${Q.length - 7} na fila</li>` : '');
   renderNextBar(ST && ST.waiting ? Q.slice(1) : Q);
-  renderDeck();
+  renderDeck(); renderPartyName();
 }
 
 function renderNextBar(Q){
@@ -814,10 +817,14 @@ function renderPartyMini(){
   const P = ST?.party, show = !!(P && P.rank.length && !ST.current && !ST.queue.length);
   $('#pMini').classList.toggle('hidden', !show); $('#qEmpty').classList.toggle('hidden', show || (ST?.queue.length > 0));
   if (!show) return;
-  $('#pMini').innerHTML = `<div class="pmHead"><span>🏆 Ranking da festa<small>${P.by === 'nota' ? 'média ajustada das notas' : 'músicas cantadas'}</small></span><button class="pmEnd" data-act="partyEnd">🏁 Encerrar a festa <kbd>${keyLabel(KEYS.partyEnd)}</kbd></button></div>
+  $('#pMini').innerHTML = `<div class="pmHead"><span>🏆 ${P.name ? esc(P.name) : 'Ranking da festa'}<small>${P.name ? 'ranking · ' : ''}${P.by === 'nota' ? 'média ajustada das notas' : 'músicas cantadas'}</small></span><button class="pmEnd" data-act="partyEnd">🏁 Encerrar a festa <kbd>${keyLabel(KEYS.partyEnd)}</kbd></button></div>
     <ol>${P.rank.slice(0, 4).map((r, i) => `<li${i < 3 ? ' class="top"' : ''}><span class="pos">${MEDAL[i] || (i + 1) + 'º'}</span>${avatar(r)}<b>${esc(r.name)}</b><span class="st">${rStat(r, P.by)}</span></li>`).join('')}</ol>`;
-  requestAnimationFrame(() => { const box = $('#pMini').getBoundingClientRect(); for (const li of $('#pMini').querySelectorAll('li')) if (li.getBoundingClientRect().bottom > box.bottom + 1) li.style.display = 'none'; }); // sem linha cortada
+  requestAnimationFrame(fitPartyMini); setTimeout(fitPartyMini, 400);
 }
+function fitPartyMini(){ // mostra só as linhas que cabem inteiras (sem linha cortada)
+  const pm = $('#pMini'); if (pm.classList.contains('hidden')) return; const lis = [...pm.querySelectorAll('li')]; lis.forEach(li => li.style.display = '');
+  const box = pm.getBoundingClientRect(); if (!box.height) return; for (const li of lis) if (li.getBoundingClientRect().bottom > box.bottom + 6) li.style.display = 'none'; }
+addEventListener('resize', () => requestAnimationFrame(fitPartyMini));
 $('#pMini').addEventListener('click', e => { if (e.target.closest('[data-act="partyEnd"]')) { unlock(); askEndParty(); } });
 function askEndParty(){ if (!ST?.party?.songs) { toast('A festa ainda não tem músicas cantadas', 'err'); return; } openOverlay('endParty'); }
 async function doEndParty(){ closeOverlay(); const r = await cmd('partyEnd'); if (r && r.ok === false) toast('Não foi possível encerrar agora', 'err'); }
@@ -829,7 +836,7 @@ $('#podGo').onclick = () => podChoose(0); $('#podNew').onclick = () => podChoose
 function showPodium(m){
   if (overlay) closeOverlay(); hideScore?.();
   const top = m.rank.slice(0, 3), order = [1, 0, 2], H = [100, 74, 56];
-  $('#podSub').textContent = m.by === 'nota' ? 'Pela média ajustada das notas da plateia' : 'Por músicas cantadas';
+  $('#podSub').textContent = (ST?.party?.name ? ST.party.name + ' · ' : '') + (m.by === 'nota' ? 'Pela média ajustada das notas da plateia' : 'Por músicas cantadas');
   $('#podium').innerHTML = order.map(i => { const r = top[i]; if (!r) return `<div class="pcol empty"></div>`;
     return `<div class="pcol p${i + 1}" style="--h:${H[i]};--dl:${[1.6, 0.9, 0.3][i]}s"><div class="pwho">${i === 0 ? '<div class="crown">👑</div>' : ''}${avatar(r, 'big')}<b>${esc(r.name)}</b><span>${rStat(r, m.by)}</span></div>
       <div class="pblock"><span class="pnum">${i + 1}º</span></div></div>`; }).join('');
@@ -942,7 +949,7 @@ let results = [], sel = 0, src = 'catalogo', ytQuery = '', ytAutoT = 0, ytAutoQ 
 const SRC = {catalogo:'Catálogo inteiro', fav:'⭐ Favoritos', pasta:'Só com vídeo na pasta', youtube:'YouTube (Enter busca)'};
 function buildNorm(){ NORM = []; for (const s of CAT.values()) NORM.push([s, norm(`${s.title} ${s.artist} ${s.start}`), norm(s.title)]); NORM.sort((a, b) => a[0].code < b[0].code ? -1 : 1); }
 function doSearch(){
-  $('#sFilter').innerHTML = TOUCH ? `<button class="chipBtn" id="sSrcBtn">${SRC[src]} ▾</button>` : `<kbd>Tab</kbd> ${SRC[src]}`;
+  $('#sFilter').innerHTML = `<button class="chipBtn" id="sSrcBtn" title="Trocar onde buscar (Tab)">${TOUCH ? '' : '<kbd>Tab</kbd> '}${SRC[src]} ▾</button>`;
   if (src === 'youtube') { if (!ytQuery) { results = []; $('#sCount').textContent = ST?.yt ? 'Digite e aperte Enter para buscar no YouTube' : 'Busca no YouTube precisa da chave da API (F2 → Configurações)'; renderResults(); } return; }
   if (src === 'fav') { // favoritos desta TV
     const q0 = norm($('#searchInput').value.trim()), tm = q0.split(/\s+/).filter(Boolean);
@@ -1041,7 +1048,7 @@ async function openSetup(keepDraft){
     const a = await api('/api/auth', {pin}); if (!a.ok) { toast(a.msg || 'Senha incorreta', 'err'); return; }
     try { localStorage.setItem('karaokeAdm', a.token); } catch {}
     c = await api('/api/config'); if (c.ok === false) { toast(c.msg, 'err'); return; } }
-  $('#cfAsk').checked = c.askSinger !== false;
+  $('#cfAsk').checked = c.askSinger !== false; $('#cfParty').value = ST?.party?.name || '';
   if (!keepDraft) { draftDirs = [...c.videoDirs]; $('#cfTitle').value = c.title; $('#cfVol').value = c.volume; $('#cfCat').value = c.catalogPath; $('#cfYt').value = c.youtubeApiKey; $('#cfResetTom').checked = c.resetTom; $('#cfPin').value = c.pin || ''; $('#cfGap').value = c.gapSeconds ?? 30; $('#cfFair').checked = c.fairQueue !== false; $('#cfClap').checked = c.applause !== false; $('#cfSom').checked = SOM(); $('#cfSomOnde').value = c.soundWhere === 'local' ? 'local' : 'all'; $('#cfYtFb').checked = c.ytFallback !== false; }
   dirStat = c.dirs || []; renderDirs(); renderUpd(c); renderLearn(c.learn, c.bad);
   if (!keepDraft) { $('#cfScreen').value = c.screenFormat || 'auto'; $('#cfOrient').value = c.orient || 'h'; $('#cfFit').value = c.videoFit || 'contain'; }
@@ -1056,6 +1063,7 @@ async function openSetup(keepDraft){
 }
 async function saveSetup(){
   toast('Salvando e lendo as pastas…');
+  if (($('#cfParty').value.trim()) !== (ST?.party?.name || '')) await cmd('partyName', $('#cfParty').value.trim());
   const r = await api('/api/config', {askSinger:$('#cfAsk').checked, title:$('#cfTitle').value, volume:+$('#cfVol').value, videoDirs:draftDirs, catalogPath:$('#cfCat').value, youtubeApiKey:$('#cfYt').value, resetTom:$('#cfResetTom').checked, autoUpdate:$('#cfAutoUpd').checked, pin:$('#cfPin').value, gapSeconds:+$('#cfGap').value, fairQueue:$('#cfFair').checked, applause:$('#cfClap').checked, soundWhere:$('#cfSomOnde').value, ...(() => { try { const on = $('#cfSom').checked; if (on === somPadrao($('#cfSomOnde').value)) localStorage.removeItem('karaokeSom'); else localStorage.setItem('karaokeSom', on ? '1' : '0'); } catch {} return {}; })(), ytFallback:$('#cfYtFb').checked, learn:$('#cfLearn').checked, learnTime:$('#cfLearnTime').value, tvName:$('#cfTvName').value, audioDelayMs:+$('#cfDelay').value, remoteServer:$('#cfRemote').value, githubToken:$('#cfGh').value, extraCatalog:$('#cfExtra').checked, screenFormat:$('#cfScreen').value, videoFit:$('#cfFit').value});
   toast(`Salvo: ${r.counts.video.toLocaleString('pt-BR')} vídeos · ${r.catalog.toLocaleString('pt-BR')} músicas no catálogo`, r.counts.video ? 'ok' : 'err'); if (document.body.classList.contains('playing')) closeOverlay(); else openSetup(); // tocando: volta para a música
 }
@@ -1158,6 +1166,7 @@ $('#qYes').onclick = doQuit; $('#qNo').onclick = () => closeOverlay();
 $('#btnResetKeys').onclick = () => { KEYS = {...DEFKEYS}; saveKeys(); renderKeys(); toast('Teclas padrão restauradas', 'ok'); };
 
 function openStats(){
+  setTimeout(() => { $('#statsTitle').textContent = ST?.party?.name || 'Festa de hoje'; if (document.activeElement !== $('#pName')) $('#pName').value = ST?.party?.name || ''; }, 0);
   const c = ST.counts, s = ST.stats, P = s.party || {list: []}, L = P.list || [], n = x => Number(x).toLocaleString('pt-BR');
   const by = new Map(), songs = new Map();
   let best = null;
@@ -1396,6 +1405,16 @@ $('#smClear').onclick = async () => { if (!confirmClear) { confirmClear = true; 
   confirmClear = false; $('#smClear').textContent = '🗑 Limpar lista'; const r = await api('/api/singers', {op:'clear'}); if (r.ok) { SM = []; renderSM(); toast('Lista de cantores limpa (favoritos e fotos continuam guardados)', 'ok'); } };
 let confirmClear = false;
 $('#cfSingers').onclick = () => { closeOverlay(); openSingers(); };
+
+/* ---------- nome da festa ---------- */
+function renderPartyName(){ const n = ST?.party?.name || ''; $('#partyTag').classList.toggle('hidden', !n); $('#partyTagT').textContent = n;
+  if (overlay === 'stats') $('#statsTitle').textContent = n || 'Festa de hoje'; }
+async function savePartyName(v){ v = (v || '').trim(); if (v === (ST?.party?.name || '')) return; const r = await cmd('partyName', v); if (r?.ok !== false) toast(v ? `Festa: ${v}` : 'Nome da festa apagado', 'ok'); }
+$('#pName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); savePartyName($('#pName').value); $('#pName').blur(); } else if (e.key === 'Escape') { $('#pName').blur(); } });
+$('#pName').addEventListener('change', () => savePartyName($('#pName').value));
+$('#pNew').onclick = async () => { unlock(); await cmd('zeroPartial'); toast('Festa nova começada', 'ok'); setTimeout(openStats, 300); };
+$('#partyTag').onclick = () => { unlock(); openStats(); setTimeout(() => $('#pName').focus(), 200); };
+$('#iHint').addEventListener('click', () => { unlock(); doAction('pause'); }); // "Aperte Espaço para começar agora" também funciona no clique
 
 /* ---------- tela em pé: painel embaixo do vídeo ---------- */
 const fmtT = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };

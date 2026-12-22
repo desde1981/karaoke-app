@@ -6,6 +6,11 @@
 <meta name="theme-color" content="#0b0820">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Karaokê">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icone-180.png">
 <title>Karaokê · controle</title>
 <style>
 :root{--bg:#0b0820;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.12);--ink:#f4f3ff;--muted:#a9a6d6;--dim:#6f6ca3;--pink:#ff3d8b;--cyan:#3de0ff;--violet:#8a5cff;--ok:#3dffa8;--err:#ff5a6e;--warn:#ffcf5a}
@@ -194,12 +199,28 @@ nav .live.hidden{display:none}
 .ob .tips b{color:var(--ink);display:block;font-size:15px}
 .ob .tips span{font-size:26px;flex:none}
 .ob .btn{width:100%}
+
+.menuBtn{width:32px;height:32px;flex:none;border-radius:50%;border:1px solid rgba(61,224,255,.5);background:none;color:#3de0ff;font-size:20px;font-weight:800;line-height:1;display:grid;place-items:center;padding:0}
+.modal .sheet{display:flex;flex-direction:column;gap:6px}
+.mItem{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:var(--ink);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:14px;padding:11px 12px;text-decoration:none}
+.mItem>span{font-size:22px;width:30px;text-align:center;flex:none}
+.mItem b{display:block;font-size:15px}.mItem small{display:block;font-size:12px;color:var(--muted)}
+.cfgCard{width:min(420px,100%)!important;max-height:88vh;overflow:auto}
+.cfgForm{display:flex;flex-direction:column;gap:10px}
+.cfgForm label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.cfgForm label small{color:var(--dim)}
+.cfgForm input:not([type=checkbox]),.cfgForm select{width:100%;font:inherit;font-size:16px;letter-spacing:0;text-align:left;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none}
+.cfgForm input:focus,.cfgForm select:focus{border-color:var(--pink)}
+.cfgForm label.chk{flex-direction:row;align-items:center;gap:10px;font-size:14px;color:var(--ink)}
+.cfgForm label.chk input{width:20px;height:20px;accent-color:var(--pink);flex:none}
+.partyName{display:flex;align-items:center;gap:8px;margin:-2px 0 8px}
+.partyName b{font-size:15px;color:#ffe08a}
 </style>
 </head>
 <body>
 <header>
   <div class="hrow"><div><span class="dot off" id="dot"></span><span class="brand" id="brand">Karaokê</span></div>
-    <div style="display:flex;align-items:center;gap:8px"><button class="avatar" id="avatarBtn" aria-label="Sua foto" title="Sua foto (aparece na tela da nota)"><span>📷</span></button><input type="file" id="fotoIn" accept="image/*" class="hidden"><input type="file" id="fotoCam" accept="image/*" capture="user" class="hidden"><label class="name">Seu nome <input id="by" maxlength="20" placeholder="opcional" autocomplete="nickname"></label><a href="/ajuda#celular" target="_blank" rel="noopener" aria-label="Ajuda" style="display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px solid rgba(61,224,255,.5);color:#3de0ff;font-weight:800;text-decoration:none;flex:none">?</a></div></div>
+    <div style="display:flex;align-items:center;gap:8px"><button class="avatar" id="avatarBtn" aria-label="Sua foto" title="Sua foto (aparece na tela da nota)"><span>📷</span></button><input type="file" id="fotoIn" accept="image/*" class="hidden"><input type="file" id="fotoCam" accept="image/*" capture="user" class="hidden"><label class="name">Seu nome <input id="by" maxlength="20" placeholder="opcional" autocomplete="nickname"></label><button id="menuBtn" aria-label="Menu" title="Menu: tela cheia, configurações, ajuda" class="menuBtn">⋮</button></div></div>
 </header>
 
 <section class="now" id="now">
@@ -327,6 +348,37 @@ nav .live.hidden{display:none}
   <h3>🔁 Trocar a versão</h3><p id="versP">Procurando outras versões…</p>
   <ul id="versList" style="list-style:none;overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:0"></ul>
   <div class="row"><button class="btn sec" id="versBack">Continuar a atual</button><button class="btn" id="versSkip" style="background:linear-gradient(90deg,#ff5a6e,#c2185b)">Nenhuma — próxima</button></div>
+</div></div>
+<div class="modal hidden" id="menuModal"><div class="card sheet">
+  <h3>Karaokê</h3>
+  <button class="mItem" id="mFull"><span>⛶</span><div><b id="mFullT">Tela cheia</b><small>Esconde as barras do navegador</small></div></button>
+  <button class="mItem" id="mCfg"><span>⚙️</span><div><b>Configurações</b><small>Nome da festa, intervalo, tela, senha…</small></div></button>
+  <button class="mItem" id="mInst"><span>📲</span><div><b>Instalar como app</b><small>Ícone na tela inicial, abre em tela cheia</small></div></button>
+  <a class="mItem" href="/ajuda#celular" target="_blank" rel="noopener"><span>❓</span><div><b>Ajuda</b><small>Como usar o karaokê</small></div></a>
+  <button class="btn sec" id="menuClose" style="width:100%;margin-top:6px">Fechar</button>
+</div></div>
+<div class="modal hidden" id="instModal"><div class="card">
+  <h3>📲 Instalar como app</h3>
+  <p><b>Android (Chrome):</b> toque no menu <b>⋮</b> do navegador → <b>Adicionar à tela inicial</b> (ou "Instalar app"). Depois abra pelo ícone 🎤 Karaokê.</p>
+  <p><b>iPhone (Safari):</b> toque em <b>Compartilhar</b> <span style="font-size:15px">⎙</span> → <b>Adicionar à Tela de Início</b>. Pelo ícone, ele abre em tela cheia, sem as barras do navegador.</p>
+  <p style="margin-bottom:0">O endereço é o deste QR Code; se o computador do karaokê mudar de IP, leia o QR Code de novo.</p>
+  <button class="btn" id="instOk" style="width:100%;margin-top:14px">Entendi</button>
+</div></div>
+<div class="modal hidden" id="cfgModal"><div class="card cfgCard">
+  <h3>⚙️ Configurações</h3><p>Valem para o karaokê todo (TV e celulares). As opções técnicas ficam na TV, tecla <b>F2</b>.</p>
+  <div class="cfgForm">
+    <label>Nome da festa<input id="mcParty" maxlength="40" placeholder="Ex.: Aniversário da Ana"></label>
+    <label>Nome na tela<input id="mcTitle" maxlength="40" placeholder="Karaokê"></label>
+    <label>Intervalo entre músicas (segundos)<input id="mcGap" type="number" inputmode="numeric" min="0" max="300"></label>
+    <label>Posição da tela<select id="mcOrient"><option value="h">Deitada (TV, monitor)</option><option value="v">Em pé (carro, tablet)</option><option value="auto">Automática</option></select></label>
+    <label class="chk"><input type="checkbox" id="mcAsk"> Perguntar quem vai cantar (reserva pela TV)</label>
+    <label class="chk"><input type="checkbox" id="mcFair"> Fila justa: intercalar os cantores</label>
+    <label class="chk"><input type="checkbox" id="mcClap"> Aplausos no fim de cada música</label>
+    <label class="chk"><input type="checkbox" id="mcReset"> Voltar o tom ao normal a cada música</label>
+    <label>Senha dos comandos <small>(vazio = sem senha)</small><input id="mcPin" type="password" inputmode="numeric" maxlength="20" autocomplete="off"></label>
+  </div>
+  <div class="err" id="mcErr"></div>
+  <div class="row"><button class="btn sec" id="mcCancel">Cancelar</button><button class="btn" id="mcSave">Salvar</button></div>
 </div></div>
 <div class="modal hidden" id="pinModal"><div class="card">
   <h3 id="pinH">🔒 Senha dos comandos</h3><p id="pinP">Reservar música é livre. Para pausar, pular, mudar volume/tom e mexer na fila, digite a senha.</p>
@@ -775,7 +827,7 @@ function renderVote(){
     <div class="vMsg">${MYVOTE.v ? `<span class="vF">${FACES[MYVOTE.v]}</span> Seu voto: <b>${MYVOTE.v}</b> · dá para mudar até o fim` : 'Toque numa nota de 1 a 10'}${ST.votes ? ` <span class="vCnt">· ${ST.votes} ${ST.votes === 1 ? 'voto' : 'votos'}</span>` : ''}</div>
     <div class="vSep"><span>Reaja ao vivo — aparece na TV</span></div>
     <div class="vReact">${['❤️', '👏', '👍', '🔥', '🤩'].map(e => `<button data-e="${e}">${e}</button>`).join('')}</div>
-    <div class="vHint">As reações também dão até <b>+5 pontos</b> de energia na nota final</div></div>`;
+    <div class="vHint">Os votos valem até 90 · as reações valem os <b>10 pontos</b> que faltam para o 100</div></div>`;
 }
 $('#voteBox').addEventListener('click', async e => {
   if (e.target.closest('#vFotoBtn')) { pickFoto(); return; }
@@ -838,8 +890,8 @@ function renderParty(){
   const st = r => P.by === 'nota' && r.avg != null ? `<b>${r.avg}</b> pts · ${r.n}♪` : `<b>${r.n}</b> ${r.n === 1 ? 'música' : 'músicas'}${r.best != null ? ` · ⭐${r.best}` : ''}`;
   const list = `<ol>${P.rank.slice(0, 5).map((r, i) => `<li><span class="pos">${['🥇', '🥈', '🥉'][i] || (i + 1) + 'º'}</span><span class="pav">${r.foto ? `<img src="${esc(r.foto)}" alt="">` : esc(pIni(r.name))}</span><b>${esc(r.name)}</b><span class="st">${st(r)}</span></li>`).join('')}</ol>`;
   box.innerHTML = P.ended
-    ? `<h4>🏆 Festa encerrada!</h4><div class="sub">O pódio está na TV. E agora?</div>${list}<div class="acts"><button class="btn sec" data-p="partyContinue">▶ Continuar</button><button class="btn" data-p="partyNew">✨ Nova festa</button></div>`
-    : `<h4>🏆 Ranking da festa</h4><div class="sub">${P.by === 'nota' ? 'Pela média ajustada das notas' : 'Por músicas cantadas'} · ${P.songs} ${P.songs === 1 ? 'música' : 'músicas'}</div>${list}<div class="acts"><button class="btn sec" data-p="end">🏁 Encerrar a festa</button></div>`;
+    ? `<h4>🏆 ${P.name ? esc(P.name) + ' — encerrada!' : 'Festa encerrada!'}</h4><div class="sub">O pódio está na TV. E agora?</div>${list}<div class="acts"><button class="btn sec" data-p="partyContinue">▶ Continuar</button><button class="btn" data-p="partyNew">✨ Nova festa</button></div>`
+    : `<h4>🏆 ${P.name ? esc(P.name) : 'Ranking da festa'}</h4><div class="sub">${P.by === 'nota' ? 'Pela média ajustada das notas' : 'Por músicas cantadas'} · ${P.songs} ${P.songs === 1 ? 'música' : 'músicas'}</div>${list}<div class="acts"><button class="btn sec" data-p="end">🏁 Encerrar a festa</button></div>`;
 }
 $('#partyCard').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (!b) return; vib();
   if (b.dataset.p === 'end') { if (!unlocked()) { askPin(() => $('#endModal').classList.remove('hidden')); return; } $('#endModal').classList.remove('hidden'); return; }
@@ -858,6 +910,42 @@ $('#endYes').addEventListener('click', () => { $('#endModal').classList.add('hid
   $('#obFoto').addEventListener('click', () => { setName(); if (!meName()) { toast('Escreva seu nome primeiro', 'err'); $('#obName').focus(); return; } pickFoto(); const t = setInterval(syncFoto, 500); setTimeout(() => clearInterval(t), 20000); });
   $('#obGo').addEventListener('click', () => { setName(); try { localStorage.setItem('karaoke.ob', '1'); } catch {} ob.classList.add('hidden'); vib(); if (meName()) toast(`Bem-vindo, ${meName()}! 🎉`, 'ok'); });
 })();
+
+/* ---------- menu: tela cheia, configurações, instalar como app ---------- */
+const STANDALONE = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+const canFull = () => !!document.documentElement.requestFullscreen && !STANDALONE;
+const isFull = () => !!document.fullscreenElement;
+async function goFull(on){ try { if (on && !isFull()) await document.documentElement.requestFullscreen({navigationUI:'hide'}); else if (!on && isFull()) await document.exitFullscreen(); } catch {} }
+let fullWanted = true; try { fullWanted = localStorage.getItem('karaoke.full') !== '0'; } catch {}
+document.addEventListener('pointerup', function first(){ document.removeEventListener('pointerup', first); if (fullWanted && canFull() && matchMedia('(pointer:coarse)').matches) goFull(true); }); // abre em tela cheia no primeiro toque, como um app
+document.addEventListener('fullscreenchange', () => { $('#mFullT').textContent = isFull() ? 'Sair da tela cheia' : 'Tela cheia'; });
+$('#menuBtn').addEventListener('click', () => { vib(); $('#mFull').classList.toggle('hidden', !canFull()); $('#mFullT').textContent = isFull() ? 'Sair da tela cheia' : 'Tela cheia'; $('#mInst').classList.toggle('hidden', !!STANDALONE); $('#menuModal').classList.remove('hidden'); });
+$('#menuClose').addEventListener('click', () => $('#menuModal').classList.add('hidden'));
+$('#menuModal').addEventListener('click', e => { if (e.target.id === 'menuModal') $('#menuModal').classList.add('hidden'); });
+$('#mFull').addEventListener('click', () => { const on = !isFull(); fullWanted = on; try { localStorage.setItem('karaoke.full', on ? '1' : '0'); } catch {} $('#menuModal').classList.add('hidden'); goFull(on); });
+$('#mInst').addEventListener('click', () => { $('#menuModal').classList.add('hidden'); $('#instModal').classList.remove('hidden'); });
+$('#instOk').addEventListener('click', () => $('#instModal').classList.add('hidden'));
+const admFetch = (p, b) => fetch(p, {method: b ? 'POST' : 'GET', headers: {'Content-Type': 'application/json', 'X-Karaoke-Token': TOKEN}, body: b ? JSON.stringify(b) : undefined}).then(r => r.json());
+let MC = null;
+async function openCfg(){
+  $('#menuModal').classList.add('hidden');
+  const c = await admFetch('/api/config').catch(() => null);
+  if (!c || c.ok === false) { if (c?.needPin) { askPin(openCfg); return; } toast(c?.msg || 'Não deu para abrir as configurações', 'err'); return; }
+  MC = c; $('#mcParty').value = ST?.party?.name || ''; $('#mcTitle').value = c.title || ''; $('#mcGap').value = c.gapSeconds ?? 30; $('#mcOrient').value = c.orient || 'h';
+  $('#mcAsk').checked = c.askSinger !== false; $('#mcFair').checked = !!c.fairQueue; $('#mcClap').checked = c.applause !== false; $('#mcReset').checked = !!c.resetTom; $('#mcPin').value = c.pin || '';
+  $('#mcErr').textContent = ''; $('#cfgModal').classList.remove('hidden');
+}
+$('#mCfg').addEventListener('click', () => { vib(); openCfg(); });
+$('#mcCancel').addEventListener('click', () => $('#cfgModal').classList.add('hidden'));
+$('#mcSave').addEventListener('click', async () => {
+  const pin = $('#mcPin').value.trim(), pinChanged = pin !== (MC?.pin || '');
+  const party = $('#mcParty').value.trim();
+  if (party !== (ST?.party?.name || '')) await cmd('partyName', party);
+  const r = await admFetch('/api/config', {title: $('#mcTitle').value.trim() || 'Karaokê', gapSeconds: +$('#mcGap').value || 0, orient: $('#mcOrient').value, askSinger: $('#mcAsk').checked, fairQueue: $('#mcFair').checked, applause: $('#mcClap').checked, resetTom: $('#mcReset').checked, pin}).catch(() => null);
+  if (!r || r.ok === false) { $('#mcErr').textContent = r?.msg || 'Não deu para salvar'; return; }
+  if (pinChanged) { if (pin) { const a = await api('/api/auth', {pin}); setToken(a.ok ? a.token : ''); } else setToken(''); }
+  $('#cfgModal').classList.add('hidden'); vib(); toast('Configurações salvas', 'ok');
+});
 </script>
 </body>
 </html>
