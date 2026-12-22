@@ -261,6 +261,7 @@ body.playing #toast{top:calc(var(--u)*26)}
         <div class="cfChecks"><label class="chk"><input type="checkbox" id="cfSom"> Tocar o som <b>nesta tela</b> <small>(exceção só para este navegador; desmarque nas telas que só devem mostrar a imagem)</small></label></div>
         <label>Posição da tela<select id="cfOrient"><option value="h">Deitada (horizontal) — TV e monitor</option><option value="v">Em pé (vertical) — multimídia do carro, tablet em pé</option><option value="auto">Automática — segue a posição do aparelho</option></select></label>
         <label>Formato da tela<select id="cfScreen"><option value="auto">Tela inteira (como está)</option><option value="16:9">16:9 — TV / monitor HD, Full HD, 4K</option><option value="4:3">4:3 — TV / monitor antigo</option><option value="21:9">21:9 — ultra-wide</option></select></label>
+        <label>Efeitos visuais<select id="cfLite"><option value="auto">Automático (leve em TV box e Fire Stick)</option><option value="on">Leves — para aparelho fraco, sem travar</option><option value="off">Completos — computador e celular bons</option></select></label>
         <div class="cfNet"><button type="button" class="btn" id="cfNetBtn">📶 Testar a rede desta TV</button><span id="cfNetRes">Mede a velocidade até o computador das músicas e diz se a música vai travar.</span></div>
         <label>Vídeos antigos (4:3)<select id="cfFit"><option value="contain">Proporção original (faixas pretas nos lados)</option><option value="stretchOld">Esticar os antigos para preencher a tela</option><option value="zoomOld">Ampliar os antigos (corta um pouco em cima e embaixo, sem distorcer)</option><option value="fill">Esticar todos os vídeos para preencher</option></select></label>
         <p class="cfNote">“16:9” simula aqui no ultra-wide como fica na TV. Vale para os vídeos da pasta; os do YouTube sempre mantêm a proporção.</p>
@@ -450,6 +451,11 @@ async function loadFiles(){ const d = await (await fetch('/api/files')).json(); 
 
 /* ---------- estado vindo do servidor ---------- */
 let ST = null;
+/* modo leve: decide por aparelho (fica guardado nele, não no servidor) */
+function liteAuto(){ const ua = navigator.userAgent; return /AFT[A-Z0-9]|Fire TV|Android TV|AndroidTV|BRAVIA|SMART-TV|SmartTV|TV Box|MiTV|; wv\).*TV/i.test(ua) || (navigator.deviceMemory && navigator.deviceMemory <= 2) || (/Android/i.test(ua) && (navigator.hardwareConcurrency || 8) <= 4 && Math.max(screen.width, screen.height) >= 1280 && !matchMedia('(pointer:coarse)').matches); }
+function liteMode(){ let v = 'auto'; try { v = localStorage.getItem('karaokeLite') || 'auto'; } catch {} return v; }
+function applyLite(){ const v = liteMode(); document.documentElement.classList.toggle('lite', v === 'on' || (v === 'auto' && !!liteAuto())); }
+applyLite();
 let lostT = 0;
 function connect(){
   const es = new EventSource('/api/events?tv=1');
@@ -708,6 +714,8 @@ video.addEventListener('waiting', async () => {
   STALL.busy = true; STALL.at = Date.now();
   try { const d = await netDiag(); toast('A música está travando. ' + d.msg, d.slow ? 'err' : '', 12000); } catch {} finally { STALL.busy = false; }
 });
+$('#cfLite').value = liteMode();
+$('#cfLite').addEventListener('change', () => { try { localStorage.setItem('karaokeLite', $('#cfLite').value); } catch {} applyLite(); toast(document.documentElement.classList.contains('lite') ? 'Efeitos leves nesta TV' : 'Efeitos completos nesta TV', 'ok'); });
 $('#cfNetBtn').addEventListener('click', async () => {
   const r = $('#cfNetRes'); r.textContent = 'Testando…';
   try { r.textContent = (await netDiag()).msg; } catch { r.textContent = 'Não consegui medir a rede.'; }
