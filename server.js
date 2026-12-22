@@ -403,11 +403,11 @@ function finishScore(c) { // fim da música: média dos votos, de 0 a 100; sem v
   if (!c || VOTE.id !== c.id || (!VOTE.by.size && !VOTE.reN)) return false; // sem votos e sem reações: não mostra nota
   const vals = [...VOTE.by.values()].map(x => x.v), avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
   // a nota dos votos vale até 90; os outros 10 pontos são a energia da plateia (reações), para que só dê 100 com votos altos E muita reação
-  const base = Math.round(avg * 9), singer = String(c.by || '').trim();
+  const base = Math.round(avg), singer = String(c.by || '').trim();
   // energia: reações de cada pessoa contam até 25 (uma pessoa sozinha não enche a barra), comparadas com a média da festa
   const eff = [...VOTE.re.values()].reduce((a, r) => a + Math.min(25, r.n || 0), 0);
   const P = STATS.party, past = ((P && P.list) || []).filter(x => x.score != null && x.re != null).map(x => x.re);
-  const ref = past.length ? past.reduce((a, b) => a + b, 0) / past.length : 0, target = Math.max(20, ref * 1.5); // 10 pontos = 50% acima da média de reações da festa
+  const ref = past.length ? past.reduce((a, b) => a + b, 0) / past.length : 0, target = Math.max(40, ref * 2); // 10 pontos só com muita reação: o dobro da média da festa (no mínimo 40)
   let bonus = Math.min(10, Math.round(10 * Math.min(1, eff / target))), score = Math.min(100, base + bonus), baseShow = base;
   if (!vals.length) { // ninguém votou, mas a plateia reagiu: as reações viram a nota, de 50 a 85 (menos que uma nota de verdade)
     if (!eff) { VOTE = { id: null, by: new Map(), re: new Map(), reN: 0, reE: {} }; return false; }
@@ -1075,7 +1075,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/vote') { // nota da plateia (não precisa de senha, como reservar)
         const c = S.current, v = Math.round(+b.v), cid = String(b.client || '').slice(0, 40), name = String(b.name || '').trim().slice(0, 24);
         if (!c || c.id !== b.id) return json(res, { ok: false, msg: 'Essa música já acabou' });
-        if (!(v >= 1 && v <= 10) || !cid) return json(res, { ok: false, msg: 'Voto inválido' });
+        if (!(v >= 0 && v <= 90 && v % 10 === 0) || !cid) return json(res, { ok: false, msg: 'Voto inválido — atualize a página do celular' }); // notas 0, 10, 20 … 90
         if (name && c.by && singerKey({ by: name }) === singerKey(c)) return json(res, { ok: false, self: true, msg: 'Quem canta não vota na própria música 😉' });
         if (VOTE.id !== c.id) VOTE = { id: c.id, by: new Map(), re: new Map(), reN: 0, reE: {} };
         VOTE.by.set(cid, { v, name }); broadcastState();

@@ -316,7 +316,7 @@ nav .live.hidden{display:none}
   <div class="me"><button class="avatar" id="obFoto" aria-label="Sua foto"><span>📷</span></button><input id="obName" maxlength="20" placeholder="Seu nome" autocomplete="nickname"></div>
   <div class="tips">
     <div><span>🔎</span><p style="margin:0"><b>Escolha e reserve</b>Procure pelo nome, pelo código ou no YouTube.</p></div>
-    <div><span>🎤</span><p style="margin:0"><b>Vote em quem canta</b>Dê nota de 1 a 10 — a TV mostra a média no fim.</p></div>
+    <div><span>🎤</span><p style="margin:0"><b>Vote em quem canta</b>Dê nota de 0 a 90 — a TV mostra a média no fim.</p></div>
     <div><span>❤️</span><p style="margin:0"><b>Reaja ao vivo</b>Corações e aplausos sobem na TV e dão pontos extras.</p></div>
   </div>
   <button class="btn" id="obGo">Começar</button>
@@ -806,9 +806,9 @@ let favT = 0; byIn.addEventListener('input', () => { clearTimeout(favT); favT = 
 renderSinger(); renderDigits(); connect(); loadFav();
 if (TOKEN) api('/api/auth', {token:TOKEN}).then(r => { if (!r.ok) setToken(''); });
 
-/* ---------- votar: nota de 1 a 10 enquanto alguém canta ---------- */
-const FACES = ['', '😬', '😕', '😐', '🙂', '😊', '😀', '😃', '🤩', '🔥', '🏆'];
-let MYVOTE = {id: null, v: 0}, lastCurId = null;
+/* ---------- votar: nota de 0 a 90 enquanto alguém canta ---------- */
+const FACES = {0:'😬', 10:'😕', 20:'😐', 30:'🙂', 40:'😊', 50:'😀', 60:'😃', 70:'🤩', 80:'🔥', 90:'🏆'}; // notas de 0 a 90; os últimos 10 pontos vêm das reações
+let MYVOTE = {id: null, v: -1}, lastCurId = null;
 try { $('#autoVote').checked = localStorage.getItem('karaoke.autoVote') === '1'; } catch {}
 $('#autoVote').addEventListener('change', e => { try { localStorage.setItem('karaoke.autoVote', e.target.checked ? '1' : '0'); } catch {} });
 const sameName = (a, b) => a && b && a.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim() === b.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -816,15 +816,15 @@ function renderVote(){
   const c = ST?.current, box = $('#voteBox');
   if (!c) { box.innerHTML = `<div class="vHow"><div class="big">🎤</div><h4>Ninguém está cantando agora</h4>
     Volte aqui quando alguém começar a cantar e dê a sua nota.
-    <ol><li>Enquanto a música toca, escolha uma nota de <b>1 a 10</b> (dá para mudar até o fim).</li><li>No fim da música, a TV mostra a <b>média das notas</b> da plateia, com som e efeitos.</li><li>Se ninguém votar, não aparece nota.</li></ol>
+    <ol><li>Enquanto a música toca, escolha uma nota de <b>0 a 90</b> (dá para mudar até o fim).</li><li>No fim da música, a TV mostra a <b>média das notas</b> da plateia, com som e efeitos.</li><li>Se ninguém votar, não aparece nota.</li></ol>
     <div class="vFotoTip">Quer aparecer com foto na tela da nota?<br><button id="vFotoBtn">📷 Colocar minha foto</button></div></div>`; return; }
-  if (MYVOTE.id !== c.id) MYVOTE = {id: c.id, v: 0};
+  if (MYVOTE.id !== c.id) MYVOTE = {id: c.id, v: -1};
   const mine = c.by && sameName(meName(), c.by);
   const who = `<div class="vWho">${ST.singerFoto ? `<div class="ph"><img src="${esc(ST.singerFoto)}" alt=""></div>` : ''}<b>${esc(c.by || 'Quem está cantando')}</b><small>${esc(c.title || '')}${c.artist ? ' · ' + esc(c.artist) : ''}</small></div>`;
   if (mine) { box.innerHTML = `<div class="vCard">${who}<div class="vFace">🎤</div><div class="vMsg"><b>É você que está cantando!</b><br>A plateia está votando — a nota aparece na TV no fim da música.${ST.votes ? `<br>${ST.votes} ${ST.votes === 1 ? 'voto' : 'votos'} até agora` : ''}</div></div>`; return; }
   box.innerHTML = `<div class="vCard">${who}<div class="vQ">Sua nota</div>
-    <div class="vGrid">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button data-n="${n}" class="${MYVOTE.v === n ? 'sel' : ''}">${n}</button>`).join('')}</div>
-    <div class="vMsg">${MYVOTE.v ? `<span class="vF">${FACES[MYVOTE.v]}</span> Seu voto: <b>${MYVOTE.v}</b> · dá para mudar até o fim` : 'Toque numa nota de 1 a 10'}${ST.votes ? ` <span class="vCnt">· ${ST.votes} ${ST.votes === 1 ? 'voto' : 'votos'}</span>` : ''}</div>
+    <div class="vGrid">${[0, 10, 20, 30, 40, 50, 60, 70, 80, 90].map(n => `<button data-n="${n}" class="${MYVOTE.v === n ? 'sel' : ''}">${n}</button>`).join('')}</div>
+    <div class="vMsg">${MYVOTE.v >= 0 ? `<span class="vF">${FACES[MYVOTE.v]}</span> Seu voto: <b>${MYVOTE.v}</b> · dá para mudar até o fim` : 'Toque numa nota de 0 a 90 · os 10 pontos que faltam vêm das reações'}${ST.votes ? ` <span class="vCnt">· ${ST.votes} ${ST.votes === 1 ? 'voto' : 'votos'}</span>` : ''}</div>
     <div class="vSep"><span>Reaja ao vivo — aparece na TV</span></div>
     <div class="vReact">${['❤️', '👏', '👍', '🔥', '🤩'].map(e => `<button data-e="${e}">${e}</button>`).join('')}</div>
     <div class="vHint">Os votos valem até 90 · as reações valem os <b>10 pontos</b> que faltam para o 100</div></div>`;
@@ -839,7 +839,7 @@ $('#voteBox').addEventListener('click', async e => {
   const b = e.target.closest('button[data-n]'); if (!b || !ST?.current) return; vib(); const v = +b.dataset.n, id = ST.current.id;
   MYVOTE = {id, v}; renderVote();
   const r = await api('/api/vote', {id, v, client: CID, name: meName()});
-  if (!r.ok) { MYVOTE = {id, v: 0}; renderVote(); toast(r.msg, 'err'); } });
+  if (!r.ok) { MYVOTE = {id, v: -1}; renderVote(); toast(r.msg, 'err'); } });
 /* reações: cada toque conta; os toques rápidos vão juntos num pacote e sobem todos na TV */
 const RQ = new Map(); let rqT = 0;
 function queueReact(em){ RQ.set(em, (RQ.get(em) || 0) + 1); if (!rqT) rqT = setTimeout(flushReact, 250); }
