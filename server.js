@@ -964,7 +964,7 @@ const isLan = req => { const a = String(req.socket.remoteAddress || '').replace(
 const isAdmin = req => isLocal(req) || (isLan(req) && (!CFG.pin || req.headers['x-karaoke-token'] === authToken()));
 const NOADMIN = req => ({ ok: false, needPin: isLan(req) && !!CFG.pin, msg: isLan(req) ? 'Digite a senha do karaokê para abrir as configurações' : 'Só pela rede de casa' });
 const authToken = () => crypto.createHmac('sha256', CFG.authSalt).update(String(CFG.pin)).digest('hex').slice(0, 32);
-const canControl = (req, b) => isLocal(req) || !CFG.pin || (b && b.token === authToken());
+const canControl = (req, b) => isLocal(req) || !CFG.pin || (b && b.token === authToken()) || req.headers['x-karaoke-token'] === authToken(); // celular manda no corpo; tela da TV de outro computador manda no cabeçalho
 const FAILS = new Map();
 async function auth(req, b) {
   if (!CFG.pin) return { ok: true, token: '', open: true };
@@ -1070,7 +1070,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (['/api/config', '/api/rescan', '/api/update', '/api/quit', '/api/learn', '/api/naogostei-reset', '/api/share', '/api/remote-scan', '/api/netshare'].includes(p) && !isAdmin(req)) return json(res, NOADMIN(req), 403);
       if (p === '/api/auth') return json(res, await auth(req, b));
-      if ((p === '/api/cmd' || p === '/api/ended') && !canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Comandos protegidos por senha' }, 403);
+      if (p === '/api/cmd' && !canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Comandos protegidos por senha' }, 403); // o aviso de fim de música (/api/ended) passa sempre: sem ele a música trava na tela
       if (p === '/api/reserve') return json(res, await reserveLocal(b.code, b.by, b.cid));
       if (p === '/api/vote') { // nota da plateia (não precisa de senha, como reservar)
         const c = S.current, v = Math.round(+b.v), cid = String(b.client || '').slice(0, 40), name = String(b.name || '').trim().slice(0, 24);

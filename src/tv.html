@@ -402,7 +402,16 @@ const api = (p, b) => fetch(p, b ? {method:'POST', headers:{'Content-Type':'appl
 const IS_HERE = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname); // tela aberta no próprio computador do karaokê
 const somPadrao = where => (where || ST?.soundWhere) === 'local' ? IS_HERE : true;
 const SOM = () => { let o = null; try { o = localStorage.getItem('karaokeSom'); } catch {} return o === '1' ? true : o === '0' ? false : somPadrao(); };
-const cmd = (c, arg) => api('/api/cmd', {cmd:c, arg});
+let pinAsking = null;
+async function askTvPin(){ // tela aberta por outro computador da casa e o karaokê tem senha: pede uma vez e guarda
+  if (pinAsking) return pinAsking;
+  pinAsking = (async () => { const pin = prompt('O karaokê tem senha. Digite a senha (a mesma do celular) para usar os comandos nesta tela:'); if (!pin) return false;
+    const a = await api('/api/auth', {pin}); if (!a.ok) { toast(a.msg || 'Senha incorreta', 'err'); return false; }
+    try { localStorage.setItem('karaokeAdm', a.token); } catch {} toast('Comandos liberados nesta tela', 'ok'); return true; })();
+  try { return await pinAsking; } finally { pinAsking = null; }
+}
+const cmd = async (c, arg) => { let r = await api('/api/cmd', {cmd:c, arg}).catch(() => ({ok:false}));
+  if (r && r.auth && await askTvPin()) r = await api('/api/cmd', {cmd:c, arg}); return r; };
 
 /* ---------- teclas (guardadas nesta TV) ---------- */
 const ACTIONS = [['confirm','Confirmar / tocar'],['clear','Limpar código'],['cancel','Cancelar / pular música'],['pause','Pausar'],
@@ -1249,7 +1258,7 @@ let VERS = null;
 async function openVersions(){
   const cur = ST.current.id; VERS = {cur, items:[], sel:0};
   openOverlay('vers'); $('#vCount').textContent = 'Procurando outras versões…'; $('#vNow').textContent = ST.current.title || ''; $('#vList').innerHTML = '';
-  const r = await api('/api/cmd', {cmd:'versions'});
+  const r = await cmd('versions');
   if (!VERS || VERS.cur !== cur) return;
   if (!r.ok) { $('#vCount').textContent = r.msg || 'Não foi possível'; return; }
   VERS.items = r.items; $('#vCount').textContent = r.items.length ? `${r.items.length} outras versões${r.msg ? ' · ' + r.msg : ''}` : (r.msg || 'Não achei outras versões — talvez essa música não tenha karaokê bom no YouTube'); renderVersions();
@@ -1259,9 +1268,9 @@ function renderVersions(){
   $('#vList').innerHTML = it.slice(start, start + per).map((v, k) => { const i = start + k;
     return `<li class="${i === VERS.sel ? 'sel' : ''}" data-i="${i}"><img src="${esc(v.thumb)}" alt=""><div style="min-width:0"><div class="rt">${esc(v.title || 'Versão ' + (i + 1))}</div><div class="ra">${esc(v.channel)}</div></div><span class="rs st-ok">tocar</span></li>`; }).join('');
 }
-async function pickVersion(i){ const v = VERS?.items[i]; if (!v) return; const r = await api('/api/cmd', {cmd:'swap', arg:{cur:VERS.cur, yt:v.id, title:v.title, channel:v.channel}}); VERS = null; closeOverlay(); if (!r.ok) toast(r.msg, 'err'); }
+async function pickVersion(i){ const v = VERS?.items[i]; if (!v) return; const r = await cmd('swap', {cur:VERS.cur, yt:v.id, title:v.title, channel:v.channel}); VERS = null; closeOverlay(); if (!r.ok) toast(r.msg, 'err'); }
 function versBack(){ VERS = null; closeOverlay(); cmd('swapResume'); }
-function versSkip(){ const c = VERS?.cur; VERS = null; closeOverlay(); api('/api/cmd', {cmd:'swapCancel', arg:{cur:c}}); }
+function versSkip(){ const c = VERS?.cur; VERS = null; closeOverlay(); cmd('swapCancel', {cur:c}); }
 $('#vList').addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) pickVersion(+li.dataset.i); });
 $('#vBack').onclick = versBack; $('#vSkip').onclick = versSkip;
 function doAction(act){
