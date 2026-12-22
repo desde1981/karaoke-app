@@ -732,6 +732,66 @@ function ghApi(method, url, body) {
     rq.on('error', rej); rq.setTimeout(30000, () => rq.destroy(new Error('tempo esgotado'))); if (data) rq.write(data); rq.end();
   });
 }
+/* ---------- épocas: o computador que aprende consulta, aos poucos, o ano de cada música no MusicBrainz e compartilha ---------- */
+const MBFILE = path.join(BASE, 'karaoke-anos-mb.json'); let MB = {}; try { MB = JSON.parse(fs.readFileSync(MBFILE, 'utf8')); } catch {}
+let mbBusy = false, mbNew = 0, mbMsg = '';
+const cleanT = t => String(t || '').replace(/\(.*?\)|\[.*?\]/g, ' ').split(/\s+-\s+(?:ao vivo|live|remaster|vers|ac[uú]stic|radio edit)/i)[0].replace(/\s+/g, ' ').trim();
+const artParts = a => { const full = fold(a); const parts = String(a || '').split(/\s+-\s+|-(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])|\s+&\s+|\s+(?:feat\.?|ft\.?|part\.?|participa[cç][aã]o)\s+|\s+[Ee]\s+(?=[A-ZÁÉÍÓÚ])|,\s*/).map(fold).filter(Boolean); return [full, ...parts.filter(p => p !== full)]; };
+const titleOk = (w, g) => { w = fold(w); g = fold(cleanT(g)); return !!w && (w === g || (w.length > 3 && (g.startsWith(w) || (w.startsWith(g) && g.length > 3)))); };
+const artistOk = (parts, g) => { g = fold(g); return !!g && parts.some(p => p.length >= 3 && (g.includes(p) || p.includes(g))); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function mbGet(url) {
+  return new Promise(res => { const rq = https.get(url, { headers: { 'User-Agent': 'KaraokeCatalogo/1.0 ( https://github.com/desde1981/karaoke-app )', Accept: 'application/json' } }, r => {
+    let b = ''; r.setEncoding('utf8'); r.on('data', d => b += d); r.on('end', () => { try { res({ status: r.statusCode, j: JSON.parse(b) }); } catch { res({ status: r.statusCode || 0, j: null }); } }); });
+    rq.on('error', () => res({ status: 0, j: null })); rq.setTimeout(20000, () => rq.destroy()); });
+}
+async function mbYear(song) {
+  const parts = artParts(song.artist), t = cleanT(song.title), a = (parts[1] || parts[0]).replace(/[^\w\s]/g, ' ');
+  const q = `recording:"${t.replace(/"/g, '')}" AND artist:(${a})`;
+  const r = await mbGet('https://musicbrainz.org/ws/2/recording?fmt=json&limit=100&query=' + encodeURIComponent(q));
+  if (r.status !== 200 || !r.j) return null;
+  const now = new Date().getFullYear(); let best = 0;
+  for (const x of r.j.recordings || []) {
+    if ((x.score || 0) < 70 || !titleOk(t, x.title)) continue;
+    const names = (x['artist-credit'] || []).map(c => (c.name || '') + ' ' + (c.artist?.name || '')).join(' ');
+    if (!artistOk(parts, names)) continue;
+    const y = +String(x['first-release-date'] || '').slice(0, 4); if (y >= 1900 && y <= now && (!best || y < best)) best = y;
+  }
+  return best;
+}
+async function pushAnos() {
+  if (!CFG.githubToken || !/^[\w.-]+\/[\w.-]+$/.test(CFG.updateRepo || '')) return;
+  const url = `https://api.github.com/repos/${CFG.updateRepo}/contents/catalogo/anos-mb.json`;
+  let sha, remote = {};
+  try { const f = await ghApi('GET', url + '?ref=main'); sha = f.sha; remote = JSON.parse(f.content ? Buffer.from(f.content, 'base64').toString('utf8') : (await getBuf(f.download_url)).toString('utf8')); } catch (e) { if (e.status !== 404) throw e; }
+  const merged = { ...remote, ...MB }, sorted = {}; for (const k of Object.keys(merged).sort()) sorted[k] = merged[k];
+  if (Object.keys(sorted).length === Object.keys(remote).length) return;
+  await ghApi('PUT', url, { message: `Épocas: ${Object.keys(sorted).length} músicas consultadas`, content: Buffer.from(JSON.stringify(sorted)).toString('base64'), branch: 'main', ...(sha ? { sha } : {}) });
+  MB = sorted; fs.writeFileSync(MBFILE, JSON.stringify(MB)); log(`Épocas compartilhadas: ${Object.keys(MB).length} músicas consultadas`);
+}
+async function anosWorker() {
+  if (mbBusy || IS_ANDROID || CFG.learn === false || !CFG.githubToken) return; mbBusy = true;
+  try {
+    try { const buf = await getBuf(`https://raw.githubusercontent.com/${CFG.updateRepo}/main/catalogo/anos-mb.json`); MB = { ...JSON.parse(buf.toString('utf8')), ...MB }; } catch {}
+    const todo = [...CAT.keys()].filter(c => !(c in MB)); if (!todo.length) { mbMsg = 'Épocas: todas as músicas já foram consultadas'; return; }
+    log(`Épocas: consultando o ano de ${todo.length} músicas (1 por segundo, em segundo plano)`);
+    let errs = 0;
+    for (const c of todo) {
+      if (CFG.learn === false || !CFG.githubToken) break;
+      const s = CAT.get(c); if (!s) continue;
+      await sleep(1150);
+      const y = await mbYear(s);
+      if (y === null) { if (++errs > 30) { log('Épocas: a base de músicas não está respondendo; tento mais tarde'); break; } await sleep(20000); continue; }
+      errs = 0; MB[c] = y; mbNew++;
+      if (mbNew % 100 === 0) fs.writeFileSync(MBFILE, JSON.stringify(MB));
+      if (mbNew >= 1000) { try { await pushAnos(); mbNew = 0; } catch (e) { log('Épocas: não consegui compartilhar —', e.message); } }
+    }
+  } finally {
+    try { fs.writeFileSync(MBFILE, JSON.stringify(MB)); if (mbNew) { await pushAnos(); mbNew = 0; } } catch (e) { log('Épocas: não consegui compartilhar —', e.message); }
+    mbBusy = false;
+  }
+}
+
 async function shareYoutube() {
   if (!CFG.githubToken || !/^[\w.-]+\/[\w.-]+$/.test(CFG.updateRepo || '')) return { ok: false, msg: 'Sem token do GitHub' };
   const url = `https://api.github.com/repos/${CFG.updateRepo}/contents/catalogo/youtube.json`;
@@ -1224,4 +1284,5 @@ server.on('listening', async () => {
   checkLearnTask();
   setInterval(() => { const d = new Date(); if (CFG.learn !== false && d.getHours() * 60 + d.getMinutes() >= learnMinutes() && LEARN.lastDay !== today() && Date.now() > (LEARN.waitUntil || 0)) learn(false); }, 60000);
   setInterval(() => { for (const c of clients) try { c.res.write(': ping\n\n'); } catch {} }, 20000);
+  setTimeout(anosWorker, 120000); setInterval(anosWorker, 3 * 3600000); // épocas (só no computador que aprende)
 });

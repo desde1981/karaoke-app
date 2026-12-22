@@ -1,13 +1,11 @@
 name: Épocas das músicas
 
-# Descobre o ano de cada música (anos 60, 70, 80…). Continua de onde parou a cada execução;
-# quando tudo já foi consultado, termina em segundos.
+# Gera catalogo/anos.json (ano de cada música: anos 60, 70, 80…) a partir das consultas
+# feitas pelo computador do karaokê que fica ligado (catalogo/anos-mb.json) e das correções em tools/anos.txt.
 on:
-  schedule:
-    - cron: '23 */6 * * *'
   push:
     branches: [main]
-    paths: ['catalogo/musicas.ini', 'tools/anos.py', 'tools/anos.txt']
+    paths: ['catalogo/anos-mb.json', 'catalogo/musicas.ini', 'tools/anos.py', 'tools/anos.txt']
   workflow_dispatch:
 
 permissions:
@@ -20,18 +18,16 @@ concurrency:
 jobs:
   anos:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: python tools/anos.py 320
+      - run: python tools/anos.py --so-gerar
       - name: Gravar
-        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add catalogo/anos.json tools/anos-cache.json
+          git add catalogo/anos.json
           git diff --cached --quiet && exit 0
           git commit -m "Épocas das músicas atualizadas"
           for i in 1 2 3 4 5; do git pull --rebase -q && git push && break; sleep 10; done

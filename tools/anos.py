@@ -99,6 +99,12 @@ try:
     CACHEDATA = json.load(open(CACHE, encoding='utf-8'))
 except Exception:
     CACHEDATA = {}
+# consultas feitas pelos computadores do karaokê (o que fica ligado e aprende) — catalogo/anos-mb.json
+try:
+    for _c, _y in json.load(open(os.path.join(ROOT, 'catalogo', 'anos-mb.json'), encoding='utf-8')).items():
+        CACHEDATA.setdefault(_c, {})['mb'] = _y
+except Exception:
+    pass
 LOCK = threading.Lock()
 
 
@@ -155,8 +161,9 @@ def build():
         d = CACHEDATA.get(c, {})
         ys = [y for y in (d.get('mb'),) if y]
         if ys: found[c] = min(ys)
-    by_art = {}
+    by_art, tot_art = {}, {}
     for c, y in found.items(): by_art.setdefault(fold(SONGS[c]['a']), []).append(y)
+    for c, s in SONGS.items(): tot_art[fold(s['a'])] = tot_art.get(fold(s['a']), 0) + 1
     out, est = {}, 0
     for c, s in SONGS.items():
         fa = fold(s['a'])
@@ -164,7 +171,7 @@ def build():
         if c in found: out[c] = found[c]; continue
         if fa in manual_art: out[c] = manual_art[fa]; continue
         ys = [] if re.search(r'infantil|v[aá]rios|diversos|folcl', fa) else sorted(by_art.get(fa, []))
-        if len(ys) >= 3:
+        if len(ys) >= 5 and len(ys) >= 0.3 * tot_art.get(fa, 1):
             lo, hi = ys[len(ys) // 10], ys[(len(ys) * 9) // 10]
             if hi - lo <= 12: out[c] = int(median(ys)); est += 1
     data = json.dumps(dict(sorted(out.items())), separators=(',', ':'))

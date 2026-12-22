@@ -130,6 +130,8 @@ body.playing #toast{top:calc(var(--u)*26)}
       <div class="label">Digite o código da música</div>
       <div class="digits" id="digits"></div>
       <div class="preview" id="preview"></div>
+      <div class="quick" id="quick"></div>
+      <div class="homeStats" id="homeStats"></div>
     </section>
     <aside class="queue glass">
       <div class="qHead">Fila de reservas <span class="badge" id="qCount">0</span></div>
@@ -339,8 +341,8 @@ const keyLabel = k => ({SPACE:'Espaço', ENTER:'Enter', ESC:'Esc', ARROWUP:'↑'
 /* ---------- catálogo e arquivos ---------- */
 let CAT = new Map(), NORM = null, KIND = new Map(), catV = -1, filesV = -1;
 const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-async function loadCatalog(){ const d = await (await fetch('/api/catalog')).json(); CAT = new Map(); for (const r of d.s) CAT.set(r[0], {code:r[0], artist:d.a[r[1]] || '', title:r[2] || '', start:r[3] || ''}); NORM = null; renderPreview(); }
-async function loadFiles(){ const d = await (await fetch('/api/files')).json(); YTSET = new Set(d.yt ? d.yt.split(',') : []); KIND = new Map(); for (const [k, list] of [['video', d.video], ['rps', d.rps], ['other', d.other]]) for (const c of (list ? list.split(',') : [])) KIND.set(c, k); NORM = null; renderPreview(); }
+async function loadCatalog(){ const d = await (await fetch('/api/catalog')).json(); CAT = new Map(); for (const r of d.s) CAT.set(r[0], {code:r[0], artist:d.a[r[1]] || '', title:r[2] || '', start:r[3] || ''}); NORM = null; renderPreview(); renderHomeStats(); }
+async function loadFiles(){ const d = await (await fetch('/api/files')).json(); YTSET = new Set(d.yt ? d.yt.split(',') : []); KIND = new Map(); for (const [k, list] of [['video', d.video], ['rps', d.rps], ['other', d.other]]) for (const c of (list ? list.split(',') : [])) KIND.set(c, k); NORM = null; renderPreview(); renderHomeStats(); }
 
 /* ---------- estado vindo do servidor ---------- */
 let ST = null;
@@ -989,16 +991,31 @@ function doAction(act){
 }
 document.addEventListener('dblclick', e => { if (!e.target.closest('button,kbd,.hints,.ctlBar,.panel,#digits')) toggleFullscreen(); });
 
+/* teclas na ordem: Esc, 0–9, Enter, F2…F12; embaixo, as do meio da música */
+const KEYRANK = k => { k = String(k || ''); if (k === 'ESC') return 0; if (k === '0–9') return 1; if (k === 'ENTER') return 2;
+  const f = /^F(\d+)$/.exec(k); if (f) return 10 + +f[1]; return 100; };
 function renderHints(){
   const K = KEYS;
-  // [[tecla, ação], ...], rótulo, ação do rótulo
-  const h = [[[['0–9', 'keypad']], 'Código', 'keypad'], [[[K.confirm, 'confirm']], 'Tocar / reservar', 'confirm'], [[[K.search, 'search']], 'Buscar', 'search'], [[[K.random, 'random']], 'Aleatória', 'random'],
-    [[[K.tomUp, 'tomUp'], [K.tomDown, 'tomDown']], 'Tom'], [[[K.volUp, 'volUp'], [K.volDown, 'volDown']], 'Volume'],
-    [[[K.pause, 'pause']], 'Pausar', 'pause'], [[[K.restart, 'restart']], 'Reiniciar (2× anterior)', 'restart'], [[[K.next, 'next']], 'Próxima', 'next'],
-    [[[K.exit, 'exit']], 'Parar', 'exit'], [[[K.setup, 'setup']], 'Config.', 'setup'], [[[K.quit, 'quit']], 'Fechar', 'quit']];
-  $('#hints').innerHTML = h.filter(([keys]) => keys.every(([k]) => k)).map(([keys, l, la]) =>
-    `<span class="hint"${la ? ` data-act="${la}"` : ''}>${keys.map(([k, a]) => `<kbd data-act="${a}">${keyLabel(k)}</kbd>`).join('')} ${l}</span>`).join('');
+  const main = [[[['0–9', 'keypad']], 'Código', 'keypad'], [[[K.confirm, 'confirm']], 'Tocar', 'confirm'], [[[K.exit, 'exit']], 'Parar', 'exit'],
+    [[[K.setup, 'setup']], 'Config.', 'setup'], [[[K.search, 'search']], 'Buscar', 'search'], [[[K.random, 'random']], 'Aleatória', 'random'],
+    [[[K.favs, 'favs']], 'Favoritos', 'favs'], [[[K.fav, 'fav']], 'Favoritar', 'fav'], [[[K.dislike, 'dislike']], 'Trocar versão', 'dislike'],
+    [[[K.stats, 'stats']], 'Mais cantadas', 'stats'], [[[K.fullscreen, 'fullscreen']], 'Tela cheia', 'fullscreen'], [[[K.quit, 'quit']], 'Fechar', 'quit']]
+    .filter(([keys]) => keys.every(([k]) => k)).sort((a, b) => KEYRANK(a[0][0][0]) - KEYRANK(b[0][0][0]));
+  const play = [[[[K.pause, 'pause']], 'Pausar', 'pause'], [[[K.restart, 'restart']], 'Reiniciar', 'restart'], [[[K.next, 'next']], 'Próxima', 'next'],
+    [[[K.tomDown, 'tomDown'], [K.tomUp, 'tomUp']], 'Tom'], [[[K.volDown, 'volDown'], [K.volUp, 'volUp']], 'Volume'],
+    [[[K.clear, 'clear']], 'Limpar código', 'clear'], [[[K.cancel, 'cancel']], 'Tirar última reserva', 'cancel']].filter(([keys]) => keys.every(([k]) => k));
+  const item = ([keys, l, la]) => `<span class="hint"${la ? ` data-act="${la}"` : ''}>${keys.map(([k, a]) => `<kbd data-act="${a}">${keyLabel(k)}</kbd>`).join('')} ${l}</span>`;
+  $('#hints').innerHTML = `<div class="hintRow"><b>Teclas</b>${main.map(item).join('')}</div><div class="hintRow"><b>Na música</b>${play.map(item).join('')}</div>`;
+  $('#quick').innerHTML = [['🔍', 'Buscar', 'search'], ['🎲', 'Aleatória', 'random'], ['⭐', 'Favoritos', 'favs'], ['📊', 'Ranking', 'stats']]
+    .map(([i, l, a]) => `<button class="qTile" data-act="${a}"><span class="qi">${i}</span><span class="ql">${l}</span></button>`).join('');
 }
+function renderHomeStats(){
+  let vid = 0; for (const k of KIND.values()) if (k === 'video') vid++;
+  let yt = 0; for (const c of YTSET) if (!KIND.has(c)) yt++;
+  const n = x => x.toLocaleString('pt-BR');
+  $('#homeStats').innerHTML = CAT.size ? `<span><b>${n(CAT.size)}</b> músicas no catálogo</span><span><b>${n(vid)}</b> com vídeo</span><span><b>${n(yt)}</b> prontas do YouTube</span>` : '';
+}
+$('#quick').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { unlock(); doAction(b.dataset.act); } });
 $('#digits').addEventListener('click', () => { unlock(); openKeypad(); });
 $('#hints').addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) { unlock(); doAction(el.dataset.act); } });
 let ctlT = 0;
