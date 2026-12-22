@@ -777,11 +777,20 @@ $('#voteBox').addEventListener('click', async e => {
   if (rb) { if (!ST?.current) return; vib(); const em = rb.dataset.e; rb.classList.remove('hit'); void rb.offsetWidth; rb.classList.add('hit');
     const r = rb.getBoundingClientRect(), f = document.createElement('span'); f.className = 'pfx'; f.textContent = em; f.style.left = (r.left + r.width / 2) + 'px'; f.style.top = r.top + 'px'; f.style.setProperty('--sw', ((Math.random() * 2 - 1) * 40) + 'px');
     f.addEventListener('animationend', () => f.remove()); document.body.appendChild(f);
-    api('/api/react', {id: ST.current.id, e: em, client: CID, name: meName()}); return; }
+    queueReact(em); return; }
   const b = e.target.closest('button[data-n]'); if (!b || !ST?.current) return; vib(); const v = +b.dataset.n, id = ST.current.id;
   MYVOTE = {id, v}; renderVote();
   const r = await api('/api/vote', {id, v, client: CID, name: meName()});
   if (!r.ok) { MYVOTE = {id, v: 0}; renderVote(); toast(r.msg, 'err'); } });
+/* reações: cada toque conta; os toques rápidos vão juntos num pacote e sobem todos na TV */
+const RQ = new Map(); let rqT = 0;
+function queueReact(em){ RQ.set(em, (RQ.get(em) || 0) + 1); if (!rqT) rqT = setTimeout(flushReact, 250); }
+async function flushReact(){ rqT = 0; if (!ST?.current) { RQ.clear(); return; }
+  const [em, n] = RQ.entries().next().value || []; if (!em) return; RQ.delete(em);
+  const send = Math.min(12, n); if (n > send) RQ.set(em, n - send);
+  let r = null; try { r = await api('/api/react', {id: ST.current.id, e: em, n: send, client: CID, name: meName()}); } catch {}
+  if (r && r.slow) RQ.set(em, (RQ.get(em) || 0) + send); // chegou rápido demais: manda de novo no próximo pacote
+  if (RQ.size && !rqT) rqT = setTimeout(flushReact, 220); }
 function voteOnState(m){
   const c = m.current; $('#voteLive').classList.toggle('hidden', !c);
   if (c && c.id !== lastCurId) { lastCurId = c.id;

@@ -1073,10 +1073,11 @@ const server = http.createServer(async (req, res) => {
         if (!c || c.id !== b.id || !REACTS.includes(e) || !cid) return json(res, { ok: false });
         if (VOTE.id !== c.id) VOTE = { id: c.id, by: new Map(), re: new Map(), reN: 0 };
         const r = VOTE.re.get(cid) || { n: 0, t: 0, self: false }, now = Date.now();
-        if (now - r.t < 220) return json(res, { ok: false, slow: true }); // no máximo ~4 por segundo por celular
+        if (now - r.t < 180) return json(res, { ok: false, slow: true }); // o celular junta os toques e manda em pacotes
+        const n = Math.max(1, Math.min(12, Math.floor(+b.n || 1))); // quantos toques nesse pacote: sobe a mesma quantidade na TV
         r.t = now; const self = !!(name && c.by && singerKey({ by: name }) === singerKey(c));
-        if (!self) { r.n++; VOTE.re.set(cid, r); VOTE.reN++; } // o próprio cantor aparece na tela, mas não conta para a nota
-        for (const cl of clients) if (cl.tv) send(cl.res, { type: 'react', e });
+        if (!self) { r.n += n; VOTE.re.set(cid, r); VOTE.reN += n; } // o próprio cantor aparece na tela, mas não conta para a nota
+        for (const cl of clients) if (cl.tv) send(cl.res, { type: 'react', e, n });
         if (VOTE.reN % 5 === 1 || VOTE.reN < 5) broadcastState();
         return json(res, { ok: true }); }
       if (p === '/api/photo') { // foto do cantor (tela da nota)

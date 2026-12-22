@@ -549,4 +549,22 @@ html.vert #vDeck>.vdLow{grid-template-columns:minmax(0,1fr)!important}
 @media (min-aspect-ratio:7/10){html.vert .vdQr2 span{display:none}html.vert .vdQr2 img{width:calc(var(--u)*8.4);height:calc(var(--u)*8.4)}}
 #vdNext{flex:1;min-height:0;position:relative}
 .vdNext{display:flex;flex-direction:column}
+/* deitada e com música tocando: as janelas ficam compactas no topo, sem escurecer nem borrar o vídeo, para não atrapalhar quem canta */
+html:not(.vert) body.playing .overlay:not(#searchOv):not(#unlockOv){place-items:start center;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:none;padding-top:calc(var(--u)*1)}
+html:not(.vert) body.playing .overlay:not(#searchOv):not(#unlockOv)>.panel{pointer-events:auto;max-height:58vh;overflow:auto;background:rgba(10,8,30,.9);box-shadow:0 calc(var(--u)*1) calc(var(--u)*4) rgba(0,0,0,.55);padding:calc(var(--u)*1.6) calc(var(--u)*2);gap:calc(var(--u)*1)}
+html:not(.vert) body.playing .overlay:not(#searchOv) .panel h2{font-size:calc(var(--u)*2.2);margin:0}
+/* quem vai cantar, versão compacta */
+html:not(.vert) body.playing #singerOv .spPanel{width:min(62%,calc(var(--u)*72));gap:calc(var(--u)*.8)}
+html:not(.vert) body.playing .spSong{font-size:calc(var(--u)*1.3);margin:0}
+html:not(.vert) body.playing .spNew input{font-size:calc(var(--u)*1.5);padding:calc(var(--u)*.6) calc(var(--u)*1)}
+html:not(.vert) body.playing .spNew .btn{padding:calc(var(--u)*.6) calc(var(--u)*1.4);font-size:calc(var(--u)*1.4)}
+html:not(.vert) body.playing .spGrid{grid-template-columns:repeat(auto-fill,minmax(calc(var(--u)*11),1fr));gap:calc(var(--u)*.7);max-height:calc(var(--u)*20)}
+html:not(.vert) body.playing .spItem{flex-direction:row;padding:calc(var(--u)*.6) calc(var(--u)*.8);gap:calc(var(--u)*.7);border-radius:calc(var(--u)*1)}
+html:not(.vert) body.playing .spItem .spAv{width:calc(var(--u)*3.2);height:calc(var(--u)*3.2);font-size:calc(var(--u)*1.3)}
+html:not(.vert) body.playing .spItem .spN{font-size:calc(var(--u)*1.4)}
+html:not(.vert) body.playing .spItem small{display:none}
+html:not(.vert) body.playing .spK{position:static;order:-1}
+html:not(.vert) body.playing .spFoot>span{display:none}
+html:not(.vert) body.playing .spFoot .btn{padding:calc(var(--u)*.5) calc(var(--u)*1.2);font-size:calc(var(--u)*1.25)}
+html:not(.vert) body.playing .spItem.sel{transform:none}
 </style>

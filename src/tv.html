@@ -431,7 +431,7 @@ function connect(){
     if (m.type === 'state') onState(m);
     else if (m.type === 'toast') toast(m.msg, m.kind);
     else if (m.type === 'score') showScore(m);
-    else if (m.type === 'react') floatReact(m.e);
+    else if (m.type === 'react') { const n = Math.min(12, m.n || 1); for (let i = 0; i < n; i++) setTimeout(() => floatReact(m.e), i * 110 + Math.random() * 60); }
     else if (m.type === 'podium') showPodium(m);
     else if (m.type === 'podiumClose') hidePodium(m.fresh);
     else if (m.type === 'cmd' && m.cmd === 'restart' && current && current.id === m.id) restartLocal();
@@ -714,7 +714,7 @@ function applause(id){
 /* ---------- reações: sobem pelas laterais da tela, longe da letra ---------- */
 let reactN = 0, reactSide = 0;
 function floatReact(e){
-  if (document.hidden || reactN > 45 || !$('#scoreOv').classList.contains('hidden')) return;
+  if (document.hidden || reactN > 70 || !$('#scoreOv').classList.contains('hidden')) return;
   const L = $('#reactLayer'), el = document.createElement('span'), right = (reactSide++ % 3) !== 0; // 2 de cada 3 pela direita
   el.className = 'rx'; el.textContent = e;
   el.style.setProperty('--x', (right ? 100 - (2 + Math.random() * 6) : 2 + Math.random() * 6) + 'vw');
@@ -928,7 +928,7 @@ function closeHelp(){ HELP_OPEN = false; $('#helpOv').classList.add('hidden'); $
 $('#helpOv').addEventListener('click', e => { if (e.target.id === 'helpOv') closeHelp(); });
 window.addEventListener('message', e => { if (e.data === 'karaoke:closeHelp' && HELP_OPEN) closeHelp(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-help]'); if (!b) return; e.preventDefault(); e.stopPropagation(); unlock?.(); openHelp(b.dataset.help || helpSection()); }, true);
-function openOverlay(n){ closeOverlay(); overlay = n; $('#' + n + 'Ov').classList.remove('hidden'); }
+function openOverlay(n){ $('#voteHint')?.classList.add('hidden'); closeOverlay(); overlay = n; $('#' + n + 'Ov').classList.remove('hidden'); }
 function closeOverlay(){ if (!overlay) return; $('#' + overlay + 'Ov').classList.add('hidden'); overlay = null; capture = null; document.activeElement?.blur?.(); }
 
 /* busca: pasta → catálogo → YouTube */
