@@ -56,6 +56,7 @@ jobs:
         with:
           tag_name: v${{ steps.v.outputs.version }}
           name: Karaokê ${{ steps.v.outputs.version }}
+          body_path: docs/release.md
           files: |
             dist/Karaoke-${{ steps.v.outputs.version }}.exe
             dist/Karaoke-${{ steps.v.outputs.version }}-Linux.tar.gz
