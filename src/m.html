@@ -107,8 +107,8 @@ main{padding:14px 16px}
 .box{margin-top:16px;padding:14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
 .box h4{font-size:14px;margin-bottom:8px}
 .box p{font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:10px}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(7,1fr);padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:rgba(11,8,32,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
-nav button{font:inherit;font-size:10.5px;color:var(--muted);background:none;border:0;padding:6px 0;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:3px;position:relative}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:rgba(11,8,32,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+nav button{font:inherit;font-size:11.5px;color:var(--muted);background:none;border:0;padding:6px 0;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:3px;position:relative}
 nav button span{font-size:21px;line-height:1}
 nav button.on{color:var(--ink);background:rgba(255,255,255,.07)}
 nav .badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;height:18px;border-radius:9px;background:var(--pink);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
@@ -173,6 +173,27 @@ nav .live.hidden{display:none}
 .pav img{width:100%;height:100%;object-fit:cover}
 .partyCard .acts{display:flex;gap:8px;margin-top:12px}
 .partyCard .acts .btn{flex:1}
+
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:14px;background:rgba(0,0,0,.28);border:1px solid var(--line);margin-bottom:12px}
+.seg.hidden{display:none}
+.seg button{font:inherit;font-size:14px;font-weight:650;color:var(--muted);background:none;border:0;border-radius:10px;padding:9px 4px}
+.seg button.on{color:var(--ink);background:linear-gradient(135deg,rgba(255,61,139,.35),rgba(138,92,255,.35));box-shadow:0 2px 10px rgba(255,61,139,.2)}
+/* boas-vindas */
+.ob{position:fixed;inset:0;z-index:60;background:rgba(6,4,20,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:grid;place-items:center;padding:18px}
+.ob.hidden{display:none}
+.ob{grid-template-columns:minmax(0,1fr)}
+.ob .card{width:100%;max-width:420px;justify-self:center;background:#17113a;border:1px solid var(--line);border-radius:24px;padding:22px 20px;text-align:center}
+.ob h2{margin:6px 0 4px;font-size:24px}
+.ob .lead{color:var(--muted);font-size:14.5px;margin:0 0 16px}
+.ob .me{display:flex;align-items:center;gap:12px;text-align:left;padding:12px;border-radius:16px;background:rgba(0,0,0,.25);border:1px solid var(--line);margin-bottom:14px}
+.ob .me .avatar{width:56px;height:56px;font-size:24px}
+.ob .me input{flex:1;min-width:0;font:inherit;font-size:17px;color:var(--ink);background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none}
+.ob .me input:focus{border-color:var(--pink)}
+.ob .tips{display:grid;gap:8px;text-align:left;margin-bottom:16px}
+.ob .tips div{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--card);font-size:14px;color:var(--muted)}
+.ob .tips b{color:var(--ink);display:block;font-size:15px}
+.ob .tips span{font-size:26px;flex:none}
+.ob .btn{width:100%}
 </style>
 </head>
 <body>
@@ -207,7 +228,8 @@ nav .live.hidden{display:none}
 </section>
 
 <main>
-  <div class="view" id="v-code">
+  <div class="seg" id="seg"><button data-s="search" class="on">🔎 Nome</button><button data-s="code">🔢 Código</button><button data-s="yt">▶️ YouTube</button></div>
+  <div class="view hidden" id="v-code">
     <div class="digits" id="digits"></div>
     <div class="prev" id="prev"></div>
     <div class="pad" id="pad">
@@ -216,7 +238,7 @@ nav .live.hidden{display:none}
     </div>
   </div>
 
-  <div class="view hidden" id="v-search">
+  <div class="view" id="v-search">
     <div class="search"><input id="q" type="search" placeholder="Música, artista ou trecho da letra" autocomplete="off" enterkeyhint="search"></div>
     <div class="meta"><span id="sCount">Digite para buscar</span><span style="display:flex;gap:6px"><button class="chip" id="rndBtn">🎲 Aleatória</button><button class="chip on" id="onlyAvail">Só as que tocam</button></span></div>
     <ul class="list" id="sList"></ul>
@@ -261,15 +283,24 @@ nav .live.hidden{display:none}
 </main>
 
 <nav id="nav">
-  <button data-v="code" class="on"><span>🔢</span>Código</button>
-  <button data-v="search"><span>🔎</span>Buscar</button>
+  <button data-v="search" class="on"><span>🔎</span>Buscar</button>
   <button data-v="explore"><span>🧭</span>Explorar</button>
-  <button data-v="fav"><span>⭐</span>Favoritos</button>
-  <button data-v="yt"><span>▶️</span>YouTube</button>
   <button data-v="vote"><span>🎤</span>Votar<i class="live hidden" id="voteLive"></i></button>
+  <button data-v="fav"><span>⭐</span>Favoritos</button>
   <button data-v="queue"><span>📋</span>Fila<i class="badge hidden" id="qBadge">0</i></button>
 </nav>
 <div id="toast"></div>
+<div class="ob hidden" id="ob"><div class="card">
+  <div style="font-size:42px">🎤</div><h2>Bem-vindo ao karaokê!</h2><p class="lead">Este celular é o seu controle. Primeiro, quem é você?</p>
+  <div class="me"><button class="avatar" id="obFoto" aria-label="Sua foto"><span>📷</span></button><input id="obName" maxlength="20" placeholder="Seu nome" autocomplete="nickname"></div>
+  <div class="tips">
+    <div><span>🔎</span><p style="margin:0"><b>Escolha e reserve</b>Procure pelo nome, pelo código ou no YouTube.</p></div>
+    <div><span>🎤</span><p style="margin:0"><b>Vote em quem canta</b>Dê nota de 1 a 10 — a TV mostra a média no fim.</p></div>
+    <div><span>❤️</span><p style="margin:0"><b>Reaja ao vivo</b>Corações e aplausos sobem na TV e dão pontos extras.</p></div>
+  </div>
+  <button class="btn" id="obGo">Começar</button>
+  <p style="margin:12px 0 0;font-size:12.5px;color:var(--dim)">A foto é opcional e aparece na TV quando você cantar.</p>
+</div></div>
 <div class="modal hidden" id="endModal"><div class="card" style="text-align:center">
   <div style="font-size:44px">🏁</div><h3 style="margin:6px 0">Encerrar a festa?</h3>
   <p style="color:var(--muted);font-size:14px;margin:4px 0 0">A TV mostra o pódio com o campeão, o segundo e o terceiro lugares. Depois dá para continuar ou começar outra festa do zero.</p>
@@ -508,9 +539,14 @@ $('#xq').addEventListener('input', () => { clearTimeout(xqT); xqT = setTimeout(x
 $('#xAvail').addEventListener('click', e => { xAvail = !xAvail; e.target.classList.toggle('on', xAvail); e.target.textContent = xAvail ? 'Só as que tocam' : 'Catálogo inteiro'; xRender(); });
 
 /* abas */
-let view = 'code';
+let view = 'search';
 document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => go(b.dataset.v)));
-function go(v){ view = v; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+$('#seg').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; vib(); go(b.dataset.s); if (b.dataset.s === 'search') setTimeout(() => $('#q').focus(), 60); });
+const SEARCHY = ['search', 'code', 'yt'];
+function go(v){ if (v === 'search' && SEARCHY.includes(view)) v = view; // tocar em Buscar de novo mantém o modo escolhido
+  view = v; const nv = SEARCHY.includes(v) ? 'search' : v; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === nv));
+  $('#seg').classList.toggle('hidden', !SEARCHY.includes(v)); for (const b of document.querySelectorAll('#seg button')) b.classList.toggle('on', b.dataset.s === v);
+  if (SEARCHY.includes(v)) try { localStorage.setItem('karaoke.seg', v); } catch {}
   for (const id of ['code', 'search', 'explore', 'fav', 'yt', 'vote', 'queue']) $('#v-' + id).classList.toggle('hidden', id !== v);
   if (v === 'vote') renderVote();
   $('#singer')?.classList.toggle('hidden', v === 'vote');
@@ -791,6 +827,17 @@ $('#partyCard').addEventListener('click', e => { const b = e.target.closest('but
 $('#endNo').addEventListener('click', () => $('#endModal').classList.add('hidden'));
 $('#endModal').addEventListener('click', e => { if (e.target.id === 'endModal') $('#endModal').classList.add('hidden'); });
 $('#endYes').addEventListener('click', () => { $('#endModal').classList.add('hidden'); cmd('partyEnd'); });
+
+/* ---------- boas-vindas (só na primeira vez neste celular) ---------- */
+(function(){ let seen = false; try { seen = localStorage.getItem('karaoke.ob') === '1'; } catch {}
+  try { const sg = localStorage.getItem('karaoke.seg'); if (sg && sg !== 'search') go(sg); } catch {}
+  if (seen) return;
+  const ob = $('#ob'); ob.classList.remove('hidden'); $('#obName').value = meName();
+  const syncFoto = () => { $('#obFoto').innerHTML = $('#avatarBtn').innerHTML; }; syncFoto();
+  const setName = () => { byIn.value = $('#obName').value.trim(); try { localStorage.setItem('karaoke.by', byIn.value); } catch {} byIn.dispatchEvent(new Event('input')); byIn.dispatchEvent(new Event('change')); };
+  $('#obFoto').addEventListener('click', () => { setName(); if (!meName()) { toast('Escreva seu nome primeiro', 'err'); $('#obName').focus(); return; } pickFoto(); const t = setInterval(syncFoto, 500); setTimeout(() => clearInterval(t), 20000); });
+  $('#obGo').addEventListener('click', () => { setName(); try { localStorage.setItem('karaoke.ob', '1'); } catch {} ob.classList.add('hidden'); vib(); if (meName()) toast(`Bem-vindo, ${meName()}! 🎉`, 'ok'); });
+})();
 </script>
 </body>
 </html>

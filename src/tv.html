@@ -192,15 +192,15 @@ body.playing #toast{top:calc(var(--u)*26)}
   <div class="panel glass setupPanel">
     <h2>Configurações <button class="xHelp" data-help="" aria-label="Ajuda" title="Ajuda (F1)">?</button><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
     <div class="cfTabs" id="cfTabs">
-      <button data-tab="geral" class="on">⚙️ Geral</button><button data-tab="musicas">🎵 Músicas</button><button data-tab="tela">📺 Tela e som</button><button data-tab="youtube">▶️ YouTube</button><button data-tab="teclas">⌨️ Teclas</button><button data-tab="sistema">🔄 Sistema</button>
+      <button data-tab="geral" class="on">⚙️ Geral</button><button data-tab="musicas">🎵 Músicas</button><button data-tab="tela">📺 Tela e som</button><button data-tab="youtube">▶️ YouTube</button><button data-tab="teclas" class="adv">⌨️ Teclas</button><button data-tab="sistema" class="adv">🔄 Sistema</button>
     </div>
     <div class="cfBody">
       <section class="form cfSec on" data-sec="geral">
-        <label>Nome na tela<input type="text" id="cfTitle" maxlength="40"></label>
-        <label>Nome para os favoritos desta TV <small>(o mesmo do celular = mesma lista)</small><input type="text" id="cfTvName" maxlength="24" placeholder="TV"></label>
+        <label class="adv">Nome na tela<input type="text" id="cfTitle" maxlength="40"></label>
+        <label class="adv">Nome para os favoritos desta TV <small>(o mesmo do celular = mesma lista)</small><input type="text" id="cfTvName" maxlength="24" placeholder="TV"></label>
         <label>Senha <small>(comandos no celular e configurações por outro computador; vazio = sem senha)</small><input type="text" id="cfPin" maxlength="20" spellcheck="false" autocomplete="off" placeholder="ex.: 1234"></label>
         <label>Intervalo entre músicas <small>(segundos; 0 = sem intervalo)</small><input type="number" id="cfGap" min="0" max="300" step="5"></label>
-        <label>Volume inicial (%)<input type="number" id="cfVol" min="0" max="100" step="5"></label>
+        <label class="adv">Volume inicial (%)<input type="number" id="cfVol" min="0" max="100" step="5"></label>
         <div class="cfChecks">
           <label class="chk"><input type="checkbox" id="cfFair"> Fila justa: intercalar os cantores</label>
           <label class="chk"><input type="checkbox" id="cfResetTom"> Voltar o tom ao normal a cada música</label>
@@ -218,12 +218,12 @@ body.playing #toast{top:calc(var(--u)*26)}
           <div class="row" style="grid-column:1/-1"><span id="nsInfo" style="flex:1;color:var(--muted)"></span><button class="btn sec sm" id="nsCancel">Cancelar</button><button class="btn sm" id="nsGo">Conectar</button></div>
         </div>
         <p class="cfNote" id="cfInfo"></p>
-        <h3>Catálogo</h3>
-        <div class="cfChecks">
+        <h3 class="adv">Catálogo</h3>
+        <div class="cfChecks adv">
           <label class="chk"><input type="checkbox" id="cfExtra"> Usar o catálogo do programa (mais de 37 mil músicas, atualizado sozinho)</label>
           <label class="chk"><input type="checkbox" id="cfYtFb"> Músicas do catálogo sem vídeo: tocar a versão karaokê do YouTube</label>
         </div>
-        <label style="grid-column:1/-1">Catálogo próprio (.ini) <small>— opcional; arquivo ou pasta, tem prioridade sobre o do programa</small><div class="pickRow"><input type="text" id="cfCat" spellcheck="false" placeholder="ex.: C:\Karaoke\Catalogo\catalogo.ini"><button class="btn sec sm" id="btnPickCat">Procurar…</button></div></label>
+        <label class="adv" style="grid-column:1/-1">Catálogo próprio (.ini) <small>— opcional; arquivo ou pasta, tem prioridade sobre o do programa</small><div class="pickRow"><input type="text" id="cfCat" spellcheck="false" placeholder="ex.: C:\Karaoke\Catalogo\catalogo.ini"><button class="btn sec sm" id="btnPickCat">Procurar…</button></div></label>
       </section>
       <section class="form cfSec" data-sec="tela">
         <label style="grid-column:1/-1">Onde o som sai<select id="cfSomOnde"><option value="all">Em todas as telas abertas do karaokê</option><option value="local">Só no computador onde o karaokê está instalado (as outras telas só mostram a imagem)</option></select></label>
@@ -231,15 +231,15 @@ body.playing #toast{top:calc(var(--u)*26)}
         <label>Formato da tela<select id="cfScreen"><option value="auto">Tela inteira (como está)</option><option value="16:9">16:9 — TV / monitor HD, Full HD, 4K</option><option value="4:3">4:3 — TV / monitor antigo</option><option value="21:9">21:9 — ultra-wide</option></select></label>
         <label>Vídeos antigos (4:3)<select id="cfFit"><option value="contain">Proporção original (faixas pretas nos lados)</option><option value="stretchOld">Esticar os antigos para preencher a tela</option><option value="zoomOld">Ampliar os antigos (corta um pouco em cima e embaixo, sem distorcer)</option><option value="fill">Esticar todos os vídeos para preencher</option></select></label>
         <p class="cfNote">“16:9” simula aqui no ultra-wide como fica na TV. Vale para os vídeos da pasta; os do YouTube sempre mantêm a proporção.</p>
-        <label>Atraso do som (ms) <small>— para alinhar som e imagem quando a tela é espelhada</small><input type="number" id="cfDelay" min="0" max="2000" step="50"></label>
-        <div class="remoteBox" style="grid-column:1/-1;display:none;gap:calc(var(--u)*1);align-items:end;grid-template-columns:1fr auto">
+        <label class="adv">Atraso do som (ms) <small>— para alinhar som e imagem quando a tela é espelhada</small><input type="number" id="cfDelay" min="0" max="2000" step="50"></label>
+        <div class="remoteBox adv" style="grid-column:1/-1;display:none;gap:calc(var(--u)*1);align-items:end;grid-template-columns:1fr auto">
         <label>Computador da casa (vazio = procurar sozinho na rede). Ex.: 192.168.0.10<input type="text" id="cfRemote" spellcheck="false" placeholder="procurar sozinho"></label>
         <button class="btn sec sm" id="btnRemote">Procurar agora</button>
         <span id="remoteInfo" style="grid-column:1/-1;color:var(--muted);font-size:calc(var(--u)*1.3)"></span></div>
       </section>
       <section class="form cfSec" data-sec="youtube">
         <label style="grid-column:1/-1">Chave da API do YouTube <small>(para buscar e tocar músicas do YouTube)</small><input type="text" id="cfYt" spellcheck="false" placeholder="AIza…"></label>
-        <h3>Aprender sozinho</h3>
+        <div class="advBlock adv" style="grid-column:1/-1;display:grid;grid-template-columns:inherit;gap:inherit"><h3>Aprender sozinho</h3>
         <div class="cfChecks"><label class="chk"><input type="checkbox" id="cfLearn"> Ligado: todo dia, no horário abaixo, usar a sobra da cota do dia para deixar pronta a versão do YouTube das músicas sem vídeo na pasta. Sempre guarda 20 buscas de reserva.</label></div>
         <label>Horário<input type="time" id="cfLearnTime" style="font:inherit;font-size:calc(var(--u)*1.8);color:var(--ink);color-scheme:dark;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:calc(var(--u)*.9);padding:calc(var(--u)*.9) calc(var(--u)*1.2)"></label>
         <p class="cfNote">A cota do YouTube zera às 04h (mar–nov) ou 05h (nov–mar) de Brasília. Escolha um horário em que o computador esteja ligado — por exemplo 03:00 num servidor ou 23:30 num PC.</p>
@@ -251,6 +251,7 @@ body.playing #toast{top:calc(var(--u)*26)}
           <button class="btn sec sm" id="btnShare">Compartilhar agora</button></div>
         <span id="shareInfo" style="grid-column:1/-1;color:var(--muted)"></span>
         <div class="row" style="grid-column:1/-1;flex-wrap:wrap"><span id="badInfo" style="flex:1;color:var(--muted)"></span><button class="btn sec sm" id="btnBadReset">Desfazer “não gostei”</button></div>
+      </div>
       </section>
       <section class="form cfSec" data-sec="teclas">
         <p class="cfNote">Clique numa ação e aperte a tecla nova. As teclas valem só para esta TV.</p>
@@ -264,7 +265,7 @@ body.playing #toast{top:calc(var(--u)*26)}
         <p class="cfNote">“Fechar o karaokê” fecha esta tela e o servidor. Atalho: <kbd>F12</kbd>. Com senha configurada, dá para desligar também pelo celular.</p>
       </section>
     </div>
-    <div class="cfFoot"><span><kbd>Esc</kbd> fecha sem salvar</span><button class="btn sec" data-close="1">Cancelar</button><button class="btn" id="btnSave">Salvar</button></div>
+    <div class="cfFoot"><label class="advTog"><input type="checkbox" id="cfAdv"> Opções avançadas</label><span><kbd>Esc</kbd> fecha sem salvar</span><button class="btn sec" data-close="1">Cancelar</button><button class="btn" id="btnSave">Salvar</button></div>
   </div>
 </div>
 
@@ -1000,6 +1001,10 @@ $('#btnBadReset').onclick = async () => { const r = await api('/api/naogostei-re
 const $$ = q => [...document.querySelectorAll(q)];
 $('#cfSomOnde').addEventListener('change', e => { $('#cfSom').checked = somPadrao(e.target.value); });
 $('#cfTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; cfTab(b.dataset.tab); });
+function applyAdv(){ const on = $('#cfAdv').checked; $('.setupPanel').classList.toggle('showAdv', on); try { localStorage.setItem('karaoke.adv', on ? '1' : '0'); } catch {}
+  if (!on && $('#cfTabs .on')?.classList.contains('adv')) cfTab('geral'); }
+try { $('#cfAdv').checked = localStorage.getItem('karaoke.adv') === '1'; } catch {}
+$('#cfAdv').addEventListener('change', applyAdv); applyAdv();
 function cfTab(t){ for (const b of $$('#cfTabs [data-tab]')) b.classList.toggle('on', b.dataset.tab === t);
   for (const x of $$('#setupOv .cfSec')) x.classList.toggle('on', x.dataset.sec === t); $('#setupOv .cfBody').scrollTop = 0; }
 $('#btnAddNet').onclick = () => { $('#netBox').classList.remove('hidden'); $('#nsInfo').textContent = ''; $('#nsAddr').focus(); };
@@ -1215,7 +1220,8 @@ function renderHints(){
     [[[K.tomDown, 'tomDown'], [K.tomUp, 'tomUp']], 'Tom'], [[[K.volDown, 'volDown'], [K.volUp, 'volUp']], 'Volume'],
     [[[K.clear, 'clear']], 'Limpar código', 'clear'], [[[K.cancel, 'cancel']], 'Tirar última reserva', 'cancel']].filter(([keys]) => keys.every(([k]) => k));
   const item = ([keys, l, la]) => `<span class="hint"${la ? ` data-act="${la}"` : ''}>${keys.map(([k, a]) => `<kbd data-act="${a}">${keyLabel(k)}</kbd>`).join('')} ${l}</span>`;
-  $('#hints').innerHTML = `<div class="hintRow"><b>Teclas</b>${main.map(item).join('')}</div><div class="hintRow"><b>Na música</b>${play.map(item).join('')}</div>`;
+  $('#hints').innerHTML = `<div class="hintFull"><div class="hintRow"><b>Teclas</b>${main.map(item).join('')}</div><div class="hintRow"><b>Na música</b>${play.map(item).join('')}</div></div>
+    <div class="hintRow hintMini"><span class="hint" data-act="help"><kbd data-act="help">${keyLabel(K.help)}</kbd> Ajuda</span><span class="hint" data-act="setup"><kbd data-act="setup">${keyLabel(K.setup)}</kbd> Configurações</span><span class="hint hMore">⌨️ mexa o mouse para ver todas as teclas</span></div>`;
   $('#quick').innerHTML = [['🔍', 'Buscar', 'search'], ['🎲', 'Aleatória', 'random'], ['⭐', 'Favoritos', 'favs'], ['🎉', 'Festa', 'stats']]
     .map(([i, l, a]) => `<button class="qTile" data-act="${a}"><span class="qi">${i}</span><span class="ql">${l}</span></button>`).join('');
 }
@@ -1225,6 +1231,8 @@ function renderHomeStats(){
   const n = x => x.toLocaleString('pt-BR');
   $('#homeStats').innerHTML = CAT.size ? `<span><b>${n(CAT.size)}</b> músicas no catálogo</span><span><b>${n(vid)}</b> com vídeo</span><span><b>${n(yt)}</b> prontas do YouTube</span>` : '';
 }
+let hintsT = 0; // teclas completas só quando o mouse mexe na tela inicial
+document.addEventListener('mousemove', () => { if (TOUCH) return; const h = $('#hints'); h.classList.add('full'); clearTimeout(hintsT); hintsT = setTimeout(() => h.classList.remove('full'), 7000); }, {passive:true});
 $('#quick').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { unlock(); doAction(b.dataset.act); } });
 $('#digits').addEventListener('click', () => { unlock(); openKeypad(); });
 $('#hints').addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) { unlock(); doAction(el.dataset.act); } });
