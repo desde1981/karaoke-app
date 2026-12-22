@@ -442,20 +442,28 @@ let LOADED_VER = null;
 /* formato da tela (simula 16:9 / 4:3 num monitor diferente) e ajuste dos vídeos antigos */
 let SCREEN = 'auto', FIT = 'contain';
 let ORIENT = 'h';
-function isVert(){ return ORIENT === 'v' || (ORIENT === 'auto' && innerHeight > innerWidth * 1.05); }
+let STAB = {w:0, h:0};
+function stableH(){ // o teclado do celular encolhe a tela: com a mesma largura e altura bem menor, vale a altura de antes
+  const W = innerWidth, H = innerHeight;
+  if (W === STAB.w && H < STAB.h * .85) return STAB.h;
+  STAB = {w:W, h:H}; return H;
+}
+function isVert(){ return ORIENT === 'v' || (ORIENT === 'auto' && stableH() > innerWidth * 1.05); }
 function applyScreen(){
   const h0 = document.documentElement, b = document.body, vert = isVert(), was = h0.classList.contains('vert');
   try { window.KaraokeAndroid?.setOrientation?.(ORIENT); } catch {}
   h0.classList.toggle('vert', vert);
   if (vert !== was) placeCtl();
   if (vert) { // em pé: o vídeo fica em cima e o resto embaixo; num monitor deitado, simula uma tela em pé no meio
-    const W = innerWidth, H = innerHeight, w = W > H * .75 ? Math.round(H * 9 / 16) : W;
-    if (w < W) { b.style.cssText = `width:${w}px;height:${H}px;margin:0 auto;position:relative;overflow:hidden;transform:translateZ(0)`; h0.style.background = '#000'; }
+    const W = innerWidth, H = stableH(), w = W > H * .75 ? Math.round(H * 9 / 16) : W;
+    if (w < W) { b.style.cssText = `width:${w}px;height:${innerHeight}px;margin:0 auto;position:relative;overflow:hidden;transform:translateZ(0)`; h0.style.background = '#000'; }
     else { b.removeAttribute('style'); h0.style.removeProperty('background'); }
+    const kb = innerHeight < H * .85; h0.classList.toggle('kbd', kb); // teclado aberto: o vídeo encolhe um pouco (continua visível) e sobra espaço para a busca
     h0.style.setProperty('--W', w + 'px'); h0.style.setProperty('--u', Math.min(w * 1.75 / 100, H / 100) + 'px');
+    h0.style.setProperty('--VH', Math.round(kb ? Math.min(w * .5625, innerHeight * .34) : w * .5625) + 'px');
     if (ST) { renderQueue(); renderDeck(); } return;
   }
-  h0.style.removeProperty('--W');
+  h0.style.removeProperty('--W'); h0.style.removeProperty('--VH'); h0.classList.remove('kbd');
   if (was && ST) renderQueue();
   applyFormat();
 }

@@ -533,4 +533,8 @@ html.vert .inter .box{transform:scale(.47);transform-origin:center}
 html.vert .smRow{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"av nm del" "tm tm tm"}
 html.vert .smRow .spAv{grid-area:av}html.vert .smName{grid-area:nm}html.vert .smDel{grid-area:del}html.vert .smTom{grid-area:tm;justify-content:center}
 html.vert .spFoot>span{display:none}
+html.vert.kbd body.playing .overlay,html.vert.kbd body.playing .helpLayer{padding:calc(var(--u)*.6)}
+html.vert.kbd body.playing #searchOv .panel,html.vert.kbd body.playing .overlay>.panel{padding:calc(var(--u)*1)!important;gap:calc(var(--u)*.6)!important}
+html.vert.kbd #searchOv h2{font-size:calc(var(--u)*1.8)}
+html.vert.kbd #searchOv .sMeta{display:none}
 </style>
