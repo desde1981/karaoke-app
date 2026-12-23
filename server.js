@@ -379,6 +379,8 @@ function publicState() {
 const clients = new Set();
 function send(res, obj) { try { res.write(`data: ${JSON.stringify(obj)}\n\n`); } catch {} }
 function broadcast(obj) { for (const c of clients) send(c.res, obj); }
+// a cada 20 s um "sinal de vida": o celular percebe se a conexão caiu e o servidor larga conexões mortas (celular que apagou a tela)
+setInterval(() => { for (const c of clients) { if (c.res.destroyed || c.res.writableLength > 2e6) { clients.delete(c); try { c.res.destroy(); } catch {} continue; } try { c.res.write('event: ping\ndata: 1\n\n'); } catch { clients.delete(c); } } }, 20000);
 let bTimer = null;
 function broadcastState() { if (bTimer) return; bTimer = setTimeout(() => { bTimer = null; broadcast(publicState()); }, 15); }
 function toastAll(msg, kind = '') { broadcast({ type: 'toast', msg, kind }); }
@@ -1062,7 +1064,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === '/api/yt') return json(res, await ytSearch(String(u.searchParams.get('q') || '').slice(0, 120)));
       if ((p === '/api/config' || p === '/api/browse') && !isAdmin(req)) return json(res, NOADMIN(req), 403);
-      if (p === '/api/config') return json(res, { ...CFG, authSalt: undefined, youtubeApiKey: CFG.youtubeApiKey ? '••••' + CFG.youtubeApiKey.slice(-4) : '', githubToken: CFG.githubToken ? '••••' + CFG.githubToken.slice(-4) : '', catalogFound: catSource, catalogSize: CAT.size, catalogFiles: CAT_FILES, counts: counts(), android: IS_ANDROID, platform: process.platform, remote: { active: remoteActive(), base: REMOTE.base, msg: REMOTE.msg }, learn: learnStatus(), bad: badCounts(), dirs: DIRSTAT, base: BASE, version: VERSION, update: UPD });
+      if (p === '/api/config') return json(res, { ...CFG, authSalt: undefined, youtubeApiKey: CFG.youtubeApiKey ? '••••' + CFG.youtubeApiKey.slice(-4) : '', githubToken: CFG.githubToken ? '••••' + CFG.githubToken.slice(-4) : '', catalogFound: catSource, catalogSize: CAT.size, catalogFiles: CAT_FILES, counts: counts(), android: IS_ANDROID, platform: process.platform, remote: { active: remoteActive(), base: REMOTE.base, msg: REMOTE.msg }, learn: learnStatus(), learnOn: CFG.learn !== false, bad: badCounts(), dirs: DIRSTAT, base: BASE, version: VERSION, update: UPD });
       if (p === '/api/browse') return json(res, await browse(u.searchParams.get('path') || '', u.searchParams.get('mode') || 'dir'));
       if (p.startsWith('/video/')) return serveVideo(req, res, p.slice(7, 12));
       if (p === '/api/events') {
@@ -1440,6 +1442,5 @@ server.on('listening', async () => {
   if (CFG.githubToken) { setTimeout(shareYoutube, 90000); setInterval(shareYoutube, 12 * 3600000); }
   checkLearnTask();
   setInterval(() => { const d = new Date(); if (CFG.learn !== false && d.getHours() * 60 + d.getMinutes() >= learnMinutes() && LEARN.lastDay !== today() && Date.now() > (LEARN.waitUntil || 0)) learn(false); }, 60000);
-  setInterval(() => { for (const c of clients) try { c.res.write(': ping\n\n'); } catch {} }, 20000);
   setTimeout(anosWorker, 120000); setInterval(anosWorker, 3 * 3600000); // épocas (só no computador que aprende)
 });

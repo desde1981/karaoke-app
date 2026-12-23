@@ -213,6 +213,9 @@ nav .live.hidden{display:none}
 .cfgForm label small{color:var(--dim)}
 .cfgSep{margin-top:8px;padding-top:12px;border-top:1px solid var(--line);font-weight:800;font-size:14px;color:var(--ink)}
 .remSt{font-size:13px;color:var(--cyan);margin-top:6px;min-height:1em}
+.mcDirs{display:flex;flex-direction:column;gap:6px}.mcDir{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03)}.mcDir>div{flex:1;min-width:0}.mcDir b{display:block;font-size:13px;word-break:break-all}.mcDir small{color:var(--muted);font-size:12px}
+.mcRow{display:flex;gap:6px}.mcRow input{flex:1;min-width:0}.mcNet{border:1px solid var(--line);border-radius:12px;padding:8px 10px}.mcNet summary{cursor:pointer;font-weight:700;font-size:14px}.mcNet[open]{display:flex;flex-direction:column;gap:8px}
+#mcUpdSt,#mcNsSt,#mcRescanSt{display:block;color:var(--muted);font-size:12px;margin-top:4px}
 .cfgSep small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
 #mcYt,#mcGh{font-family:ui-monospace,Consolas,monospace!important;font-size:13px!important}
 .cfgForm input:not([type=checkbox]),.cfgForm select{width:100%;font:inherit;font-size:16px;letter-spacing:0;text-align:left;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none}
@@ -372,8 +375,10 @@ nav .live.hidden{display:none}
   <button class="btn" id="instOk" style="width:100%;margin-top:14px">Entendi</button>
 </div></div>
 <div class="modal hidden" id="cfgModal"><div class="card cfgCard">
-  <h3>⚙️ Configurações</h3><p>Valem para o karaokê todo (TV e celulares). As opções técnicas ficam na TV, tecla <b>F2</b>.</p>
+  <h3>⚙️ Configurações</h3><p>Valem para o karaokê todo (TV e celulares).</p>
   <div class="cfgForm">
+    <div class="mcUpd"><button type="button" class="btn sec" id="mcUpdBtn" style="width:100%">🔄 Atualizar o karaokê</button><small id="mcUpdSt"></small></div>
+
     <label>Nome da festa<input id="mcParty" maxlength="40" placeholder="Ex.: Aniversário da Ana"></label>
     <label>Nome na tela<input id="mcTitle" maxlength="40" placeholder="Karaokê"></label>
     <label>Intervalo entre músicas (segundos)<input id="mcGap" type="number" inputmode="numeric" min="0" max="300"></label>
@@ -382,7 +387,27 @@ nav .live.hidden{display:none}
     <label class="chk"><input type="checkbox" id="mcFair"> Fila justa: intercalar os cantores</label>
     <label class="chk"><input type="checkbox" id="mcClap"> Aplausos no fim de cada música</label>
     <label class="chk"><input type="checkbox" id="mcReset"> Voltar o tom ao normal a cada música</label>
-    <div class="mcUpd"><button type="button" class="btn sec" id="mcUpdBtn" style="width:100%">🔄 Atualizar o karaokê</button><small id="mcUpdSt"></small></div>
+    <div class="cfgSep">Músicas <small>pastas onde estão os vídeos (no computador do karaokê)</small></div>
+    <div class="mcDirs" id="mcDirs"></div>
+    <div class="mcRow"><input id="mcDirNew" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Caminho da pasta, ex.: /home/karaoke/musicas"><button type="button" class="btn sec" id="mcDirAdd">Adicionar</button></div>
+    <details class="mcNet"><summary>+ Pasta compartilhada da rede</summary>
+      <label>Endereço<input id="mcNsAddr" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="\\192.168.0.10\Karaoke"></label>
+      <label>Usuário <small>(do computador que compartilha)</small><input id="mcNsUser" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>Senha<input id="mcNsPass" type="password" autocomplete="new-password"></label>
+      <button type="button" class="btn sec" id="mcNsGo" style="width:100%">🔗 Conectar a pasta</button><small id="mcNsSt"></small></details>
+    <button type="button" class="btn sec" id="mcRescan" style="width:100%">📂 Ler as pastas de novo</button><small id="mcRescanSt"></small>
+    <label class="chk"><input type="checkbox" id="mcYtFb"> Música sem vídeo na pasta: tocar a versão do YouTube</label>
+    <label class="chk"><input type="checkbox" id="mcExtra"> Usar também o catálogo que vem com o app</label>
+    <div class="cfgSep">Tela e som</div>
+    <label>Onde o som sai<select id="mcSomOnde"><option value="all">Em todas as telas abertas</option><option value="local">Só no computador do karaokê</option></select></label>
+    <label>Volume <small id="mcVolV"></small><input id="mcVol" type="range" min="0" max="100" step="5"></label>
+    <label>Formato da tela<select id="mcScrFmt"><option value="auto">Tela inteira (como está)</option><option value="16:9">16:9 — TV / monitor</option><option value="4:3">4:3 — TV antiga</option><option value="21:9">21:9 — ultra-wide</option></select></label>
+    <label>Vídeos antigos (4:3)<select id="mcFit"><option value="contain">Proporção original</option><option value="stretchOld">Esticar para preencher</option><option value="zoomOld">Ampliar (corta um pouco)</option></select></label>
+    <label>Atraso do som (ms) <small>se o som chega antes ou depois da imagem</small><input id="mcDelay" type="number" inputmode="numeric" min="-2000" max="2000" step="50"></label>
+    <label>Nome desta TV <small>aparece nos favoritos</small><input id="mcTvName" maxlength="30"></label>
+    <div class="cfgSep">Sistema</div>
+    <label class="chk"><input type="checkbox" id="mcAutoUpd"> Atualizar sozinho quando sair versão nova</label>
+    <label>Horário do aprendizado do YouTube<input id="mcLearnTime" type="time"></label>
     <label>Senha dos comandos <small>(vazio = sem senha)</small><input id="mcPin" type="password" inputmode="numeric" maxlength="20" autocomplete="off"></label>
     <div id="mcRemBox" class="hidden"><div class="cfgSep">Músicas do computador da casa <small>o app da TV/carro toca as músicas do karaokê que está ligado na rede (ex.: o servidor ou o PC)</small></div>
       <label style="margin-top:8px">Endereço do computador <small>vazio = procurar sozinho na rede</small><input id="mcRemote" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ex.: 192.168.1.54"></label>
@@ -485,12 +510,23 @@ async function loadCatalog(){ const d = await (await fetch('/api/catalog')).json
 async function loadFiles(){ const d = await (await fetch('/api/files')).json(); YTSET = new Set(d.yt ? d.yt.split(',') : []); KIND = new Map(); for (const [k, l] of [['video', d.video], ['rps', d.rps], ['other', d.other]]) for (const c of (l ? l.split(',') : [])) KIND.set(c, k); NORM = null; renderPrev(); }
 
 /* estado */
+// a conexão fecha quando o celular sai da tela (o navegador tem limite de conexões por aparelho: várias abas abertas travavam a página)
+// e é refeita sozinha se ficar 50 s sem notícias do servidor
+let ES = null, esLast = 0, esHideT = 0;
 function connect(){
-  const es = new EventSource('/api/events');
-  es.onopen = () => $('#dot').classList.remove('off');
+  try { ES?.close(); } catch {} esLast = Date.now();
+  const es = ES = new EventSource('/api/events');
+  es.onopen = () => { esLast = Date.now(); $('#dot').classList.remove('off'); };
   es.onerror = () => $('#dot').classList.add('off');
-  es.onmessage = ev => { const m = JSON.parse(ev.data); if (m.type === 'state') onState(m); };
+  es.onmessage = ev => { esLast = Date.now(); const m = JSON.parse(ev.data); if (m.type === 'state') onState(m); };
+  es.addEventListener('ping', () => { esLast = Date.now(); });
 }
+setInterval(() => { if (!document.hidden && ES && Date.now() - esLast > 50000) connect(); }, 10000);
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(esHideT);
+  if (document.hidden) esHideT = setTimeout(() => { try { ES?.close(); } catch {} ES = null; }, 15000);
+  else if (!ES || ES.readyState === 2 || Date.now() - esLast > 25000) connect();
+});
 const itTitle = it => it.type === 'yt' ? `${it.code ? `<span style="color:var(--cyan)">${it.code}</span> ` : ''}<span class="ytTag">YouTube</span> ${esc(it.title)}` : esc(it.title || 'Música ' + it.code);
 let LOADED_VER = null, waitEnd = 0, wTimer = 0;
 function onState(m){
@@ -966,9 +1002,39 @@ async function openCfg(){
   const c = await admFetch('/api/config').catch(() => null);
   if (!c || c.ok === false) { if (c?.needPin) { askPin(openCfg); return; } toast(c?.msg || 'Não deu para abrir as configurações', 'err'); return; }
   MC = c; $('#mcParty').value = ST?.party?.name || ''; $('#mcTitle').value = c.title || ''; $('#mcGap').value = c.gapSeconds ?? 30; $('#mcOrient').value = c.orient || 'h';
-  $('#mcAsk').checked = c.askSinger !== false; $('#mcFair').checked = !!c.fairQueue; $('#mcClap').checked = c.applause !== false; $('#mcReset').checked = !!c.resetTom; $('#mcRemBox').classList.toggle('hidden', !(c.android || c.remoteServer)); $('#mcRemote').value = c.remoteServer || ''; $('#mcScreen').checked = !!c.screenOf; $('#mcRemSt').textContent = c.remote?.msg || ''; $('#mcYt').value = c.youtubeApiKey || ''; $('#mcGh').value = c.githubToken || ''; $('#mcLearn').checked = !!c.learn; $('#mcPin').value = c.pin || '';
+  $('#mcAsk').checked = c.askSinger !== false; $('#mcFair').checked = !!c.fairQueue; $('#mcClap').checked = c.applause !== false; $('#mcReset').checked = !!c.resetTom; $('#mcRemBox').classList.toggle('hidden', !(c.android || c.remoteServer)); $('#mcRemote').value = c.remoteServer || ''; $('#mcScreen').checked = !!c.screenOf; $('#mcRemSt').textContent = c.remote?.msg || ''; $('#mcYt').value = c.youtubeApiKey || ''; $('#mcGh').value = c.githubToken || ''; $('#mcLearn').checked = !!c.learnOn; $('#mcPin').value = c.pin || '';
+  MCDIRS = [...(c.videoDirs || [])]; mcRenderDirs();
+  $('#mcYtFb').checked = c.ytFallback !== false; $('#mcExtra').checked = c.extraCatalog !== false;
+  $('#mcSomOnde').value = c.soundWhere || 'all'; $('#mcVol').value = c.volume ?? 100; $('#mcVolV').textContent = $('#mcVol').value + '%';
+  $('#mcScrFmt').value = c.screenFormat || 'auto'; $('#mcFit').value = c.videoFit || 'contain'; $('#mcDelay').value = c.audioDelayMs || 0; $('#mcTvName').value = c.tvName || 'TV';
+  $('#mcAutoUpd').checked = c.autoUpdate !== false; $('#mcLearnTime').value = c.learnTime || '23:30';
+  $('#mcUpdSt').textContent = `Versão ${c.version}` + (c.update?.state === 'ready' ? ` · ${c.update.readyVer} pronta para instalar` : '');
+  $('#mcNsSt').textContent = ''; $('#mcRescanSt').textContent = '';
   $('#mcErr').textContent = ''; $('#cfgModal').classList.remove('hidden');
 }
+let MCDIRS = [];
+function mcRenderDirs(){
+  const st = MC?.dirs || [];
+  $('#mcDirs').innerHTML = MCDIRS.length ? MCDIRS.map((d, i) => { const x = st.find(y => y.path === d);
+    const n = !x ? 'nova — salve para ler' : !x.exists ? '⚠️ não encontrada agora' : `${x.video.toLocaleString('pt-BR')} vídeos`;
+    return `<div class="mcDir"><div><b>${esc(d)}</b><small>${n}</small></div><button type="button" class="iconBtn" data-rm="${i}" aria-label="Remover">✕</button></div>`; }).join('')
+    : '<div class="mcDir"><small>Nenhuma pasta. As músicas tocam pelo YouTube.</small></div>';
+}
+$('#mcDirs').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; vib(); MCDIRS.splice(+b.dataset.rm, 1); mcRenderDirs(); });
+$('#mcDirAdd').addEventListener('click', () => { const d = $('#mcDirNew').value.trim(); if (!d) return; vib(); if (!MCDIRS.includes(d)) MCDIRS.push(d); $('#mcDirNew').value = ''; mcRenderDirs(); });
+$('#mcVol').addEventListener('input', () => { $('#mcVolV').textContent = $('#mcVol').value + '%'; });
+$('#mcNsGo').addEventListener('click', async () => {
+  const addr = $('#mcNsAddr').value.trim(); if (!addr) return; vib(); $('#mcNsSt').textContent = 'Conectando…';
+  const r = await admFetch('/api/netshare', {addr, user: $('#mcNsUser').value.trim(), pass: $('#mcNsPass').value}).catch(() => null);
+  if (!r?.ok) { $('#mcNsSt').textContent = r?.msg || 'Não consegui conectar.'; return; }
+  if (r.dir && !MCDIRS.includes(r.dir)) MCDIRS.push(r.dir);
+  await admFetch('/api/config', {videoDirs: MCDIRS}).catch(() => null);
+  const c2 = await admFetch('/api/config').catch(() => null); if (c2?.dirs) MC.dirs = c2.dirs; mcRenderDirs(); $('#mcNsPass').value = '';
+  $('#mcNsSt').textContent = 'Pasta conectada e adicionada ✅'; });
+$('#mcRescan').addEventListener('click', async () => { vib(); $('#mcRescanSt').textContent = 'Lendo as pastas…';
+  await admFetch('/api/config', {videoDirs: MCDIRS}).catch(() => null);
+  const r = await admFetch('/api/rescan', {}).catch(() => null); const c2 = await admFetch('/api/config').catch(() => null); if (c2?.dirs) { MC.dirs = c2.dirs; mcRenderDirs(); }
+  $('#mcRescanSt').textContent = r?.ok ? `Pronto: ${(r.counts?.video || 0).toLocaleString('pt-BR')} vídeos encontrados` : (r?.msg || 'Não deu para ler agora'); });
 $('#mTvClose').addEventListener('click', async () => { vib(); $('#menuModal').classList.add('hidden'); const r = await cmd('tvClose'); if (r?.ok !== false) toast('Janela da TV fechada', 'ok'); });
 $('#mCfg').addEventListener('click', () => { vib(); openCfg(); });
 $('#mcRemBtn').addEventListener('click', async () => { vib(); $('#mcRemSt').textContent = 'Procurando o computador da casa…';
@@ -983,12 +1049,12 @@ $('#mcSave').addEventListener('click', async () => {
   const yt = $('#mcYt').value.trim(), gh = $('#mcGh').value.trim();
   if (yt !== (MC?.youtubeApiKey || '') && !yt.startsWith('••••')) keys.youtubeApiKey = yt;
   if (gh !== (MC?.githubToken || '') && !gh.startsWith('••••')) keys.githubToken = gh;
-  if ($('#mcLearn').checked !== !!MC?.learn) keys.learn = $('#mcLearn').checked;
+  if ($('#mcLearn').checked !== !!MC?.learnOn) keys.learn = $('#mcLearn').checked;
   if (!$('#mcRemBox').classList.contains('hidden') && $('#mcRemote').value.trim() !== (MC?.remoteServer || '')) keys.remoteServer = $('#mcRemote').value.trim();
   if (!$('#mcRemBox').classList.contains('hidden') && $('#mcScreen').checked !== !!MC?.screenOf) {
     const base = MC?.remote?.base || ''; if ($('#mcScreen').checked && !base) { $('#mcErr').textContent = 'Ainda não achei o computador da casa: toque em "Procurar agora" primeiro.'; return; }
     keys.screenOf = $('#mcScreen').checked ? base : ''; }
-  const r = await admFetch('/api/config', {...keys, title: $('#mcTitle').value.trim() || 'Karaokê', gapSeconds: +$('#mcGap').value || 0, orient: $('#mcOrient').value, askSinger: $('#mcAsk').checked, fairQueue: $('#mcFair').checked, applause: $('#mcClap').checked, resetTom: $('#mcReset').checked, pin}).catch(() => null);
+  const r = await admFetch('/api/config', {...keys, title: $('#mcTitle').value.trim() || 'Karaokê', gapSeconds: +$('#mcGap').value || 0, orient: $('#mcOrient').value, askSinger: $('#mcAsk').checked, fairQueue: $('#mcFair').checked, applause: $('#mcClap').checked, resetTom: $('#mcReset').checked, pin, videoDirs: MCDIRS, ytFallback: $('#mcYtFb').checked, extraCatalog: $('#mcExtra').checked, soundWhere: $('#mcSomOnde').value, volume: +$('#mcVol').value, screenFormat: $('#mcScrFmt').value, videoFit: $('#mcFit').value, audioDelayMs: +$('#mcDelay').value || 0, tvName: $('#mcTvName').value.trim() || 'TV', autoUpdate: $('#mcAutoUpd').checked, learnTime: $('#mcLearnTime').value || '23:30'}).catch(() => null);
   if (!r || r.ok === false) { $('#mcErr').textContent = r?.msg || 'Não deu para salvar'; return; }
   if (pinChanged) { if (pin) { const a = await api('/api/auth', {pin}); setToken(a.ok ? a.token : ''); } else setToken(''); }
   $('#cfgModal').classList.add('hidden'); vib(); toast('Configurações salvas', 'ok');
