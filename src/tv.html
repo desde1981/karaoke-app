@@ -1431,7 +1431,7 @@ function renderHomeStats(){
   let vid = 0; for (const k of KIND.values()) if (k === 'video') vid++;
   let yt = 0; for (const c of YTSET) if (!KIND.has(c)) yt++;
   const n = x => x.toLocaleString('pt-BR');
-  $('#homeStats').innerHTML = CAT.size ? `<span><b>${n(CAT.size)}</b> músicas no catálogo</span><span><b>${n(vid)}</b> com vídeo</span><span><b>${n(yt)}</b> prontas do YouTube</span>` : '';
+  $('#homeStats').innerHTML = CAT.size ? `<span><b>${n(CAT.size)}</b> músicas no catálogo</span><span><b>${n(vid)}</b> com vídeo</span><span title="${n(yt)} delas não têm vídeo na pasta"><b>${n(YTSET.size)}</b> no YouTube <small style="opacity:.7">(${n(yt)} além da pasta)</small></span>` : '';
 }
 let hintsT = 0; // teclas completas só quando o mouse mexe na tela inicial
 document.addEventListener('mousemove', () => { if (TOUCH) return; const h = $('#hints'); h.classList.add('full'); clearTimeout(hintsT); hintsT = setTimeout(() => h.classList.remove('full'), 7000); }, {passive:true});
