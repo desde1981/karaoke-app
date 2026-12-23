@@ -506,7 +506,12 @@ async function ytForCode(code) {
   if (!r.ok) return { error: r.msg };
   const norm = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const words = norm(s.title).split(/\W+/).filter(w => w.length > 2);
-  const score = it => { const t = norm(it.title); return (/karaok|videok|playback|instrumental/.test(t) ? 10 : 0) + words.filter(w => t.includes(w)).length; };
+  const aw = norm(s.artist || '').split(/\W+/).filter(w => w.length > 2 && !/^(and|the|banda|grupo|feat)$/.test(w));
+  const tw = norm(s.title).split(/\W+/).filter(Boolean);
+  const score = it => { const t = norm(it.title), ch = norm(it.channel || ''), all = t + ' ' + ch, tWords = t.split(/\W+/).filter(Boolean);
+    const artistHit = aw.length ? aw.filter(w => all.includes(w)).length / aw.length : 0;
+    const exact = tWords.join(' ').includes(tw.join(' ')) ? 2 : 0;
+    return (/karaok|videok|playback|instrumental/.test(t) ? 10 : 0) + words.filter(w => t.includes(w)).length + exact + artistHit * 6; };
   const ids = r.items.filter(it => !BAD.yt[it.id]).map((it, i) => ({ it, sc: score(it) - i * 0.01 })).sort((a, b) => b.sc - a.sc).slice(0, 5).map(x => ({ id: x.it.id, title: x.it.title, channel: x.it.channel }));
   if (!ids.length) { YTC[code] = { ids: [], at: Date.now(), none: true }; saveYtc(); return { error: `Não achei versão karaokê no YouTube para ${code} · ${s.title}` }; }
   YTC[code] = { ids, at: Date.now() }; saveYtc();
@@ -672,7 +677,7 @@ function swapVersion(curId, yt, info) {
   if (c.code) { const old = (YTC[c.code]?.ids || []).filter(x => x.id !== yt && !BAD.yt[x.id]);
     YTC[c.code] = { ids: [{ id: yt, title: String(info?.title || '').slice(0, 140), channel: String(info?.channel || '').slice(0, 80) }, ...old].slice(0, 5), at: Date.now() }; saveYtc(); filesV++; }
   log(`Trocar versão: ${c.code || ''} ${c.yt} → ${yt}`);
-  S.current = { ...c, id: uid(), yt, alts: [yt], startedAt: Date.now(), ...(c.code ? {} : { title: String(info?.title || c.title).slice(0, 140), artist: String(info?.channel || c.artist).slice(0, 80) }) };
+  S.current = { ...c, id: uid(), yt, alts: [yt], swapFrom: c.yt, startedAt: Date.now(), ...(c.code ? {} : { title: String(info?.title || c.title).slice(0, 140), artist: String(info?.channel || c.artist).slice(0, 80) }) };
   S.paused = false; toastAll('🔁 Versão trocada', 'ok'); broadcastState(); return { ok: true };
 }
 function swapCancel(curId) {
@@ -1152,6 +1157,13 @@ const server = http.createServer(async (req, res) => {
             log(`YouTube: ${c.code || ''} ${c.yt} falhou (${b.error}); tentando ${next}`);
             toastAll('Essa versão do YouTube não toca aqui — tentando outra…');
             S.current = { ...c, id: uid(), yt: next }; broadcastState(); return json(res, { ok: true });
+          }
+          if (b.error && c.type === 'yt' && c.swapFrom && c.swapFrom !== c.yt) { // versão escolhida na troca não toca aqui: volta para a anterior e deixa escolher outra
+            delete BAD.yt[c.swapFrom]; saveBad();
+            if (c.code && YTC[c.code]) { YTC[c.code].ids = YTC[c.code].ids.filter(x => x.id !== c.yt); saveYtc(); }
+            log(`Trocar versão: ${c.yt} não toca fora do YouTube; voltando para ${c.swapFrom}`);
+            toastAll('Essa versão não toca fora do YouTube — voltei para a anterior. Escolha outra em "Trocar versão".', 'err');
+            S.current = { ...c, id: uid(), yt: c.swapFrom, alts: [c.swapFrom], swapFrom: '', startedAt: Date.now() }; S.paused = false; broadcastState(); return json(res, { ok: true });
           }
           if (b.error && c.type === 'yt' && c.code && YTC[c.code]) { delete YTC[c.code]; saveYtc(); } // todas falharam: busca de novo na próxima vez
           if (b.error) toastAll(`Não foi possível tocar ${label(S.current)}: ${b.error}`, 'err');
