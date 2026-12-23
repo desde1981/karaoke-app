@@ -448,7 +448,7 @@ nav .live.hidden{display:none}
     <label>Nome desta TV <small>aparece nos favoritos</small><input id="mcTvName" maxlength="30"></label>
    </div>
    <div class="cfgPane" data-p="s">
-    <div class="mcUpd"><button type="button" class="btn sec" id="mcUpdBtn" style="width:100%">🔄 Atualizar o karaokê</button><small id="mcUpdSt"></small></div>
+    <div class="mcUpd"><button type="button" class="btn sec" id="mcUpdBtn" style="width:100%">🔄 Atualizar o karaokê e as músicas</button><small id="mcUpdSt"></small></div>
     <label class="chk"><input type="checkbox" id="mcAutoUpd"> Atualizar sozinho quando sair versão nova</label>
    </div>
   </div>
@@ -1028,7 +1028,7 @@ $('#mcUpdBtn').addEventListener('click', async () => {
     if (r.auth || r.ok === false && !r.update) { st.textContent = r.msg || 'Precisa da senha.'; return; }
     if (r.update?.state === 'ready') { r = await admFetch('/api/update', {install: true}); st.textContent = r.installing ? `Instalando a ${r.update.readyVer || 'versão nova'}… o karaokê reinicia em alguns segundos.` : (r.msg || 'Não deu para instalar agora.'); return; }
     if (r.update?.state === 'downloading') { st.textContent = 'Baixando a versão nova… toque de novo em 1 minuto para instalar.'; return; }
-    st.textContent = (r.update?.msg || 'Pronto') + ` (versão atual ${r.version})`;
+    st.textContent = (r.update?.msg || 'Pronto') + ` (versão atual ${r.version})` + (r.shared != null ? ` · lista compartilhada: ${r.shared.toLocaleString('pt-BR')} músicas${r.sharedNew > 0 ? ` (+${r.sharedNew} novas)` : ''}` : '');
   } catch { st.textContent = 'Não consegui falar com o karaokê.'; }
 });
 let MC = null;

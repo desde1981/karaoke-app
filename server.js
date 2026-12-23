@@ -1334,7 +1334,10 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/quit') { json(res, { ok: true }); setTimeout(quitAll, 300); return; }
       if (p === '/api/update') {
         if (b.install && UPD.state === 'ready') { if (S.current) return json(res, { ok: false, update: UPD, version: VERSION, msg: 'Espere a música terminar para instalar.' }); tryApplyUpdate(true); return json(res, { ok: true, installing: true, update: UPD, version: VERSION }); }
-        await checkUpdate(true); return json(res, { ok: true, update: UPD, version: VERSION });
+        const before = Object.keys(SHARED).length;
+        await Promise.all([checkUpdate(true), learnRepo().then(syncExtraCatalog).catch(() => {})]); // também baixa na hora a lista compartilhada de músicas
+        const got = Object.keys(SHARED).length - before;
+        return json(res, { ok: true, update: UPD, version: VERSION, shared: Object.keys(SHARED).length, sharedNew: got });
       }
       if (p === '/api/netshare') { // adicionar pasta da rede
         const r = await connectShare(b.addr, b.user || '', b.pass || '');
