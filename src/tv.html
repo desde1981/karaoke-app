@@ -648,10 +648,10 @@ async function playYt(it){
   if (current !== it) return;
   if (!yt) {
     await new Promise(res => { yt = new YT.Player('yt', {videoId:it.yt, playerVars:{autoplay:1, controls:0, rel:0, modestbranding:1, iv_load_policy:3, fs:0, disablekb:1, playsinline:1},
-      events:{onReady:() => { yt.setVolume(ST.volume); if (!SOM()) yt.mute(); yt.playVideo(); res(); },
+      events:{onReady:() => { yt.setVolume(ST.volume); if (!SOM()) yt.mute(); if (it.resumeAt > 5) yt.seekTo(it.resumeAt, true); yt.playVideo(); res(); },
         onStateChange:e => { if (e.data === YT.PlayerState.ENDED && current?.type === 'yt') ended(); },
         onError:e => { if (current?.type === 'yt') ended({2:'vídeo inválido', 5:'erro do player', 100:'vídeo não encontrado', 101:'o dono não permite tocar fora do YouTube', 150:'o dono não permite tocar fora do YouTube'}[e.data] || 'erro ' + e.data); }}}); });
-  } else { yt.loadVideoById(it.yt); yt.setVolume(ST.volume); if (!SOM()) yt.mute(); else yt.unMute(); }
+  } else { yt.loadVideoById(it.resumeAt > 5 ? {videoId: it.yt, startSeconds: it.resumeAt} : it.yt); yt.setVolume(ST.volume); if (!SOM()) yt.mute(); else yt.unMute(); }
   clearInterval(ytTimer);
   ytTimer = setInterval(() => { try { const d = yt.getDuration(), t = yt.getCurrentTime(); $('#progBar').style.width = d ? (t / d * 100) + '%' : 0; updatePrep(t, d); } catch {} }, 1000);
 }
@@ -698,13 +698,19 @@ function syncPlayer(){
   if (!current || current.id !== cur.id) {
     stopAll(); current = cur; show('player'); showNowCard(cur); renderNextBar(ST.queue);
     if (cur.type === 'yt') playYt(cur);
-    else { video.src = '/video/' + cur.code; video.play().catch(e => { if (e.name === 'NotAllowedError') checkUnlock(); else console.warn(e); }); }
+    else { video.src = '/video/' + cur.code; if (cur.resumeAt > 5) video.addEventListener('loadedmetadata', () => { if (current === cur) try { video.currentTime = cur.resumeAt; } catch {} }, {once: true}); video.play().catch(e => { if (e.name === 'NotAllowedError') checkUnlock(); else console.warn(e); }); }
+    if (cur.resumeAt > 5) toast('Voltando de onde parou ▶');
   }
   const pi = $('#pauseIcon'); pi.classList.toggle('hidden', !ST.paused);
   if (current.type === 'local') { if (ST.paused && !video.paused) video.pause(); else if (!ST.paused && video.paused && video.src) video.play().catch(() => {}); }
   else if (yt && yt.getPlayerState) { const s = yt.getPlayerState(); if (ST.paused && s === 1) yt.pauseVideo(); else if (!ST.paused && s === 2) yt.playVideo(); }
   renderQueue();
 }
+setInterval(() => { // guarda onde a música está, para voltar daí se o karaokê fechar
+  if (!current || ST?.paused) return; let t = 0;
+  try { t = current.type === 'yt' ? (yt && yt.getCurrentTime ? yt.getCurrentTime() : 0) : video.currentTime; } catch {}
+  if (t > 3) fetch('/api/pos', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: current.id, t: Math.floor(t)})}).catch(() => {});
+}, 5000);
 // diagnóstico de travamento: mede a rede até o computador e compara com o que a música precisa
 async function netMbps(mb = 4){ const t0 = performance.now(); const r = await fetch('/api/speedtest?mb=' + mb + '&t=' + Date.now(), { cache: 'no-store' }); const b = await r.arrayBuffer(); return b.byteLength * 8 / ((performance.now() - t0) / 1000) / 1e6; }
 async function songMbps(code){ try { const j = await (await fetch('/api/vinfo?code=' + code)).json(); return j.ok && j.size && video.duration ? j.size * 8 / video.duration / 1e6 : 0; } catch { return 0; } }

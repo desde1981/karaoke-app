@@ -389,7 +389,18 @@ function broadcast(obj) { for (const c of clients) send(c.res, obj); }
 // a cada 20 s um "sinal de vida": o celular percebe se a conexão caiu e o servidor larga conexões mortas (celular que apagou a tela)
 setInterval(() => { for (const c of clients) { if (c.res.destroyed || c.res.writableLength > 2e6) { clients.delete(c); try { c.res.destroy(); } catch {} continue; } try { c.res.write('event: ping\ndata: 1\n\n'); } catch { clients.delete(c); } } }, 20000);
 let bTimer = null;
-function broadcastState() { if (bTimer) return; bTimer = setTimeout(() => { bTimer = null; broadcast(publicState()); }, 15); }
+/* Estado salvo: se o karaokê travar, for fechado ou o aparelho desligar (carro), reabre com a fila, a música e o ponto onde parou */
+const STATE_FILE = path.join(BASE, 'karaoke-estado.json'); let stT = null, POS = { id: '', t: 0 }, STATE_READY = false;
+// só grava depois de ler o estado salvo (assim não apaga a fila ao abrir)
+function saveState() { if (stT || !STATE_READY) return; stT = setTimeout(() => { stT = null; try { fs.writeFileSync(STATE_FILE, JSON.stringify({ at: Date.now(), queue: S.queue, current: S.current, pos: S.current && POS.id === S.current.id ? POS.t : 0, tom: S.tom })); } catch {} }, 800); }
+function loadState() {
+  STATE_READY = true;
+  const st = readJSON(STATE_FILE, null); if (!st || !st.at || Date.now() - st.at > 3 * 864e5) return;
+  S.queue = Array.isArray(st.queue) ? st.queue.filter(x => x && x.id) : [];
+  if (st.current && st.current.id) { S.current = { ...st.current, id: uid(), resumeAt: Math.max(0, Math.floor((+st.pos || 0) - 3)), startedAt: Date.now() }; S.tom = +st.tom || 0; S.paused = false; }
+  if (S.current || S.queue.length) log(`Voltando de onde parou: ${S.current ? label(S.current) + (S.current.resumeAt ? ` (a partir de ${Math.floor(S.current.resumeAt / 60)}:${String(S.current.resumeAt % 60).padStart(2, '0')})` : '') : 'nada tocando'} · ${S.queue.length} na fila`);
+}
+function broadcastState() { saveState(); if (bTimer) return; bTimer = setTimeout(() => { bTimer = null; broadcast(publicState()); }, 15); }
 function toastAll(msg, kind = '') { broadcast({ type: 'toast', msg, kind }); }
 function startNext() {
   cancelWait(); retire();
@@ -1130,7 +1141,7 @@ function command(cmd, arg) {
     }
     case 'partyEnd': if (!partyEnd()) return false; break;
     case 'partyContinue': partyClose(false); break;
-    case 'partyNew': partyClose(true); break;
+    case 'partyNew': partyClose(true); S.queue = []; if (S.current) { S.current = null; cancelWait(); } S.paused = false; broadcastState(); break; // nova festa: começa do zero
     case 'zeroPartial': STATS.partial = 0; STATS.party = { start: Date.now(), list: [] }; saveStats(); break;
     case 'tvClose': broadcast({ type: 'tvClose' }); break; // celular fecha o que ficou aberto na TV (TV sem mouse)
     case 'partyName': STATS.party = STATS.party || { start: Date.now(), list: [] }; STATS.party.name = String(arg || '').replace(/\s+/g, ' ').trim().slice(0, 40); saveStats(); break; // ex.: "Aniversário da Ana"
@@ -1368,6 +1379,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/remote-scan') { CFG.remoteServer = String(b.remoteServer || '').trim(); saveCfg(); REMOTE.base = ''; await remoteDiscover(); return json(res, { ok: !!REMOTE.files.size, msg: REMOTE.msg }); }
       if (p === '/api/share') return json(res, { ...(await shareYoutube()), learn: learnStatus() });
       if (p === '/api/naogostei-reset') { BAD = { yt: {}, local: {} }; saveBad(); return json(res, { ok: true, bad: badCounts() }); }
+      if (p === '/api/pos') { if (S.current && b.id === S.current.id && Number.isFinite(+b.t)) { POS = { id: b.id, t: +b.t }; saveState(); } return json(res, { ok: true }); }
       if (p === '/api/ended') {
         if (S.current && S.current.id === b.id) {
           const c = S.current;
@@ -1658,7 +1670,7 @@ server.on('error', e => {
     log(`A porta ${CFG.port} já está em uso — o karaokê provavelmente já está aberto. Abrindo a tela…`); openBrowser(); setTimeout(() => process.exit(0), 1500);
   } else { log('Erro no servidor:', e.message); }
 });
-if (LEARN_MODE) runLearnCli(); else server.listen(CFG.port, '0.0.0.0');
+if (LEARN_MODE) runLearnCli(); else { try { loadState(); } catch (e) { log('Estado salvo não pôde ser lido:', e.message); } server.listen(CFG.port, '0.0.0.0'); }
 async function runLearnCli() {
   log('Tarefa agendada: aprender YouTube');
   // se o karaokê estiver aberto, pede para ele mesmo fazer (assim não disputam os arquivos)
