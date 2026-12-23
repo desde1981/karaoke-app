@@ -856,7 +856,9 @@ function quotaDay() {
 }
 const USAGE_FILE = path.join(BASE, 'karaoke-cota.json');
 let USAGE = readJSON(USAGE_FILE, { day: '', n: 0 });
-function usedToday() { if (USAGE.day !== quotaDay()) USAGE = { day: quotaDay(), n: 0 }; return USAGE.n; }
+// a contagem é por chave: trocou a chave do YouTube (outra conta, outra cota), o contador recomeça do zero
+const keyFp = () => require('crypto').createHash('sha1').update(String(CFG.youtubeApiKey || '')).digest('hex').slice(0, 10);
+function usedToday() { if (USAGE.day !== quotaDay() || (USAGE.k && USAGE.k !== keyFp())) USAGE = { day: quotaDay(), n: 0, k: keyFp() }; if (!USAGE.k) USAGE.k = keyFp(); return USAGE.n; }
 function countSearch() { usedToday(); USAGE.n++; try { fs.writeFileSync(USAGE_FILE, JSON.stringify(USAGE)); } catch {} }
 function quotaExhausted() { usedToday(); USAGE.n = Math.max(USAGE.n, +CFG.quotaPerDay || 100); try { fs.writeFileSync(USAGE_FILE, JSON.stringify(USAGE)); } catch {} }
 /* Aprender sozinho: usa a cota que sobrou do dia para já deixar guardada a versão do YouTube das músicas sem vídeo na pasta.
@@ -918,6 +920,7 @@ async function learn(manual) {
     if (tried >= artMax) break; if (doneArt.has(a)) continue;
     const songs = artistSongs(a), miss = songs.filter(x => needsYt(x.code)); doneArt.add(a);
     if (!miss.length) continue;
+    if (miss.length < 4) { doneArt.delete(a); continue; } // poucas faltando: rende mais buscar música por música (fica para a segunda parte)
     if (miss.length === 1) { const y = await ytForCode(miss[0].code); tried++; if (y.ids && y.ids.length) ok++; else if (/quota|cota/i.test(y.error || '')) { quotaExhausted(); stop = 'cota do dia acabou'; break; } continue; } // só uma faltando: busca a música direto
     const name = songs[0]?.artist || a, r = await harvestArtist(name); tried++;
     if (r.ok) ok += r.n; else if (/quota|cota/i.test(r.error || '')) { quotaExhausted(); stop = 'cota do dia acabou'; break; } else if (/API key|chave|forbidden|HTTP 4/i.test(r.error || '')) { stop = r.error; break; }
