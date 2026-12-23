@@ -217,6 +217,7 @@ nav .live.hidden{display:none}
 .mcRow{display:flex;gap:6px}.mcRow input{flex:1;min-width:0}.mcNet{border:1px solid var(--line);border-radius:12px;padding:8px 10px}.mcNet summary{cursor:pointer;font-weight:700;font-size:14px}.mcNet[open]{display:flex;flex-direction:column;gap:8px}
 #mcUpdSt,#mcNsSt,#mcRescanSt{display:block;color:var(--muted);font-size:12px;margin-top:4px}
 .yhSteps{font-size:13px;color:var(--muted);margin:8px 0}#prepArt{width:100%;box-sizing:border-box;resize:vertical;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink)}.prepList{list-style:none;margin:6px 0;padding:0;overflow:auto;min-height:120px;max-height:38vh;display:flex;flex-direction:column;gap:4px}.prepItem{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer}.prepItem input{width:20px;height:20px;flex:none}.prepItem b{display:block;font-size:14px}.prepItem small{color:var(--muted);font-size:12px}.prepItem.done{opacity:.6}#prepQ{width:100%;box-sizing:border-box}.prepRow{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;font-size:13px}.prepRow span{color:var(--muted);text-align:right}
+.learnBox{font-size:13px;line-height:1.45;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--line);margin:4px 0 8px}.learnBox small{color:var(--muted)}
 .cfgSep small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
 #mcYt,#mcGh{font-family:ui-monospace,Consolas,monospace!important;font-size:13px!important}
 .cfgForm input:not([type=checkbox]),.cfgForm select{width:100%;font:inherit;font-size:16px;letter-spacing:0;text-align:left;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none}
@@ -365,6 +366,7 @@ nav .live.hidden{display:none}
 <div class="modal hidden" id="prepModal"><div class="card" style="width:min(440px,100%);max-height:88vh;display:flex;flex-direction:column">
   <h3>🎉 Preparar a festa</h3>
   <p>Marque os artistas da festa. Para cada um o karaokê faz <b>uma</b> busca no YouTube e guarda as versões karaokê das músicas dele que ainda faltam. No dia elas tocam direto, sem gastar busca.</p>
+  <div class="learnBox" id="prepSaved"></div>
   <input id="prepQ" type="search" style="letter-spacing:0;font-size:16px;text-align:left" placeholder="🔎 Filtrar artista…" autocomplete="off">
   <ul id="prepList" class="prepList"></ul>
   <small id="prepInfo" style="color:var(--muted);margin:6px 0"></small>
@@ -436,6 +438,7 @@ nav .live.hidden{display:none}
     <div class="cfgSep">YouTube e GitHub <small>cole aqui quando a TV ou o carro não deixa colar</small></div>
     <label>Chave do YouTube (API) <small>para tocar e buscar músicas pelo YouTube</small><input id="mcYt" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole a chave aqui"></label>
     <label class="chk"><input type="checkbox" id="mcLearn"> Aprender sozinho: buscar músicas no YouTube todo dia</label>
+    <div class="learnBox" id="mcLearnSt"></div>
     <label>Token do GitHub <small>para enviar as épocas das músicas</small><input id="mcGh" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole o token aqui"></label>
   </div>
   <div class="err" id="mcErr"></div>
@@ -1031,6 +1034,9 @@ async function openCfg(){
   $('#mcAutoUpd').checked = c.autoUpdate !== false; $('#mcLearnTime').value = c.learnTime || '23:30';
   $('#mcUpdSt').textContent = `Versão ${c.version}` + (c.update?.state === 'ready' ? ` · ${c.update.readyVer} pronta para instalar` : '');
   $('#mcNsSt').textContent = ''; $('#mcRescanSt').textContent = '';
+  const L = c.learn || {}; const fmt = n => (+n || 0).toLocaleString('pt-BR');
+  $('#mcLearnSt').innerHTML = `<b>${fmt(L.cached)}</b> músicas com versão do YouTube guardada aqui` + (L.shared ? ` <small>(+ ${fmt(L.shared)} da lista compartilhada)</small>` : '') +
+    `<br>Buscas hoje: <b>${fmt(L.used)}</b> de ${fmt(L.quota || 100)} · aprende às ${esc(L.time || '03:00')}` + (L.msg ? `<br><small>Último: ${esc(L.msg)}</small>` : '');
   $('#mcErr').textContent = ''; $('#cfgModal').classList.remove('hidden');
 }
 let MCDIRS = [];
@@ -1092,6 +1098,7 @@ async function prepLoad(){
   const r = await fetch('/api/prepare-list?q=' + encodeURIComponent($('#prepQ').value.trim())).then(x => x.json()).catch(() => null);
   if (!r?.ok) { $('#prepList').innerHTML = '<li class="empty">Não consegui carregar a lista.</li>'; return; }
   PLIST = r.list; prepRender(); prepInfo(r.left, r.total);
+  $('#prepSaved').innerHTML = `✅ <b>${(r.cached || 0).toLocaleString('pt-BR')}</b> músicas já com versão do YouTube guardada` + (r.shared ? ` (+ ${r.shared.toLocaleString('pt-BR')} da lista compartilhada)` : '') + ` · faltam ${(r.songs || 0).toLocaleString('pt-BR')}`;
 }
 function prepRender(){
   $('#prepList').innerHTML = PLIST.map(a => `<li><label class="prepItem${a.done ? ' done' : ''}"><input type="checkbox" data-a="${esc(a.name)}"${PSEL.has(a.name) ? ' checked' : ''}><span><b>${esc(a.name)}</b><small>${a.missing} de ${a.total} faltando${a.rit ? ' · ' + esc(a.rit) : ''}${a.done ? ' · já buscado' : ''}</small></span></label></li>`).join('') || '<li class="empty">Nenhum artista com músicas faltando.</li>';

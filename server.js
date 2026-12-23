@@ -1167,7 +1167,7 @@ const server = http.createServer(async (req, res) => {
         for (const a of learnArtists(need)) { if (q && !a.includes(q)) continue; const songs = artistSongs(a); if (!songs.length) continue;
           const r0 = ritmoOf(songs[0].artist); out.push({ name: songs[0].artist, missing: cnt.get(a) || 0, total: songs.length, rit: Array.isArray(r0) ? r0[0] : (r0 || ''), done: done.has(a) });
           if (out.length >= 300) break; }
-        return json(res, { ok: true, total: cnt.size, left: Math.max(0, (+CFG.quotaPerDay || 100) - usedToday()), list: out });
+        return json(res, { ok: true, total: cnt.size, songs: need.length, cached: Object.values(YTC).filter(h => h.ids && h.ids.length).length, shared: Object.keys(SHARED).length, left: Math.max(0, (+CFG.quotaPerDay || 100) - usedToday()), list: out });
       }
       if (p === '/api/state-ping') return json(res, { karaoke: true, version: VERSION, title: CFG.title, android: IS_ANDROID });
       if (p === '/' || p === '/tv') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(page('tv.html')); }
