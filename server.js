@@ -1452,7 +1452,11 @@ const server = http.createServer(async (req, res) => {
         for (const k of ['title', 'catalogPath', 'lanIp']) if (typeof b[k] === 'string') CFG[k] = b[k].trim().replace(/^"|"$/g, '');
         if (Array.isArray(b.videoDirs)) CFG.videoDirs = [...new Set(b.videoDirs.map(d => { d = String(d).trim().replace(/^"|"$/g, ''); return d.length > 3 ? d.replace(/[\\/]+$/, '') : d; }).filter(Boolean))];
         if (typeof b.autoUpdate === 'boolean') { CFG.autoUpdate = b.autoUpdate; if (CFG.autoUpdate) setTimeout(() => checkUpdate(false), 1000); }
-        if (typeof b.youtubeApiKey === 'string' && !b.youtubeApiKey.startsWith('••••')) CFG.youtubeApiKey = b.youtubeApiKey.trim();
+        if (typeof b.youtubeApiKey === 'string' && !b.youtubeApiKey.startsWith('••••') && b.youtubeApiKey.trim() !== CFG.youtubeApiKey) {
+          CFG.youtubeApiKey = b.youtubeApiKey.trim();
+          USAGE = { day: quotaDay(), n: 0, k: keyFp() }; try { fs.writeFileSync(USAGE_FILE, JSON.stringify(USAGE)); } catch {} // chave nova = cota nova
+          log('YouTube: chave trocada — contador de buscas zerado');
+        }
         if (typeof b.resetTom === 'boolean') CFG.resetTom = b.resetTom;
         if (typeof b.pin === 'string') CFG.pin = b.pin.trim().slice(0, 20);
         if (typeof b.fairQueue === 'boolean') CFG.fairQueue = b.fairQueue;
