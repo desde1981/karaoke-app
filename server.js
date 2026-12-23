@@ -509,6 +509,10 @@ function sharedFor(code) { const v = SHARED[code]; if (!v) return null; const id
    de outra música do mesmo artista no catálogo já fica guardado — uma busca resolve várias músicas */
 const nrm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 function needsYt(code) { const f = FILES.get(code); if (f && f.kind !== 'rps' && !BAD.local[code]) return false; const h = YTC[code]; if (h && h.ids && h.ids.length) return false; return !sharedFor(code) && CAT.has(code); }
+// sem versão do YouTube guardada, mesmo que tenha o vídeo na pasta: a colheita guarda essas também (para tocar em outro lugar, sem a pasta)
+const hasYt = code => !!((YTC[code] && YTC[code].ids && YTC[code].ids.length) || SHARED[code]);
+const needsYtAny = code => CAT.has(code) && !hasYt(code);
+function ytKnownStats() { const set = new Set(Object.keys(SHARED)); for (const [c, h] of Object.entries(YTC)) if (h && h.ids && h.ids.length) set.add(c); let local = 0; for (const c of set) { const f = FILES.get(c); if (f && f.kind !== 'rps') local++; } return { known: set.size, knownLocal: local }; }
 let ART_IDX = null, ART_SIG = 0;
 function artistSongs(artist) {
   if (!ART_IDX || ART_SIG !== CAT.size) { ART_IDX = new Map(); ART_SIG = CAT.size; for (const s of CAT.values()) { const k = nrm(s.artist); if (!k) continue; const l = ART_IDX.get(k) || []; l.push(s); ART_IDX.set(k, l); } }
@@ -523,7 +527,7 @@ function harvest(items, songs, skipCode) {
     const m = cands.find(x => vt.includes(' ' + x.t + ' ')); if (!m) continue;
     const aw = nrm(m.s.artist).split(' ').filter(w => w.length > 2), all = vt + ' ' + nrm(it.channel);
     if (aw.length && !aw.some(w => all.includes(w))) continue; // o artista tem que aparecer no título ou no canal
-    for (const x of cands) if (x.t === m.t && x.s.code !== skipCode && needsYt(x.s.code)) {
+    for (const x of cands) if (x.t === m.t && x.s.code !== skipCode && needsYtAny(x.s.code)) {
       YTC[x.s.code] = { ids: [{ id: it.id, title: String(it.title).slice(0, 140), channel: String(it.channel || '').slice(0, 80) }], at: Date.now(), h: 1 }; n++; codes.push(x.s.code); }
   }
   if (n) { saveYtc(); filesV++; log(`YouTube: colheita guardou mais ${n} música${n > 1 ? 's' : ''} (${codes.slice(0, 8).join(', ')}${n > 8 ? '…' : ''})`); }
@@ -541,9 +545,9 @@ async function ytForCode(code) {
   if (hit && hit.ids && hit.ids.length) return hit;
   const s = CAT.get(code); if (!s) return { error: `Código ${code} não encontrado` };
   // artista com várias músicas sem versão: primeiro uma busca pelo artista (50 vídeos), que resolve esta e várias outras dele de uma vez
-  const ak = nrm(s.artist), missing = ak ? artistSongs(s.artist).filter(x => needsYt(x.code)).length : 0;
-  if (missing >= 4 && !(LEARN.artDone || []).includes(ak)) {
-    LEARN.artDone = [...(LEARN.artDone || []), ak].slice(-3000); saveLearn();
+  const ak = nrm(s.artist), missing = ak ? artistSongs(s.artist).filter(x => needsYtAny(x.code)).length : 0;
+  if (missing >= 4 && !(LEARN.artDone2 || []).includes(ak)) {
+    LEARN.artDone2 = [...(LEARN.artDone2 || []), ak].slice(-3000); saveLearn();
     const h = await harvestArtist(s.artist);
     if (!h.ok && /quota|cota/i.test(h.error || '')) return { error: h.error };
     if (YTC[code]?.ids?.length) { log(`YouTube: ${code} · ${s.title} veio na busca do artista (+${h.n - 1} do mesmo artista)`); return YTC[code]; }
@@ -700,7 +704,7 @@ function ownSongFor(id, ytTitle, channel) { // devolve o código (existente ou n
   if (OWN.byYt[id] && CAT.has(OWN.byYt[id])) return { ...CAT.get(OWN.byYt[id]), created: false };
   const p = parseYtTitle(ytTitle, channel), kt = nrm(p.title), ka = nrm(p.artist);
   for (const x of artistSongs(p.artist)) if (nrm(x.title) === kt) { // já existe no catálogo: só guarda o vídeo para ela
-    if (needsYt(x.code)) { YTC[x.code] = { ids: [{ id, title: String(ytTitle).slice(0, 140), channel: String(channel || '').slice(0, 80) }], at: Date.now(), manual: 1 }; saveYtc(); filesV++; }
+    if (needsYtAny(x.code)) { YTC[x.code] = { ids: [{ id, title: String(ytTitle).slice(0, 140), channel: String(channel || '').slice(0, 80) }], at: Date.now(), manual: 1 }; saveYtc(); filesV++; }
     return x; }
   if (!kt || kt.length < 2) return null;
   const code = nextOwnCode(); if (!code) return null;
@@ -857,7 +861,7 @@ async function learn(manual) {
   const list = learnQueue(); log(`Aprender: ${list.length} músicas sem vídeo e sem versão guardada; buscando até ${max}.`);
   // artistas com várias músicas faltando: uma busca pelo artista (50 vídeos) resolve várias de uma vez
   const arts = learnArtists(list);
-  const doneArt = new Set(LEARN.artDone || []), artMax = max;
+  const doneArt = new Set(LEARN.artDone2 || []), artMax = max;
   for (const a of arts) {
     if (tried >= artMax) break; if (doneArt.has(a)) continue;
     const songs = artistSongs(a), miss = songs.filter(x => needsYt(x.code)); doneArt.add(a);
@@ -867,7 +871,7 @@ async function learn(manual) {
     if (r.ok) ok += r.n; else if (/quota|cota/i.test(r.error || '')) { quotaExhausted(); stop = 'cota do dia acabou'; break; } else if (/API key|chave|forbidden|HTTP 4/i.test(r.error || '')) { stop = r.error; break; }
     await new Promise(r2 => setTimeout(r2, 250));
   }
-  LEARN.artDone = [...doneArt].slice(-3000);
+  LEARN.artDone2 = [...doneArt].slice(-3000);
   if (!stop) for (const code of list) {
     if (tried >= max) break;
     if (!needsYt(code)) continue; // já veio na colheita
@@ -884,7 +888,7 @@ async function learn(manual) {
   if (ok && CFG.githubToken) await shareYoutube();
   return { ok: true, msg: LEARN.msg };
 }
-function learnStatus() { return { ...LEARN, shared: Object.keys(SHARED).length, share: SHARE, canShare: !!CFG.githubToken, used: usedToday(), quota: +CFG.quotaPerDay || 100, time: CFG.learnTime, reserve: +CFG.learnReserve || 0, cached: Object.values(YTC).filter(h => h.ids && h.ids.length).length, enabled: CFG.learn !== false, task: LEARN_TASK_ON }; }
+function learnStatus() { return { ...LEARN, shared: Object.keys(SHARED).length, share: SHARE, canShare: !!CFG.githubToken, used: usedToday(), quota: +CFG.quotaPerDay || 100, time: CFG.learnTime, reserve: +CFG.learnReserve || 0, cached: Object.values(YTC).filter(h => h.ids && h.ids.length).length, ...ytKnownStats(), enabled: CFG.learn !== false, task: LEARN_TASK_ON }; }
 let LEARN_TASK_ON = null;
 const learnMinutes = () => { const m = /^(\d{1,2}):(\d{2})$/.exec(CFG.learnTime || ''); return m ? +m[1] * 60 + +m[2] : 3 * 60; };
 function psRun(script) {
@@ -1164,13 +1168,13 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === '/api/vinfo') { const f = FILES.get(u.searchParams.get('code') || ''); if (!f || !f.path || f.remote) return json(res, { ok: false }); try { return json(res, { ok: true, size: fs.statSync(f.path).size, ext: f.ext }); } catch { return json(res, { ok: false }); } }
       if (p === '/api/prepare-list') { // artistas que ainda têm músicas sem vídeo e sem versão do YouTube, na ordem do aprendizado
-        const q = nrm(u.searchParams.get('q') || ''), need = [...CAT.keys()].filter(needsYt), done = new Set(LEARN.artDone || []);
+        const q = nrm(u.searchParams.get('q') || ''), need = [...CAT.keys()].filter(needsYtAny), done = new Set(LEARN.artDone2 || []);
         const cnt = new Map(); for (const c of need) { const a = nrm(CAT.get(c).artist); if (a) cnt.set(a, (cnt.get(a) || 0) + 1); }
         const out = [];
         for (const a of learnArtists(need)) { if (q && !a.includes(q)) continue; const songs = artistSongs(a); if (!songs.length) continue;
           const r0 = ritmoOf(songs[0].artist); out.push({ name: songs[0].artist, missing: cnt.get(a) || 0, total: songs.length, rit: Array.isArray(r0) ? r0[0] : (r0 || ''), done: done.has(a) });
           if (out.length >= 300) break; }
-        return json(res, { ok: true, total: cnt.size, songs: need.length, cached: Object.values(YTC).filter(h => h.ids && h.ids.length).length, shared: Object.keys(SHARED).length, left: Math.max(0, (+CFG.quotaPerDay || 100) - usedToday()), list: out });
+        return json(res, { ok: true, total: cnt.size, songs: need.length, cached: Object.values(YTC).filter(h => h.ids && h.ids.length).length, shared: Object.keys(SHARED).length, ...ytKnownStats(), left: Math.max(0, (+CFG.quotaPerDay || 100) - usedToday()), list: out });
       }
       if (p === '/api/state-ping') return json(res, { karaoke: true, version: VERSION, title: CFG.title, android: IS_ANDROID });
       if (p === '/' || p === '/tv') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(page('tv.html')); }
@@ -1281,11 +1285,11 @@ const server = http.createServer(async (req, res) => {
           const k = nrm(w); let key = ART_IDX.has(k) ? k : '';
           if (!key) { let best = 0; for (const [ak, l] of ART_IDX) if (ak.includes(k) && l.length > best) { best = l.length; key = ak; } }
           if (!key) { out.push({ artist: w, msg: 'não está no catálogo' }); continue; }
-          const songs = ART_IDX.get(key), name = songs[0].artist, missing = songs.filter(x => needsYt(x.code)).length;
+          const songs = ART_IDX.get(key), name = songs[0].artist, missing = songs.filter(x => needsYtAny(x.code)).length;
           if (!missing) { out.push({ artist: name, n: 0, msg: 'já está tudo pronto' }); continue; }
           if (used >= left - keep) { out.push({ artist: name, msg: 'ficou para amanhã (cota)' }); continue; }
-          if ((LEARN.artDone || []).includes(key) && !b.force) { out.push({ artist: name, n: 0, missing, msg: `já buscado antes; faltam ${missing} (essas tocam com busca na hora)` }); continue; }
-          LEARN.artDone = [...(LEARN.artDone || []), key].slice(-3000); saveLearn();
+          if ((LEARN.artDone2 || []).includes(key) && !b.force) { out.push({ artist: name, n: 0, missing, msg: `já buscado antes; faltam ${missing} (essas tocam com busca na hora)` }); continue; }
+          LEARN.artDone2 = [...(LEARN.artDone2 || []), key].slice(-3000); saveLearn();
           const r = await harvestArtist(name); used++;
           if (!r.ok) { if (/quota|cota/i.test(r.error || '')) quotaExhausted(); out.push({ artist: name, msg: r.error || 'erro' }); if (/quota|cota/i.test(r.error || '')) break; continue; }
           out.push({ artist: name, n: r.n, missing, msg: r.n ? `${r.n} de ${missing} prontas` : `nenhuma nova (faltam ${missing})` });

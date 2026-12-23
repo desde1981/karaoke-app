@@ -1046,7 +1046,7 @@ async function openCfg(){
   $('#mcUpdSt').textContent = `Versão ${c.version}` + (c.update?.state === 'ready' ? ` · ${c.update.readyVer} pronta para instalar` : '');
   $('#mcNsSt').textContent = ''; $('#mcRescanSt').textContent = '';
   const L = c.learn || {}; const fmt = n => (+n || 0).toLocaleString('pt-BR');
-  $('#mcLearnSt').innerHTML = `<b>${fmt(L.cached)}</b> músicas com versão do YouTube guardada aqui` + (L.shared ? ` <small>(+ ${fmt(L.shared)} da lista compartilhada)</small>` : '') +
+  $('#mcLearnSt').innerHTML = `<b>${fmt(L.known)}</b> músicas com versão do YouTube` + (L.knownLocal ? ` <small>(${fmt(L.knownLocal)} delas também na pasta)</small>` : '') + `<br><small>${fmt(L.cached)} aprendidas aqui · ${fmt(L.shared)} na lista compartilhada</small>` +
     `<br>Buscas hoje: <b>${fmt(L.used)}</b> de ${fmt(L.quota || 100)} · aprende às ${esc(L.time || '03:00')}` + (L.msg ? `<br><small>Último: ${esc(L.msg)}</small>` : '');
   $('#mcErr').textContent = ''; $('#cfgModal').classList.remove('hidden');
 }
@@ -1109,7 +1109,7 @@ async function prepLoad(){
   const r = await fetch('/api/prepare-list?q=' + encodeURIComponent($('#prepQ').value.trim())).then(x => x.json()).catch(() => null);
   if (!r?.ok) { $('#prepList').innerHTML = '<li class="empty">Não consegui carregar a lista.</li>'; return; }
   PLIST = r.list; prepRender(); prepInfo(r.left, r.total);
-  $('#prepSaved').innerHTML = `✅ <b>${(r.cached || 0).toLocaleString('pt-BR')}</b> músicas já com versão do YouTube guardada` + (r.shared ? ` (+ ${r.shared.toLocaleString('pt-BR')} da lista compartilhada)` : '') + ` · faltam ${(r.songs || 0).toLocaleString('pt-BR')}`;
+  $('#prepSaved').innerHTML = `✅ <b>${(r.known || 0).toLocaleString('pt-BR')}</b> músicas com versão do YouTube` + (r.knownLocal ? ` <small>(${r.knownLocal.toLocaleString('pt-BR')} delas também na pasta)</small>` : '') + `<br><small>Faltam ${(r.songs || 0).toLocaleString('pt-BR')} do catálogo · conta também as que têm vídeo na pasta, para tocar em qualquer lugar</small>`;
 }
 function prepRender(){
   $('#prepList').innerHTML = PLIST.map(a => `<li><label class="prepItem${a.done ? ' done' : ''}"><input type="checkbox" data-a="${esc(a.name)}"${PSEL.has(a.name) ? ' checked' : ''}><span><b>${esc(a.name)}</b><small>${a.missing} de ${a.total} faltando${a.rit ? ' · ' + esc(a.rit) : ''}${a.done ? ' · já buscado' : ''}</small></span></label></li>`).join('') || '<li class="empty">Nenhum artista com músicas faltando.</li>';
