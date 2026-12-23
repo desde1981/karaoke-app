@@ -1609,7 +1609,7 @@ server.on('listening', async () => {
   setInterval(tryApplyUpdate, 60000);
   let catBusy = false; setInterval(async () => { if (catBusy) return; catBusy = true; try { if (loadCatalog(false, await catStats())) broadcastState(); } finally { catBusy = false; } }, 30000);
   setInterval(() => scanVideos(), 300000);
-  setTimeout(() => learnRepo().then(syncExtraCatalog), 20000); setInterval(() => learnRepo().then(syncExtraCatalog), 12 * 3600000);
+  setTimeout(() => learnRepo().then(syncExtraCatalog), 20000); setInterval(() => learnRepo().then(syncExtraCatalog), 3 * 3600000); // lista compartilhada e catálogos: independem de versão nova do app
   if (remoteActive()) { setTimeout(remoteDiscover, 2000); setInterval(() => { if (REMOTE.base && REMOTE.fails < 3) remoteRefresh(); else remoteDiscover(); }, 60000); }
   if (CFG.githubToken) { setTimeout(shareYoutube, 90000); setInterval(shareYoutube, 12 * 3600000); }
   checkLearnTask();
