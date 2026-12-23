@@ -222,6 +222,7 @@ nav .live.hidden{display:none}
 .learnBox{font-size:13px;line-height:1.45;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--line);margin:4px 0 8px}.learnBox small{color:var(--muted)}
 .profMe{display:flex;gap:12px;align-items:center;margin:6px 0 10px}.profMe .avatar{width:54px;height:54px;flex:none}.profMe b{display:block;font-size:17px}.profMe small{color:var(--muted)}.pfP{color:var(--muted);font-size:13.5px}.pfList{display:flex;flex-wrap:wrap;gap:6px}.pfList .chip.on{border-color:var(--pink,#ff4fa3)}
 .favAct{display:flex;gap:6px;margin:4px 0 10px}.favAct .btn{flex:1;padding:10px 6px;font-size:14px}.favAct .btn.on{outline:2px solid #ff4fa3}#fList .mv{display:flex;gap:4px;flex:none}#fList .mv button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font-size:15px}#fList .mv button:disabled{opacity:.25}
+.st-q{color:#ffd36e}
 .cfgSep small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
 #mcYt,#mcGh{font-family:ui-monospace,Consolas,monospace!important;font-size:13px!important}
 .cfgForm input:not([type=checkbox]),.cfgForm select{width:100%;font:inherit;font-size:16px;letter-spacing:0;text-align:left;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none}
@@ -733,7 +734,7 @@ function renderDigits(){ let h = ''; const off = 5 - buf.length;
   $('#digits').innerHTML = h; renderPrev(); }
 let YTSET = new Set();
 const viaYt = code => (!KIND.get(code) || KIND.get(code) === 'rps') && CAT.has(code) && (ST?.ytFallback || YTSET.has(code));
-function status(code){ const k = KIND.get(code); if (viaYt(code)) return ['st-ok', '▶ Vai tocar pelo YouTube']; return !k ? ['st-err', '✕ Sem vídeo na pasta'] : k === 'rps' ? ['st-rps', '🔒 .rps protegido — não toca aqui'] : k === 'other' ? ['st-rps', '▶ Formato antigo, pode não tocar'] : ['st-ok', '▶ Disponível']; }
+function status(code){ if (code === '99999') return ['st-q', '🤔 Tem certeza de que quer esta música?']; const k = KIND.get(code); if (viaYt(code)) return ['st-ok', '▶ Vai tocar pelo YouTube']; return !k ? ['st-err', '✕ Sem vídeo na pasta'] : k === 'rps' ? ['st-rps', '🔒 .rps protegido — não toca aqui'] : k === 'other' ? ['st-rps', '▶ Formato antigo, pode não tocar'] : ['st-ok', '▶ Disponível']; }
 function renderPrev(){
   const p = $('#prev');
   if (!buf) { p.innerHTML = `<div class="h">Digite o código (o 0 da frente é opcional)</div>`; return; }
@@ -1278,7 +1279,7 @@ function showCredits(){
     <div class="crTitle">Karaokê</div>
     <div class="crRole">Ideia, direção e testes</div><div class="crName">Marcelo Maciel</div>
     <div class="crRole">Programado por</div><div class="crName">Claude</div><div class="crSmall">inteligência artificial da Anthropic</div>
-    <div class="crRole">Com a ajuda de</div><div class="crName">Filhos, família e amigos</div><div class="crSmall">que testaram, cantaram e deram ideias</div>
+    <div class="crRole">Com a ajuda da</div><div class="crName">Família e amigos</div><div class="crSmall">que testaram, cantaram e deram ideias</div>
     <div class="crEnd">Feito no Natal de 2026,<br>para juntar os amigos de novo.<br><br>Obrigado por cantar com a gente ❤️</div>
   </div></div><div class="crHint">toque ou aperte qualquer tecla para fechar</div>`;
   document.body.appendChild(ov); const mus = playChip();

@@ -977,6 +977,7 @@ function digitsHTML(buf){ let h = ''; const off = 5 - buf.length;
 let YTSET = new Set();
 const viaYt = code => (!KIND.get(code) || KIND.get(code) === 'rps') && CAT.has(code) && (ST?.ytFallback || YTSET.has(code));
 function statusOf(code){
+  if (code === '99999') return ['st-q', '🤔 Tem certeza de que quer esta música?']; // pista do segredo
   const k = KIND.get(code);
   if (viaYt(code)) return ['st-ok', '▶ Vai tocar pelo YouTube — aperte Enter'];
   if (!k) return ['st-err', '✕ Sem vídeo na pasta'];
@@ -1082,7 +1083,7 @@ function showCredits(){
     <div class="crTitle">Karaokê</div>
     <div class="crRole">Ideia, direção e testes</div><div class="crName">Marcelo Maciel</div>
     <div class="crRole">Programado por</div><div class="crName">Claude</div><div class="crSmall">inteligência artificial da Anthropic</div>
-    <div class="crRole">Com a ajuda de</div><div class="crName">Filhos, família e amigos</div><div class="crSmall">que testaram, cantaram e deram ideias</div>
+    <div class="crRole">Com a ajuda da</div><div class="crName">Família e amigos</div><div class="crSmall">que testaram, cantaram e deram ideias</div>
     <div class="crEnd">Feito no Natal de 2026,<br>para juntar os amigos de novo.<br><br>Obrigado por cantar com a gente ❤️</div>
   </div></div><div class="crHint">toque ou aperte qualquer tecla para fechar</div>`;
   document.body.appendChild(ov); const mus = playChip();

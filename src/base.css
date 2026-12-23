@@ -652,4 +652,5 @@ html.lite .overlay,html.lite .modal,html.lite .panel{background-color:rgba(12,9,
 .ptItem b{display:block;font-size:calc(var(--u)*1.45)}.ptItem small{color:var(--muted);font-size:calc(var(--u)*1.15)}.ptItem.done{opacity:.6}
 .ptInfo{color:var(--muted);font-size:calc(var(--u)*1.25)}.ptRes{list-style:none;margin:0;padding:0;max-height:20vh;overflow:auto;font-size:calc(var(--u)*1.25)}.ptRes li{display:flex;justify-content:space-between;gap:1em;padding:.25em 0}.ptRes span{color:var(--muted)}
 .ptE{color:var(--muted);padding:.5em}.ptBtns{display:flex;gap:calc(var(--u)*1);justify-content:flex-end}
+.st-q{color:#ffd36e}
 </style>
