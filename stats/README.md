@@ -2,22 +2,33 @@
 
 Atualizado em 2026-12-23. Só contagens — nada pessoal.
 
-⚠️ Falta o segredo TRAFFIC_TOKEN: por enquanto só os downloads estão sendo guardados.
-
 ## Visitas (últimos 30 dias guardados)
 
 | Dia | Visitas | Pessoas | Clones |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-12-22 | 10 | 2 | 197 |
+| 2026-12-21 | 3 | 3 | 45 |
+| 2026-12-20 | 9 | 5 | 57 |
+| 2026-12-19 | 0 | 0 | 0 |
+| 2026-12-18 | 0 | 0 | 0 |
+| 2026-12-17 | 0 | 0 | 0 |
+| 2026-12-16 | 0 | 0 | 0 |
+| 2026-12-15 | 0 | 0 | 0 |
+| 2026-12-14 | 0 | 0 | 0 |
+| 2026-12-13 | 0 | 0 | 0 |
+| 2026-12-12 | 0 | 0 | 0 |
+| 2026-12-11 | 0 | 0 | 0 |
+| 2026-12-10 | 0 | 0 | 0 |
+| 2026-12-09 | 0 | 0 | 0 |
 
 ## De onde chegaram (últimos 14 dias)
 
 | Origem | Visitas | Pessoas |
 |---|---|---|
-| — | — | — |
+| github.com | 4 | 1 |
 
 ## Downloads acumulados (inclui as atualizações automáticas)
 
 | Windows | Android | Mac | Linux | Total | Últimos 7 dias |
 |---|---|---|---|---|---|
-| 51 | 84 | 52 | 69 | 256 | +0 |
+| 76 | 119 | 71 | 101 | 367 | +0 |
