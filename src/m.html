@@ -301,7 +301,7 @@ nav .live.hidden{display:none}
   </div>
 
   <div class="view hidden" id="v-fav">
-    <div class="meta"><span id="fInfo"></span></div>
+    <div class="meta"><span id="fInfo"></span> <span id="fProf" style="color:#ff8fc8"></span></div>
     <div class="favAct hidden" id="favAct">
       <button type="button" class="btn" id="fPlay">▶ Tocar todos</button>
       <button type="button" class="btn sec" id="fShuf">🔀 Aleatório</button>
@@ -374,8 +374,8 @@ nav .live.hidden{display:none}
   <input type="file" id="pfFile" accept=".json,application/json" hidden>
   <div class="cfgSep" style="margin-top:14px">Perfis neste celular</div>
   <div class="pfList" id="pfList"></div>
-  <div class="mcRow" style="margin-top:6px"><input id="pfNew" maxlength="20" style="letter-spacing:0;font-size:16px;text-align:left" placeholder="Nome de outro perfil"><button type="button" class="btn sec" id="pfAdd">Trocar</button></div>
-  <small class="pfP" style="display:block;margin-top:6px">Cada perfil tem seus favoritos e sua foto neste karaokê. Útil quando o celular é dividido (você e seu filho, por exemplo).</small>
+  <div class="mcRow" style="margin-top:6px"><input id="pfNew" maxlength="30" style="letter-spacing:0;font-size:16px;text-align:left" placeholder="Novo perfil (ex.: Rock, Sertanejo)"><button type="button" class="btn sec" id="pfAdd">Criar</button></div>
+  <small class="pfP" style="display:block;margin-top:6px">Cada perfil tem a sua lista de favoritos, mas você continua aparecendo no karaokê com o seu nome. Para outra pessoa usar o celular, ela troca o nome no topo da tela e cria os perfis dela.</small>
   <div class="row" style="margin-top:12px"><button class="btn sec" id="pfClose" style="width:100%">Fechar</button></div>
 </div></div>
 <div class="modal hidden" id="ytHelp"><div class="card">
@@ -883,14 +883,14 @@ const starHTML = (code, yt) => `<button class="star${isFav(code, yt) ? ' on' : '
 async function loadFav(){
   const n = meName(); favFor = n;
   if (!n) { FAVS = []; renderFav(); refreshStars(); return; }
-  const r = await api('/api/fav?name=' + encodeURIComponent(n)); if (meName() !== n) return;
+  const l = FL(), r = await api('/api/fav?name=' + encodeURIComponent(n) + '&list=' + encodeURIComponent(l)); if (meName() !== n || FL() !== l) return;
   FAVS = r.items || []; renderFav(); refreshStars();
 }
 async function toggleFav(code, yt, title, artist){
   const n = meName();
   if (!n) { toast('Preencha “Seu nome” lá em cima para guardar favoritos', 'err'); byIn.focus(); window.scrollTo({top:0, behavior:'smooth'}); return; }
   vib();
-  const r = await api('/api/fav', {name:n, op:'toggle', code, yt, title, artist});
+  const r = await api('/api/fav', {name:n, list:FL(), op:'toggle', code, yt, title, artist});
   if (!r.ok) { toast(r.msg, 'err'); return; }
   FAVS = r.items; toast(r.fav ? '★ Adicionada aos seus favoritos' : 'Removida dos favoritos', r.fav ? 'ok' : '');
   renderFav(); refreshStars();
@@ -920,8 +920,8 @@ $('#fSort').addEventListener('click', () => { vib(); FSORT = !FSORT; renderFav()
 $('#fPlay').addEventListener('click', () => playFavs(false));
 $('#fShuf').addEventListener('click', () => playFavs(true));
 async function playFavs(shuffle){ vib(); if (!singerOk()) return; toast(shuffle ? 'Colocando seus favoritos na fila, em ordem aleatória…' : 'Colocando seus favoritos na fila…');
-  const r = await api('/api/play-favs', {name: meName(), shuffle, cid: CID}).catch(() => null); toast(r?.msg || 'Não deu certo', r?.ok ? 'ok' : 'err'); if (r?.ok) go('queue'); }
-$('#fList').addEventListener('click', async e => { if (e.target.closest('.star')) return; const mv = e.target.closest('[data-mv]'); if (mv) { e.stopPropagation(); const i = +mv.closest('li').dataset.fi, j = i + +mv.dataset.mv; if (j < 0 || j >= FAVS.length) return; vib(); [FAVS[i], FAVS[j]] = [FAVS[j], FAVS[i]]; renderFav(); clearTimeout(fsT); fsT = setTimeout(() => api('/api/fav', {name: meName(), op: 'order', keys: FAVS.map(x => x.key)}), 500); return; } if (FSORT) return; const li = e.target.closest('li[data-fi]'); if (!li) return; vib();
+  const r = await api('/api/play-favs', {name: meName(), list: FL(), shuffle, cid: CID}).catch(() => null); toast(r?.msg || 'Não deu certo', r?.ok ? 'ok' : 'err'); if (r?.ok) go('queue'); }
+$('#fList').addEventListener('click', async e => { if (e.target.closest('.star')) return; const mv = e.target.closest('[data-mv]'); if (mv) { e.stopPropagation(); const i = +mv.closest('li').dataset.fi, j = i + +mv.dataset.mv; if (j < 0 || j >= FAVS.length) return; vib(); [FAVS[i], FAVS[j]] = [FAVS[j], FAVS[i]]; renderFav(); clearTimeout(fsT); fsT = setTimeout(() => api('/api/fav', {name: meName(), list: FL(), op: 'order', keys: FAVS.map(x => x.key)}), 500); return; } if (FSORT) return; const li = e.target.closest('li[data-fi]'); if (!li) return; vib();
   const f = FAVS[+li.dataset.fi]; if (!f || !singerOk()) return;
   if (f.code && viaYt(f.code)) toast('Procurando a versão karaokê no YouTube…');
   const r = f.code ? await api('/api/reserve', {code:f.code, by:by(), cid:CID}) : await api('/api/reserve-yt', {id:f.yt, title:f.title, channel:f.artist, by:by(), cid:CID});
@@ -1168,26 +1168,35 @@ $('#cfgTabs').addEventListener('click', e => { const b = e.target.closest('[data
 $('#mcShare').addEventListener('click', async () => { vib(); const st = $('#mcShareSt'); st.textContent = 'Enviando…';
   const r = await admFetch('/api/share', {}).catch(() => null); const sh = r?.learn?.share || r || {};
   st.textContent = r?.ok === false ? (r.msg || 'Não deu para enviar') : (sh.msg || r?.msg || 'Enviado'); });
-/* ---------- perfil: levar nome, foto, tom e favoritos para outro karaokê ---------- */
-const PF_KEY = 'karaoke.perfis';
-const pfNames = () => { try { return JSON.parse(localStorage.getItem(PF_KEY) || '[]'); } catch { return []; } };
-const pfRemember = n => { if (!n) return; const l = [n, ...pfNames().filter(x => x.toLowerCase() !== n.toLowerCase())].slice(0, 8); try { localStorage.setItem(PF_KEY, JSON.stringify(l)); } catch {} };
-function pfUse(name){ byIn.value = name; try { localStorage.setItem('karaoke.by', name); localStorage.setItem('karaoke.ob', '1'); } catch {} pfRemember(name); byIn.dispatchEvent(new Event('input')); byIn.dispatchEvent(new Event('change')); loadFav(); }
+/* ---------- perfis: cada perfil tem nome próprio (Rock, Sertanejo, Festa da firma…) e o nome que aparece no karaokê ---------- */
+const PF_KEY = 'karaoke.perfis2', PF_CUR = 'karaoke.perfilAtual';
+const FL = () => { try { return localStorage.getItem(PF_CUR) || ''; } catch { return ''; } };
+function pfAll(){ let l = []; try { l = JSON.parse(localStorage.getItem(PF_KEY) || '[]'); } catch {}
+  if (!l.length) { const old = (() => { try { return JSON.parse(localStorage.getItem('karaoke.perfis') || '[]'); } catch { return []; } })(); l = old.map(n => ({label: '', name: n})); }
+  return l.filter(x => x && x.name); }
+function pfSaveAll(l){ try { localStorage.setItem(PF_KEY, JSON.stringify(l.slice(0, 12))); } catch {} }
+const pfTitle = p => p.label || 'Principal';
+function pfRemember(){ const n = meName(); if (!n) return; const l = FL(); pfSaveAll([{label: l, name: n}, ...pfAll().filter(x => !(x.label.toLowerCase() === l.toLowerCase() && x.name.toLowerCase() === n.toLowerCase()))]); }
+function pfUse(name, label){ try { localStorage.setItem(PF_CUR, label || ''); } catch {}
+  if (name && name !== meName()) { byIn.value = name; try { localStorage.setItem('karaoke.by', name); localStorage.setItem('karaoke.ob', '1'); } catch {} byIn.dispatchEvent(new Event('input')); byIn.dispatchEvent(new Event('change')); }
+  pfRemember(); loadFav(); renderPfTag(); }
+function renderPfTag(){ const t = document.getElementById('fProf'); if (t) t.textContent = FL() ? '· perfil ' + FL() : ''; }
 function pfRender(){
-  const n = meName(); pfRemember(n);
-  $('#pfAv').innerHTML = $('#avatarBtn').innerHTML; $('#pfName').textContent = n || 'Sem nome';
-  $('#pfInfo').textContent = n ? `${FAVS.length} favorito${FAVS.length === 1 ? '' : 's'} neste karaokê` : 'Escreva seu nome no topo da tela primeiro';
-  $('#pfList').innerHTML = pfNames().map(x => `<button type="button" class="chip${x === n ? ' on' : ''}" data-pf="${esc(x)}">${x === n ? '✓ ' : ''}${esc(x)}</button>`).join('') || '<small class="pfP">Nenhum ainda.</small>';
+  const n = meName(), l = FL(); pfRemember();
+  $('#pfAv').innerHTML = $('#avatarBtn').innerHTML; $('#pfName').textContent = n ? `${n} · perfil ${l || 'Principal'}` : 'Sem nome';
+  $('#pfInfo').textContent = n ? `${FAVS.length} favorito${FAVS.length === 1 ? '' : 's'} neste perfil` : 'Escreva seu nome no topo da tela primeiro';
+  $('#pfList').innerHTML = pfAll().map((x, i) => { const on = x.name === n && x.label === l; return `<button type="button" class="chip${on ? ' on' : ''}" data-pi="${i}">${on ? '✓ ' : ''}${esc(pfTitle(x))}${x.name !== n ? ` <small>(${esc(x.name)})</small>` : ''}</button>`; }).join('') || '<small class="pfP">Nenhum ainda.</small>';
 }
+renderPfTag();
 $('#mProf').addEventListener('click', () => { vib(); $('#menuModal').classList.add('hidden'); pfRender(); $('#profModal').classList.remove('hidden'); loadFav().then(pfRender); });
 $('#pfClose').addEventListener('click', () => $('#profModal').classList.add('hidden'));
-$('#pfList').addEventListener('click', e => { const b = e.target.closest('[data-pf]'); if (!b) return; vib(); pfUse(b.dataset.pf); setTimeout(pfRender, 400); toast(`Agora é o perfil de ${b.dataset.pf}`, 'ok'); });
-$('#pfAdd').addEventListener('click', () => { const n = $('#pfNew').value.trim(); if (!n) { $('#pfNew').focus(); return; } vib(); $('#pfNew').value = ''; pfUse(n); setTimeout(pfRender, 400); toast(`Agora é o perfil de ${n}`, 'ok'); });
+$('#pfList').addEventListener('click', e => { const b = e.target.closest('[data-pi]'); if (!b) return; const p = pfAll()[+b.dataset.pi]; if (!p) return; vib(); pfUse(p.name, p.label); setTimeout(pfRender, 400); toast(`Perfil ${pfTitle(p)} (${p.name})`, 'ok'); });
+$('#pfAdd').addEventListener('click', () => { const l = $('#pfNew').value.trim().slice(0, 30); if (!l) { $('#pfNew').focus(); return; } if (!meName()) { toast('Escreva seu nome primeiro', 'err'); return; } vib(); $('#pfNew').value = ''; pfUse(meName(), /^principal$/i.test(l) ? '' : l); setTimeout(pfRender, 400); toast(`Perfil ${l} criado — os favoritos dele começam vazios`, 'ok'); });
 $('#pfSave').addEventListener('click', async () => {
   const n = meName(); if (!n) { toast('Escreva seu nome primeiro', 'err'); return; } vib();
-  const r = await fetch('/api/profile?name=' + encodeURIComponent(n)).then(x => x.json()).catch(() => null);
+  const r = await fetch('/api/profile?name=' + encodeURIComponent(n) + '&list=' + encodeURIComponent(FL())).then(x => x.json()).catch(() => null);
   if (!r?.ok) { toast(r?.msg || 'Não deu para salvar', 'err'); return; }
-  const txt = JSON.stringify(r.profile), fname = `perfil-karaoke-${n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-')}.json`;
+  const txt = JSON.stringify(r.profile), fname = `perfil-karaoke-${(n + (FL() ? '-' + FL() : '')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-')}.json`;
   const file = new File([txt], fname, {type: 'application/json'});
   try { if (navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: 'Meu perfil do karaokê'}); toast('Perfil salvo ✅', 'ok'); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = fname; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
@@ -1200,7 +1209,7 @@ $('#pfFile').addEventListener('change', async () => {
   if (!profile || profile.kind !== 'karaoke-perfil') { toast('Esse arquivo não é um perfil do karaokê', 'err'); return; }
   const r = await api('/api/profile', {profile}).catch(() => null);
   if (!r?.ok) { toast(r?.msg || 'Não deu para carregar', 'err'); return; }
-  pfUse(r.name); FOTO_T = Date.now(); renderAvatar(); $('#ob').classList.add('hidden');
+  pfUse(r.name, r.label || ''); FOTO_T = Date.now(); renderAvatar(); $('#ob').classList.add('hidden');
   setTimeout(pfRender, 500);
   toast(`Olá, ${r.name}! ${r.total} favorito${r.total === 1 ? '' : 's'}${r.added ? ` (${r.added} novos)` : ''} 🎉`, 'ok');
 });
