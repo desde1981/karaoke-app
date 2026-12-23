@@ -15,7 +15,7 @@ Funciona no **Windows, Mac, Linux e Android**, até na multimídia do carro. **G
 ### 📱 O celular vira o controle
 Cada um aponta a câmera para o **QR Code** da TV e já pode **buscar** (por nome, código ou YouTube), **reservar**, **votar** e **reagir**. Não precisa instalar nada no celular, mas dá para pôr um **ícone na tela inicial** e abrir em **tela cheia**, como um app. Com a senha, o celular também abre as **configurações** principais. Na primeira vez aparecem umas boas-vindas rápidas, com nome e foto (tirada na hora pela câmera ou escolhida da galeria).
 
-<p align="center"><img src="docs/img/celular.jpg" alt="Telas do celular: boas-vindas, buscar, votar e fila" width="100%"></p>
+<p align="center"><img src="docs/img/celular.jpg" alt="Telas do celular: buscar, votar, favoritos e meu perfil" width="100%"></p>
 
 ### 🗳️ Nota da plateia e reações ao vivo
 Enquanto alguém canta, a plateia dá **nota de 0 a 90** pelo celular e manda **❤️ 👏 👍 🔥 🤩**, que sobem na tela por cima do vídeo (cada toque é um emoji). No fim da música, a **nota sobe de 0 até a média**, com som de plateia e efeitos que mudam conforme a faixa: fogos, confete, brilhos. Os votos valem até 90 e as reações completam os outros **10 pontos**: **100 só com nota alta e muita reação**.
