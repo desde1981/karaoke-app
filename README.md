@@ -1,8 +1,10 @@
-# 🎤 Karaokê
+# 🎤 Karaokê — grátis para Windows, Android, Mac e Linux
 
 **O karaokê da galera, do jeito que deveria ser:** a TV mostra a letra, o celular de cada um vira controle, a plateia dá nota e manda reações ao vivo, e no fim da festa tem pódio com os campeões.
 
-Funciona no **Windows, Mac, Linux e Android**, até na multimídia do carro.
+Funciona no **Windows, Mac, Linux e Android**, até na multimídia do carro. **Grátis, sem anúncios e sem cadastro.** Videokê para festas em casa, com pontuação da plateia, fila de reservas pelo celular, mudança de tom e músicas do YouTube.
+
+🌐 **Site:** [desde1981.github.io/karaoke-app](https://desde1981.github.io/karaoke-app/)
 
 <p align="center"><img src="docs/img/tv-tocando.jpg" alt="Música tocando na TV, com a fila no topo, QR Code para reservar e reações da plateia subindo" width="100%"></p>
 

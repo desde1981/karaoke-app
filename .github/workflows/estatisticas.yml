@@ -1,0 +1,101 @@
+name: Estatísticas (visitas e downloads)
+
+# Todo dia guarda os números do GitHub, que ele mesmo só mostra dos últimos 14 dias.
+# Nada pessoal: só contagens por dia, de onde as visitas chegaram e os downloads.
+# Fica no ramo "estatisticas" (pasta stats/), separado do código.
+on:
+  schedule:
+    - cron: '37 6 * * *'   # 03:37 em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  salvar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Preparar o ramo de estatísticas
+        run: |
+          git config user.name "estatisticas"
+          git config user.email "actions@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin estatisticas >/dev/null; then
+            git fetch origin estatisticas --depth=1 && git checkout -B estatisticas origin/estatisticas
+          else
+            git checkout --orphan estatisticas && git rm -rf . >/dev/null 2>&1 || true
+          fi
+          mkdir -p stats
+      - name: Buscar e guardar os números
+        env:
+          TRAFFIC_TOKEN: ${{ secrets.TRAFFIC_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import csv, json, os, urllib.request, datetime
+          repo = os.environ['REPO']; hoje = datetime.date.today().isoformat()
+          def api(path, token):
+              rq = urllib.request.Request('https://api.github.com/repos/' + repo + path, headers={'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token, 'User-Agent': 'estatisticas'})
+              with urllib.request.urlopen(rq, timeout=30) as r: return json.load(r)
+          def ler(f):
+              try:
+                  with open(f, newline='', encoding='utf-8') as h: return list(csv.DictReader(h))
+              except FileNotFoundError: return []
+          def gravar(f, campos, linhas):
+              with open(f, 'w', newline='', encoding='utf-8') as h:
+                  w = csv.DictWriter(h, fieldnames=campos); w.writeheader(); w.writerows(linhas)
+          tt = os.environ.get('TRAFFIC_TOKEN', '').strip()
+          resumo = []
+          # 1) visitas e clones por dia (precisa do TRAFFIC_TOKEN: o token comum das ações não lê o tráfego)
+          if tt:
+              try:
+                  v = api('/traffic/views?per=day', tt); c = api('/traffic/clones?per=day', tt)
+                  dias = {r['data']: r for r in ler('stats/visitas.csv')}
+                  for x in v.get('views', []):
+                      d = x['timestamp'][:10]; r = dias.setdefault(d, {'data': d}); r['visitas'] = x['count']; r['pessoas'] = x['uniques']
+                  for x in c.get('clones', []):
+                      d = x['timestamp'][:10]; r = dias.setdefault(d, {'data': d}); r['clones'] = x['count']; r['clones_pessoas'] = x['uniques']
+                  gravar('stats/visitas.csv', ['data', 'visitas', 'pessoas', 'clones', 'clones_pessoas'], [dias[k] for k in sorted(dias)])
+                  ref = ler('stats/origem.csv') ; ref = [r for r in ref if r['data'] != hoje]
+                  for x in api('/traffic/popular/referrers', tt): ref.append({'data': hoje, 'origem': x['referrer'], 'visitas_14d': x['count'], 'pessoas_14d': x['uniques']})
+                  gravar('stats/origem.csv', ['data', 'origem', 'visitas_14d', 'pessoas_14d'], ref)
+                  pag = ler('stats/paginas.csv'); pag = [r for r in pag if r['data'] != hoje]
+                  for x in api('/traffic/popular/paths', tt): pag.append({'data': hoje, 'pagina': x['path'], 'visitas_14d': x['count'], 'pessoas_14d': x['uniques']})
+                  gravar('stats/paginas.csv', ['data', 'pagina', 'visitas_14d', 'pessoas_14d'], pag)
+              except Exception as e: resumo.append(f'⚠️ Não consegui ler as visitas: {e}')
+          else:
+              resumo.append('⚠️ Falta o segredo TRAFFIC_TOKEN: por enquanto só os downloads estão sendo guardados.')
+          # 2) downloads acumulados por sistema (inclui as atualizações automáticas)
+          tot = {}; pagina = 1
+          while True:
+              rel = api(f'/releases?per_page=100&page={pagina}', os.environ['GH_TOKEN'])
+              if not rel: break
+              for r in rel:
+                  for a in r.get('assets', []):
+                      n = a['name']; k = 'android' if n.endswith('.apk') else 'windows' if n.endswith('.exe') else 'mac' if 'macOS' in n else 'linux' if 'Linux' in n else 'outro'
+                      tot[k] = tot.get(k, 0) + a['download_count']
+              pagina += 1
+          dl = [r for r in ler('stats/downloads.csv') if r['data'] != hoje]
+          dl.append({'data': hoje, 'windows': tot.get('windows', 0), 'android': tot.get('android', 0), 'mac': tot.get('mac', 0), 'linux': tot.get('linux', 0), 'total': sum(tot.values())})
+          gravar('stats/downloads.csv', ['data', 'windows', 'android', 'mac', 'linux', 'total'], dl)
+          # 3) resumo legível
+          vis = ler('stats/visitas.csv')[-30:]
+          linhas = ['# 📊 Estatísticas do Karaokê', '', f'Atualizado em {hoje}. Só contagens — nada pessoal.', '']
+          linhas += [*resumo, ''] if resumo else []
+          linhas += ['## Visitas (últimos 30 dias guardados)', '', '| Dia | Visitas | Pessoas | Clones |', '|---|---|---|---|']
+          linhas += [f"| {r['data']} | {r.get('visitas') or 0} | {r.get('pessoas') or 0} | {r.get('clones') or 0} |" for r in reversed(vis)] or ['| — | — | — | — |']
+          ult = [r for r in ler('stats/origem.csv') if r['data'] == hoje]
+          linhas += ['', '## De onde chegaram (últimos 14 dias)', '', '| Origem | Visitas | Pessoas |', '|---|---|---|'] + ([f"| {r['origem']} | {r['visitas_14d']} | {r['pessoas_14d']} |" for r in ult] or ['| — | — | — |'])
+          d = dl[-1]; ant = dl[-8] if len(dl) >= 8 else dl[0]
+          linhas += ['', '## Downloads acumulados (inclui as atualizações automáticas)', '', '| Windows | Android | Mac | Linux | Total | Últimos 7 dias |', '|---|---|---|---|---|---|',
+                     f"| {d['windows']} | {d['android']} | {d['mac']} | {d['linux']} | {d['total']} | +{int(d['total']) - int(ant['total'])} |"]
+          open('stats/README.md', 'w', encoding='utf-8').write('\n'.join(linhas) + '\n')
+          PY
+      - name: Gravar
+        run: |
+          git add stats
+          git diff --cached --quiet || git commit -qm "Estatísticas de $(date -u +%F)"
+          git push -q origin estatisticas
