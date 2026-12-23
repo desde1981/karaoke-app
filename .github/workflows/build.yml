@@ -86,7 +86,7 @@ jobs:
         run: |
           A=android/app/src/main/assets/nodejs-project
           rm -rf $A && mkdir -p $A/node_modules
-          cp -r server.js package.json public catalogo $A/
+          cp -r boot.js server.js package.json public catalogo $A/
           cp -r node_modules/qrcode-generator $A/node_modules/
       - name: Chave de assinatura (segredo do repositório)
         env:

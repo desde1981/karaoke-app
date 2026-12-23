@@ -25,6 +25,7 @@ const DEF_CFG = { port: 8080, title: 'Karaokê', videoDirs: [], catalogPath: '',
   openBrowser: true, kiosk: true, lanIp: '', volume: 80, resetTom: true };
 function readJSON(f, d) { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch { return d; } }
 let CFG = { ...DEF_CFG, ...readJSON(CFG_FILE, {}) };
+if (IS_ANDROID && readJSON(CFG_FILE, {}).learn === undefined) CFG.learn = false; // celular/carro/TV box: não gasta a cota aprendendo sozinho (o computador da casa faz isso)
 if (CFG.videoDir && !CFG.videoDirs.length) CFG.videoDirs = [CFG.videoDir];
 delete CFG.videoDir;
 if (!Array.isArray(CFG.videoDirs)) CFG.videoDirs = [];
@@ -507,7 +508,9 @@ function ytKnownCodes() { const set = new Set(Object.keys(SHARED)); for (const [
 function sharedFor(code) { const v = SHARED[code]; if (!v) return null; const ids = String(v).split(',').filter(id => /^[\w-]{11}$/.test(id) && !BAD.yt[id]); return ids.length ? ids : null; }
 /* Colheita: uma busca no YouTube traz até 50 vídeos (pela mesma cota de 15); cada vídeo que for a versão karaokê
    de outra música do mesmo artista no catálogo já fica guardado — uma busca resolve várias músicas */
-const nrm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const ACC2 = { 'á':'a','à':'a','â':'a','ã':'a','ä':'a','é':'e','è':'e','ê':'e','ë':'e','í':'i','ì':'i','î':'i','ï':'i','ó':'o','ò':'o','ô':'o','õ':'o','ö':'o','ú':'u','ù':'u','û':'u','ü':'u','ç':'c','ñ':'n' };
+const deacc = t => { const x = String(t || '').toLowerCase(); let y = x; try { y = x.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch {} return y.replace(/[áàâãäéèêëíìîïóòôõöúùûüçñ]/g, c => ACC2[c]); }; // sem depender das tabelas Unicode (o Node do Android não tem)
+const nrm = t => deacc(t).replace(/[^a-z0-9]+/g, ' ').trim();
 function needsYt(code) { const f = FILES.get(code); if (f && f.kind !== 'rps' && !BAD.local[code]) return false; const h = YTC[code]; if (h && h.ids && h.ids.length) return false; return !sharedFor(code) && CAT.has(code); }
 // sem versão do YouTube guardada, mesmo que tenha o vídeo na pasta: a colheita guarda essas também (para tocar em outro lugar, sem a pasta)
 const hasYt = code => !!((YTC[code] && YTC[code].ids && YTC[code].ids.length) || SHARED[code]);
@@ -692,7 +695,7 @@ function nextOwnCode() {
 }
 function parseYtTitle(t, ch) {
   let x = String(t || '').replace(/[\[(【{][^\])】}]*[\])】}]/g, ' ');
-  x = x.replace(/(?<![\p{L}\d])(karaok[eê]s?|videok[eê]|playback|vers[aã]o|version|instrumental|com letra|letra|lyrics?|official|oficial|video|v[ií]deo|clipe|hd|4k|cover|ao vivo|live|original|tom (masculino|feminino)|sem voz|with|sing ?along|backing track|minus one)(?![\p{L}\d])/giu, ' ').replace(/[#|]+/g, ' - ').replace(/\s+/g, ' ').trim();
+  x = x.replace(/(?<![A-Za-zÀ-ÿ0-9])(karaok[eê]s?|videok[eê]|playback|vers[aã]o|version|instrumental|com letra|letra|lyrics?|official|oficial|video|v[ií]deo|clipe|hd|4k|cover|ao vivo|live|original|tom (masculino|feminino)|sem voz|with|sing ?along|backing track|minus one)(?![A-Za-zÀ-ÿ0-9])/gi, ' ').replace(/[#|]+/g, ' - ').replace(/\s+/g, ' ').trim();
   const parts = x.split(/\s+[-–—•:]\s+|\s*[–—]\s*/).map(v => v.trim()).filter(v => v.length > 1);
   let artist = '', title = x;
   if (parts.length >= 2) { const [a, b] = parts; if (artistSongs(b).length > artistSongs(a).length) { artist = b; title = a; } else { artist = a; title = b; } }
@@ -1408,7 +1411,7 @@ async function browse(p, mode) {
     if (isDir) { if (!/^(\$|System Volume Information$|Recovery$|Config\.Msi$)/i.test(e.name) && !e.name.startsWith('.')) dirs.push({ name: e.name, path: path.join(p, e.name) }); }
     else if (isFile) { if (VID_RE.test(e.name)) videos++; else if (mode === 'file' && /\.ini$/i.test(e.name)) files.push({ name: e.name, path: path.join(p, e.name) }); }
   }
-  const coll = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
+  const coll = typeof Intl !== 'undefined' && Intl.Collator ? new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' }) : { compare: (a, b) => String(a).localeCompare(String(b)) };
   dirs.sort((a, b) => coll.compare(a.name, b.name)); files.sort((a, b) => (/dados_ct/i.test(b.name) - /dados_ct/i.test(a.name)) || coll.compare(a.name, b.name));
   return { ok: true, path: p, parent: parentOf(p), dirs, files, videos };
 }

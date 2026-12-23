@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             try { copyProjectIfUpdated(dir); } catch (Exception e) { Log.e(TAG, "Falha ao copiar o servidor", e); }
             lastIp = localIp();
-            String[] args = { "node", new File(dir, "server.js").getAbsolutePath(), "--android", "--lan-ip=" + lastIp };
+            String[] args = { "node", new File(dir, "boot.js").getAbsolutePath(), "--android", "--lan-ip=" + lastIp };
             NodeRunner.startNode(args, new File(dir, "node_modules").getAbsolutePath());
         }, "node").start();
     }
