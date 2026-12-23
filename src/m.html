@@ -220,6 +220,7 @@ nav .live.hidden{display:none}
 #mcUpdSt,#mcNsSt,#mcRescanSt{display:block;color:var(--muted);font-size:12px;margin-top:4px}
 .yhSteps{font-size:13px;color:var(--muted);margin:8px 0}#prepArt{width:100%;box-sizing:border-box;resize:vertical;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink)}.prepList{list-style:none;margin:6px 0;padding:0;overflow:auto;min-height:120px;max-height:38vh;display:flex;flex-direction:column;gap:4px}.prepItem{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer}.prepItem input{width:20px;height:20px;flex:none}.prepItem b{display:block;font-size:14px}.prepItem small{color:var(--muted);font-size:12px}.prepItem.done{opacity:.6}#prepQ{width:100%;box-sizing:border-box}.prepRow{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;font-size:13px}.prepRow span{color:var(--muted);text-align:right}
 .learnBox{font-size:13px;line-height:1.45;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--line);margin:4px 0 8px}.learnBox small{color:var(--muted)}
+.profMe{display:flex;gap:12px;align-items:center;margin:6px 0 10px}.profMe .avatar{width:54px;height:54px;flex:none}.profMe b{display:block;font-size:17px}.profMe small{color:var(--muted)}.pfP{color:var(--muted);font-size:13.5px}.pfList{display:flex;flex-wrap:wrap;gap:6px}.pfList .chip.on{border-color:var(--pink,#ff4fa3)}
 .cfgSep small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
 #mcYt,#mcGh{font-family:ui-monospace,Consolas,monospace!important;font-size:13px!important}
 .cfgForm input:not([type=checkbox]),.cfgForm select{width:100%;font:inherit;font-size:16px;letter-spacing:0;text-align:left;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none}
@@ -333,6 +334,7 @@ nav .live.hidden{display:none}
     <div><span>❤️</span><p style="margin:0"><b>Reaja ao vivo</b>Corações e aplausos sobem na TV e dão pontos extras.</p></div>
   </div>
   <button class="btn" id="obGo">Começar</button>
+  <button class="btn sec" id="obLoad" style="margin-top:8px">📂 Já tenho um perfil salvo</button>
   <p style="margin:12px 0 0;font-size:12.5px;color:var(--dim)">A foto é opcional e aparece na TV quando você cantar.</p>
 </div></div>
 <div class="modal hidden" id="endModal"><div class="card" style="text-align:center">
@@ -356,6 +358,19 @@ nav .live.hidden{display:none}
   <h3>🎧 Prévia</h3><p id="pvT"></p>
   <div id="pvBox" style="aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden"></div>
   <div class="row"><button class="btn sec" id="pvClose">Fechar</button><button class="btn" id="pvRes">Reservar</button></div>
+</div></div>
+<div class="modal hidden" id="profModal"><div class="card" style="width:min(440px,100%);max-height:88vh;overflow:auto">
+  <h3>👤 Meu perfil</h3>
+  <div class="profMe"><div class="avatar" id="pfAv"></div><div><b id="pfName"></b><small id="pfInfo"></small></div></div>
+  <p class="pfP">Leve seu <b>nome, foto, tom preferido e favoritos</b> para outro karaokê — o do carro, o da festa de um amigo. Salve aqui; lá, abra o celular pelo QR Code e toque em <b>Carregar perfil</b>. Os favoritos se juntam, nada é apagado.</p>
+  <button class="btn" id="pfSave" style="width:100%">💾 Salvar meu perfil no celular</button>
+  <button class="btn sec" id="pfLoad" style="width:100%;margin-top:8px">📂 Carregar um perfil salvo</button>
+  <input type="file" id="pfFile" accept=".json,application/json" hidden>
+  <div class="cfgSep" style="margin-top:14px">Perfis neste celular</div>
+  <div class="pfList" id="pfList"></div>
+  <div class="mcRow" style="margin-top:6px"><input id="pfNew" maxlength="20" style="letter-spacing:0;font-size:16px;text-align:left" placeholder="Nome de outro perfil"><button type="button" class="btn sec" id="pfAdd">Trocar</button></div>
+  <small class="pfP" style="display:block;margin-top:6px">Cada perfil tem seus favoritos e sua foto neste karaokê. Útil quando o celular é dividido (você e seu filho, por exemplo).</small>
+  <div class="row" style="margin-top:12px"><button class="btn sec" id="pfClose" style="width:100%">Fechar</button></div>
 </div></div>
 <div class="modal hidden" id="ytHelp"><div class="card">
   <h3>🔎 Achar no YouTube</h3><p id="yhP"></p>
@@ -384,6 +399,7 @@ nav .live.hidden{display:none}
   <h3>Karaokê</h3>
   <button class="mItem" id="mFull"><span>⛶</span><div><b id="mFullT">Tela cheia</b><small>Esconde as barras do navegador</small></div></button>
   <button class="mItem" id="mTvClose"><span>📺</span><div><b>Fechar janela da TV</b><small>Fecha o que ficou aberto na tela (festa, busca, configurações…)</small></div></button>
+  <button class="mItem" id="mProf"><span>👤</span><div><b>Meu perfil</b><small>Leve nome, foto e favoritos para outro karaokê</small></div></button>
   <button class="mItem" id="mPrep"><span>🎉</span><div><b>Preparar a festa</b><small>Deixa prontas as músicas dos artistas da festa</small></div></button>
   <button class="mItem" id="mCfg"><span>⚙️</span><div><b>Configurações</b><small>Nome da festa, intervalo, tela, senha…</small></div></button>
   <button class="mItem" id="mInst"><span>📲</span><div><b>Instalar como app</b><small>Ícone na tela inicial, abre em tela cheia</small></div></button>
@@ -1138,6 +1154,43 @@ $('#cfgTabs').addEventListener('click', e => { const b = e.target.closest('[data
 $('#mcShare').addEventListener('click', async () => { vib(); const st = $('#mcShareSt'); st.textContent = 'Enviando…';
   const r = await admFetch('/api/share', {}).catch(() => null); const sh = r?.learn?.share || r || {};
   st.textContent = r?.ok === false ? (r.msg || 'Não deu para enviar') : (sh.msg || r?.msg || 'Enviado'); });
+/* ---------- perfil: levar nome, foto, tom e favoritos para outro karaokê ---------- */
+const PF_KEY = 'karaoke.perfis';
+const pfNames = () => { try { return JSON.parse(localStorage.getItem(PF_KEY) || '[]'); } catch { return []; } };
+const pfRemember = n => { if (!n) return; const l = [n, ...pfNames().filter(x => x.toLowerCase() !== n.toLowerCase())].slice(0, 8); try { localStorage.setItem(PF_KEY, JSON.stringify(l)); } catch {} };
+function pfUse(name){ byIn.value = name; try { localStorage.setItem('karaoke.by', name); localStorage.setItem('karaoke.ob', '1'); } catch {} pfRemember(name); byIn.dispatchEvent(new Event('input')); byIn.dispatchEvent(new Event('change')); loadFav(); }
+function pfRender(){
+  const n = meName(); pfRemember(n);
+  $('#pfAv').innerHTML = $('#avatarBtn').innerHTML; $('#pfName').textContent = n || 'Sem nome';
+  $('#pfInfo').textContent = n ? `${FAVS.length} favorito${FAVS.length === 1 ? '' : 's'} neste karaokê` : 'Escreva seu nome no topo da tela primeiro';
+  $('#pfList').innerHTML = pfNames().map(x => `<button type="button" class="chip${x === n ? ' on' : ''}" data-pf="${esc(x)}">${x === n ? '✓ ' : ''}${esc(x)}</button>`).join('') || '<small class="pfP">Nenhum ainda.</small>';
+}
+$('#mProf').addEventListener('click', () => { vib(); $('#menuModal').classList.add('hidden'); pfRender(); $('#profModal').classList.remove('hidden'); loadFav().then(pfRender); });
+$('#pfClose').addEventListener('click', () => $('#profModal').classList.add('hidden'));
+$('#pfList').addEventListener('click', e => { const b = e.target.closest('[data-pf]'); if (!b) return; vib(); pfUse(b.dataset.pf); setTimeout(pfRender, 400); toast(`Agora é o perfil de ${b.dataset.pf}`, 'ok'); });
+$('#pfAdd').addEventListener('click', () => { const n = $('#pfNew').value.trim(); if (!n) { $('#pfNew').focus(); return; } vib(); $('#pfNew').value = ''; pfUse(n); setTimeout(pfRender, 400); toast(`Agora é o perfil de ${n}`, 'ok'); });
+$('#pfSave').addEventListener('click', async () => {
+  const n = meName(); if (!n) { toast('Escreva seu nome primeiro', 'err'); return; } vib();
+  const r = await fetch('/api/profile?name=' + encodeURIComponent(n)).then(x => x.json()).catch(() => null);
+  if (!r?.ok) { toast(r?.msg || 'Não deu para salvar', 'err'); return; }
+  const txt = JSON.stringify(r.profile), fname = `perfil-karaoke-${n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-')}.json`;
+  const file = new File([txt], fname, {type: 'application/json'});
+  try { if (navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: 'Meu perfil do karaokê'}); toast('Perfil salvo ✅', 'ok'); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = fname; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  toast(`Perfil salvo em Downloads (${r.profile.favs.length} favoritos) ✅`, 'ok');
+});
+$('#pfLoad').addEventListener('click', () => { vib(); $('#pfFile').value = ''; $('#pfFile').click(); });
+$('#pfFile').addEventListener('change', async () => {
+  const f = $('#pfFile').files?.[0]; if (!f) return;
+  let profile = null; try { profile = JSON.parse(await f.text()); } catch {}
+  if (!profile || profile.kind !== 'karaoke-perfil') { toast('Esse arquivo não é um perfil do karaokê', 'err'); return; }
+  const r = await api('/api/profile', {profile}).catch(() => null);
+  if (!r?.ok) { toast(r?.msg || 'Não deu para carregar', 'err'); return; }
+  pfUse(r.name); FOTO_T = Date.now(); renderAvatar(); $('#ob').classList.add('hidden');
+  setTimeout(pfRender, 500);
+  toast(`Olá, ${r.name}! ${r.total} favorito${r.total === 1 ? '' : 's'}${r.added ? ` (${r.added} novos)` : ''} 🎉`, 'ok');
+});
+$('#obLoad').addEventListener('click', () => { vib(); $('#pfFile').value = ''; $('#pfFile').click(); });
 $('#mCfg').addEventListener('click', () => { vib(); openCfg(); });
 $('#mcRemBtn').addEventListener('click', async () => { vib(); $('#mcRemSt').textContent = 'Procurando o computador da casa…';
   const r = await admFetch('/api/remote-scan', {remoteServer: $('#mcRemote').value.trim()}).catch(() => null);

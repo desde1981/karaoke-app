@@ -1202,6 +1202,11 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/state') return json(res, publicState());
       if (p === '/api/qr.svg') { res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' }); return res.end(qrSvg(phoneUrl())); }
       if (p === '/api/fav') return json(res, { ok: true, items: favList(u.searchParams.get('name')) });
+      if (p === '/api/profile') { // perfil para levar a outro karaokê: nome, tom preferido, favoritos e foto
+        const name = String(u.searchParams.get('name') || '').trim().slice(0, 24); if (!singerKey({ by: name })) return json(res, { ok: false, msg: 'Escreva seu nome primeiro' });
+        const r = singerOf(name); let foto = null; try { const f = fotoFile(name); if (f && fs.existsSync(f)) foto = 'data:image/jpeg;base64,' + fs.readFileSync(f).toString('base64'); } catch {}
+        return json(res, { ok: true, profile: { kind: 'karaoke-perfil', v: 1, name: (r && r.name) || name, tom: (r && r.tom) || 0, favs: favList(name), foto, at: Date.now() } });
+      }
       if (p === '/api/preview') { // prévia no celular: vídeo da pasta ou versão do YouTube
         const code = String(u.searchParams.get('code') || '').replace(/\D/g, '').slice(-5).padStart(5, '0'), f = FILES.get(code);
         if (f && f.kind === 'video' && !BAD.local[code]) return json(res, { ok: true, type: 'local', url: '/video/' + code });
@@ -1267,6 +1272,18 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/singers') { if (b.op && b.op !== 'add' && !isAdmin(req)) return json(res, NOADMIN(req), 403); return json(res, singersOp(b)); }
       if (p === '/api/random') return json(res, await reserveRandom(b.by, b.cid));
       if (p === '/api/fav') return json(res, favOp(b));
+      if (p === '/api/profile') { // carregar um perfil trazido de outro karaokê (junta os favoritos, não apaga nada)
+        const pr = b.profile || {}; if (pr.kind !== 'karaoke-perfil') return json(res, { ok: false, msg: 'Esse arquivo não é um perfil do karaokê' });
+        const name = String(pr.name || '').trim().slice(0, 24); if (!singerKey({ by: name }) || SKIP_SINGER(name)) return json(res, { ok: false, msg: 'Perfil sem nome' });
+        touchSinger(name); const r = singerOf(name); if (r && Number.isFinite(+pr.tom) && +pr.tom >= -6 && +pr.tom <= 6 && +pr.tom !== 0) { r.tom = +pr.tom; saveSing(); }
+        const before = favList(name).length;
+        for (const it of (Array.isArray(pr.favs) ? pr.favs : []).slice(0, 500).reverse()) favOp({ name, op: 'add', code: it.code || '', yt: it.yt || '', title: it.title || '', artist: it.artist || '' });
+        let fotoOk = false; const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(pr.foto || ''));
+        if (m) { const buf = Buffer.from(m[1], 'base64'), f = fotoFile(name); if (f && buf.length <= 400000 && buf[0] === 0xff && buf[1] === 0xd8 && (b.foto !== false)) { try { fs.mkdirSync(FOTO_DIR, { recursive: true }); fs.writeFileSync(f, buf); fotoOk = true; } catch {} } }
+        broadcastState(); const total = favList(name).length;
+        log(`Perfil carregado: ${name} (+${total - before} favoritos${fotoOk ? ', foto' : ''})`);
+        return json(res, { ok: true, name, added: total - before, total, foto: fotoOk });
+      }
       if (p === '/api/remove-own') {
         const i = S.queue.findIndex(q => q.id === b.id);
         if (i < 0) return json(res, { ok: false, msg: 'Essa música já não está na fila' });
