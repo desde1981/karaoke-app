@@ -725,9 +725,10 @@ function ytIdFrom(s) {
   const m = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([\w-]{11})/i.exec(s);
   return m ? m[1] : null;
 }
-function getJSON(url, redirects = 5) {
+function getJSON(url, redirects = 5, token = '') {
   return new Promise((res, rej) => {
-    https.get(url, { headers: { 'User-Agent': 'Karaoke-Local/1.0' } }, r => {
+    const headers = { 'User-Agent': 'Karaoke-Local/1.0' }; if (token && /^https:\/\/api\.github\.com\//.test(url)) headers.Authorization = 'Bearer ' + token;
+    https.get(url, { headers }, r => {
       if ([301, 302, 307, 308].includes(r.statusCode) && r.headers.location && redirects > 0) { r.resume(); return getJSON(new URL(r.headers.location, url).href, redirects - 1).then(res, rej); }
       let b = ''; r.setEncoding('utf8'); r.on('data', d => b += d);
       r.on('end', () => { try { const j = JSON.parse(b); r.statusCode >= 400 ? rej(new Error(j.error?.message || `HTTP ${r.statusCode}`)) : res(j); } catch (e) { rej(new Error(`HTTP ${r.statusCode}`)); } });
@@ -1542,11 +1543,23 @@ let checking = false;
 async function learnRepo() {
   if (!/^[\w.-]+\/[\w.-]+$/.test(CFG.updateRepo || '')) return;
   try {
-    const j = await getJSON(`https://api.github.com/repos/${CFG.updateRepo}`);
+    const j = await getJSON(`https://api.github.com/repos/${CFG.updateRepo}`, 5, CFG.githubToken);
     if (j && j.full_name && j.full_name.toLowerCase() !== CFG.updateRepo.toLowerCase() && /^[\w.-]+\/karaoke[\w.-]*$/i.test(j.full_name)) {
       log(`Repositório mudou de endereço: ${CFG.updateRepo} → ${j.full_name}`); CFG.updateRepo = j.full_name; saveCfg();
     }
   } catch (e) { log('Repositório:', e.message); }
+}
+/* Versão mais nova no GitHub. A API do GitHub limita a 60 consultas por hora por endereço de internet
+   (vários karaokês na mesma casa esgotam rápido); com o token usa o limite maior, e sem a API cai para a página de releases */
+async function latestRelease() {
+  try { return await getJSON(`https://api.github.com/repos/${CFG.updateRepo}/releases/latest`, 5, CFG.githubToken); }
+  catch (e) {
+    const loc = await new Promise(res => { https.get(`https://github.com/${CFG.updateRepo}/releases/latest`, { headers: { 'User-Agent': 'Karaoke-Local/1.0' } }, r => { r.resume(); res(r.headers.location || ''); }).on('error', () => res('')).setTimeout(8000, function () { this.destroy(); res(''); }); });
+    const m = /\/tag\/v?([\d.]+)$/.exec(loc); if (!m) throw e;
+    const v = m[1], base = `https://github.com/${CFG.updateRepo}/releases/download/v${v}/`;
+    log(`Atualização: a API do GitHub não respondeu (${e.message}); usando a página de releases (versão ${v})`);
+    return { tag_name: 'v' + v, assets: [`Karaoke-${v}-Linux.tar.gz`, `Karaoke-${v}.exe`, `Karaoke-${v}-macOS.zip`].map(n => ({ name: n, browser_download_url: base + n })) };
+  }
 }
 async function checkUpdate(manual) {
   if (checking || UPD.state === 'restart' || UPD.state === 'restarting') return; if (!manual && !CFG.autoUpdate) return;
@@ -1556,7 +1569,7 @@ async function checkUpdate(manual) {
   checking = true;
   try {
     await learnRepo();
-    const rel = await getJSON(`https://api.github.com/repos/${CFG.updateRepo}/releases/latest`);
+    const rel = await latestRelease();
     const latest = String(rel.tag_name || '').replace(/^v/i, '');
     UPD.checkedAt = Date.now(); UPD.latest = latest;
     if (!latest || cmpVer(latest, VERSION) <= 0) { UPD = { ...UPD, state: 'uptodate', msg: `Você já está na versão mais nova (${VERSION}).` }; return; }
