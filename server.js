@@ -21,7 +21,7 @@ const RESTARTED = process.argv.includes('--restarted');
 const LEARN_MODE = process.argv.includes('--aprender');
 const IS_ANDROID = process.argv.includes('--android'); // app do celular (Node embutido)
 const ARG_IP = (process.argv.find(a => a.startsWith('--lan-ip=')) || '').slice(9); // chamado pela tarefa agendada do Windows
-const DEF_CFG = { port: 8080, title: 'Karaokê', videoDirs: [], catalogPath: '', youtubeApiKey: '', autoUpdate: true, updateRepo: 'desde1981/karaoke-app', pin: '', authSalt: '', gapSeconds: 30, fairQueue: true, applause: true, soundWhere: 'all', orient: 'h', screenOf: '', screenAsked: '', ytFallback: true, githubToken: '', tvName: 'TV', remoteServer: '', audioDelayMs: 0, learn: true, learnMax: 90, learnTime: '03:00', learnReserve: 20, quotaPerDay: 100, extraCatalog: true, screenFormat: 'auto', videoFit: 'contain',
+const DEF_CFG = { scoreSkipped: false, port: 8080, title: 'Karaokê', videoDirs: [], catalogPath: '', youtubeApiKey: '', autoUpdate: true, updateRepo: 'desde1981/karaoke-app', pin: '', authSalt: '', gapSeconds: 30, fairQueue: true, applause: true, soundWhere: 'all', orient: 'h', screenOf: '', screenAsked: '', ytFallback: true, githubToken: '', tvName: 'TV', remoteServer: '', audioDelayMs: 0, learn: true, learnMax: 90, learnTime: '03:00', learnReserve: 20, quotaPerDay: 100, extraCatalog: true, screenFormat: 'auto', videoFit: 'contain',
   openBrowser: true, kiosk: true, lanIp: '', volume: 80, resetTom: true };
 function readJSON(f, d) { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch { return d; } }
 let CFG = { ...DEF_CFG, ...readJSON(CFG_FILE, {}) };
@@ -1111,7 +1111,11 @@ function command(cmd, arg) {
   switch (cmd) {
     case 'pause': if (startNow()) return true; if (S.current) { S.paused = !S.paused; } break;
     case 'go': if (startNow()) return true; S.stopped = false; maybeStart(); break;
-    case 'skip': if (startNow()) return true; if (S.current) { const sc = finishScore(S.current); if (!sc) toastAll(`Pulada: ${label(S.current)}`); nextAfterSong(sc); return true; } break;
+    case 'skip': if (startNow()) return true; if (S.current) {
+      if (!CFG.scoreSkipped) { // música pulada não conta: sem nota e fora do ranking da festa
+        const c = S.current, P = STATS.party; if (P && P.list) for (let i = P.list.length - 1; i >= 0; i--) { const x = P.list[i]; if (x.c === (c.code || '') && x.t === (c.title || '') && x.score == null) { P.list.splice(i, 1); saveStats(); break; } }
+        VOTE = { id: null, by: new Map(), re: new Map(), reN: 0, reE: {} }; toastAll(`Pulada: ${label(c)} — não conta na festa`); nextAfterSong(false); return true; }
+      const sc = finishScore(S.current); if (!sc) toastAll(`Pulada: ${label(S.current)}`); nextAfterSong(sc); return true; } break;
     case 'stop': cancelWait(); retire(); S.stopped = true; S.current = null; S.paused = false; break;
     case 'restart': if (S.current) { S.paused = false; broadcast({ type: 'cmd', cmd: 'restart', id: S.current.id }); } break;
     case 'prev': {
@@ -1442,6 +1446,7 @@ const server = http.createServer(async (req, res) => {
         if (typeof b.resetTom === 'boolean') CFG.resetTom = b.resetTom;
         if (typeof b.pin === 'string') CFG.pin = b.pin.trim().slice(0, 20);
         if (typeof b.fairQueue === 'boolean') CFG.fairQueue = b.fairQueue;
+        if (typeof b.scoreSkipped === 'boolean') CFG.scoreSkipped = b.scoreSkipped;
         if (typeof b.applause === 'boolean') CFG.applause = b.applause;
         if (b.soundWhere === 'all' || b.soundWhere === 'local') CFG.soundWhere = b.soundWhere;
         if (typeof b.ytFallback === 'boolean') CFG.ytFallback = b.ytFallback;
