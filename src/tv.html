@@ -1018,6 +1018,44 @@ $('#kpClose').onclick = () => closeOverlay();
 $('#digits').addEventListener('click', () => { unlock(); openKeypad(); });
 function typeDigit(d){ if (codeBuf.length >= 5) codeBuf = ''; codeBuf += d; sfx('key'); renderCode(); }
 function shakeDigits(){ for (const el of [$('#digits'), $('#miniDigits')]) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); } }
+/* música 8 bits original do segredo: gerada aqui mesmo (sem arquivo, sem direitos de ninguém) */
+function playChip(){
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    const ac = new AC(), SR = 22050, BEAT = 60 / 140;
+    const NI = {C:0,'C#':1,D:2,'D#':3,E:4,F:5,'F#':6,G:7,'G#':8,A:9,'A#':10,B:11};
+    const hz = n => 440 * Math.pow(2, (NI[n.slice(0, -1)] + 12 * (+n.slice(-1) + 1) - 69) / 12);
+    const A = [[['E5',1],['G5',.5],['C6',1],['G5',.5],['E5',1]],[['A5',1],['G5',.5],['E5',.5],['C5',1],['E5',1]],[['F5',.5],['A5',.5],['C6',1],['A5',.5],['F5',.5],['A5',1]],[['G5',1.5],['D5',.5],['B4',1],['G5',1]],
+      [['E5',.5],['G5',.5],['E5',.5],['C5',.5],['G5',1],['C6',1]],[['B5',.5],['A5',.5],['G5',.5],['E5',.5],['A5',2]],[['C6',.5],['A5',.5],['F5',.5],['A5',.5],['G5',.5],['F5',.5],['E5',1]],[['D5',1],['G5',1],['B5',1],['D6',1]]];
+    const B = [[['A5',1.5],['C6',.5],['A5',1],['F5',1]],[['B5',1.5],['D6',.5],['B5',1],['G5',1]],[['G5',.5],['B5',.5],['E6',1],['D6',.5],['B5',.5],['G5',1]],[['C6',1.5],['B5',.5],['A5',2]],
+      [['A5',.5],['C6',.5],['F6',1],['E6',.5],['C6',.5],['A5',1]],[['B5',.5],['D6',.5],['G6',1],['F6',.5],['D6',.5],['B5',1]],[['C6',1],['G5',.5],['E5',.5],['C6',1],['E6',1]],[['C6',3],[null,1]]];
+    const chA = ['C','Am','F','G','C','Am','F','G'], chB = ['F','G','Em','Am','F','G','C','C'];
+    const CH = {C:['C','E','G'],Am:['A','C','E'],F:['F','A','C'],G:['G','B','D'],Em:['E','G','B']}, ROOT = {C:'C2',Am:'A1',F:'F1',G:'G1',Em:'E2'};
+    const bars = [[null,'C'],[null,'G']]; A.forEach((m, i) => bars.push([m, chA[i]])); B.forEach((m, i) => bars.push([m, chB[i]])); A.forEach((m, i) => bars.push([m, chA[i]]));
+    bars.push([[['C6',.25],['E6',.25],['G6',.25],['C7',3.25]],'C']);
+    const len = Math.floor(SR * (BEAT * 4 * bars.length + 1.5)), out = new Float32Array(len + SR);
+    const put = (pos, dur, fn) => { const i0 = Math.floor(pos * SR), n = Math.floor(dur * SR); for (let i = 0; i < n && i0 + i < out.length; i++) out[i0 + i] += fn(i / SR, dur); };
+    const env = (t, dur, dec) => Math.min(1, t / .005) * Math.exp(-t * dec) * Math.max(0, Math.min(1, (dur - t) / .01));
+    const sq = (pos, f, dur, duty, vol, dec) => put(pos, dur, (t, d) => ((t * f) % 1 < duty ? 1 : -1) * env(t, d, dec) * vol);
+    const tri = (pos, f, dur, vol) => put(pos, dur, (t, d) => (2 * Math.abs(2 * ((t * f) % 1) - 1) - 1) * Math.min(1, t / .004) * Math.max(0, Math.min(1, (d - t) / .01)) * vol);
+    const noi = (pos, dur, vol, dec) => put(pos, dur, t => (Math.random() * 2 - 1) * Math.exp(-t * dec) * vol);
+    bars.forEach(([mel, c], bi) => {
+      const t0 = bi * BEAT * 4, last = bi === bars.length - 1;
+      if (mel) { let t = t0; for (const [n, d] of mel) { if (n) { sq(t, hz(n), d * BEAT * .95, .25, .22, 1.2); sq(t + BEAT * .75, hz(n), d * BEAT * .95, .25, .055, 1.2); } t += d * BEAT; } }
+      const ns = CH[c].map(x => hz(x + '4')), st = BEAT / 4;
+      for (let i = 0; i < (last ? 8 : 16); i++) sq(t0 + i * st, ns[i % 3] * (i % 6 >= 3 ? 2 : 1), st * .9, .125, .07, 6);
+      const r = hz(ROOT[c]); for (let i = 0; i < (last ? 2 : 8); i++) tri(t0 + i * BEAT / 2, r * (i % 2 ? 2 : 1), BEAT / 2 * .9, last ? .4 : .33);
+      if (bi >= 1 && !last) { for (let b = 0; b < 4; b++) { if (b % 2 === 0) { sq(t0 + b * BEAT, 55, .12, .5, .25, 25); noi(t0 + b * BEAT, .05, .15, 60); } else noi(t0 + b * BEAT, .14, .22, 22); }
+        for (let h = 0; h < 8; h++) noi(t0 + h * BEAT / 2, .03, .06, 150); }
+    });
+    let mx = 0; for (let i = 0; i < len; i++) mx = Math.max(mx, Math.abs(out[i]));
+    const fade = Math.floor(SR * 1.2), buf = ac.createBuffer(1, len, SR), ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = out[i] / (mx * 1.05) * (i > len - fade ? (len - i) / fade : 1);
+    const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; src.connect(g); g.connect(ac.destination);
+    g.gain.setValueAtTime(0, ac.currentTime); g.gain.linearRampToValueAtTime(.7, ac.currentTime + 1.5); src.start(); if (ac.state === 'suspended') ac.resume();
+    return { dur: len / SR, stop(){ try { g.gain.cancelScheduledValues(ac.currentTime); g.gain.setValueAtTime(g.gain.value, ac.currentTime); g.gain.linearRampToValueAtTime(0, ac.currentTime + .6); setTimeout(() => { try { src.stop(); ac.close(); } catch {} }, 700); } catch {} } };
+  } catch { return null; }
+}
 /* 🥚 segredo: tela de créditos (código 99999, só com a fila vazia) */
 function showCredits(){
   if (document.getElementById('crOv')) return;
@@ -1025,7 +1063,7 @@ function showCredits(){
 #crOv{position:fixed;inset:0;z-index:9999;background:radial-gradient(ellipse at 50% 120%,#3a1460 0,#0b0618 55%,#05030c 100%);overflow:hidden;cursor:pointer;animation:crIn .8s ease both}
 #crOv canvas{position:absolute;inset:0;width:100%;height:100%}
 #crOv .crMask{position:absolute;inset:0;-webkit-mask-image:linear-gradient(transparent 0,#000 18%,#000 78%,transparent 100%);mask-image:linear-gradient(transparent 0,#000 18%,#000 78%,transparent 100%)}
-#crOv .crRoll{position:absolute;left:0;right:0;top:100%;text-align:center;color:#fff;font-family:inherit;animation:crUp 26s linear forwards}
+#crOv .crRoll{position:absolute;left:0;right:0;top:100%;text-align:center;color:#fff;font-family:inherit;animation:crUp 42s linear forwards}
 #crOv .crMic{font-size:min(16vw,16vh);filter:drop-shadow(0 0 30px #ff4fa3) drop-shadow(0 0 60px #8b5cf6);animation:crPulse 2s ease-in-out infinite}
 #crOv .crFound{font-size:min(3.4vw,4.6vh);color:#ffd36e;font-weight:800;letter-spacing:.04em;margin:2vh 0 4vh}
 #crOv .crTitle{font-size:min(9vw,11vh);font-weight:900;background:linear-gradient(90deg,#ff4fa3,#ffb347,#8b5cf6);-webkit-background-clip:text;background-clip:text;color:transparent;margin:0 0 7vh}
@@ -1047,7 +1085,7 @@ function showCredits(){
     <div class="crRole">Com a ajuda de</div><div class="crName">Filhos, família e amigos</div><div class="crSmall">que testaram, cantaram e deram ideias</div>
     <div class="crEnd">Feito no Natal de 2026,<br>para juntar os amigos de novo.<br><br>Obrigado por cantar com a gente ❤️</div>
   </div></div><div class="crHint">toque ou aperte qualquer tecla para fechar</div>`;
-  document.body.appendChild(ov);
+  document.body.appendChild(ov); const mus = playChip();
   const cv = ov.querySelector('canvas'), cx = cv.getContext('2d'); let W, H, run = true;
   const fit = () => { W = cv.width = innerWidth; H = cv.height = innerHeight; }; fit(); addEventListener('resize', fit);
   const stars = Array.from({length: 160}, () => ({x: Math.random(), y: Math.random(), z: Math.random() * .8 + .2, t: Math.random() * 6}));
@@ -1057,13 +1095,13 @@ function showCredits(){
     cx.font = `${Math.round(Math.min(W, H) * .045)}px sans-serif`;
     for (const n of notes) { n.y -= n.s; if (n.y < -.1) { n.y = 1.1; n.x = Math.random(); } cx.globalAlpha = .55; cx.fillStyle = n.c; cx.fillText(n.ch, n.x * W, n.y * H); cx.globalAlpha = 1; }
     requestAnimationFrame(draw); })(0);
-  const close = () => { run = false; removeEventListener('resize', fit); removeEventListener('keydown', key, true); ov.remove(); };
+  const close = () => { run = false; if (mus) mus.stop(); removeEventListener('resize', fit); removeEventListener('keydown', key, true); ov.remove(); };
   const key = e => { e.preventDefault(); e.stopPropagation(); close(); };
   setTimeout(() => { ov.addEventListener('click', close); addEventListener('keydown', key, true); }, 600);
-  setTimeout(close, 32000);
+  setTimeout(close, 48500); // junto com o fim da música
 }
 async function reserveCode(code){
-  if (code === '99999' && !ST?.current && !ST?.queue?.length && !ST?.waiting) { showCredits(); try { sfx('ok'); } catch {} return; } // segredo: só com a fila vazia, para não atrapalhar a festa
+  if (code === '99999' && !ST?.current && !ST?.queue?.length && !ST?.waiting) { showCredits(); return; } // segredo: só com a fila vazia, para não atrapalhar a festa
   if (viaYt(code.padStart(5, '0'))) toast('Procurando a versão karaokê no YouTube…');
   const s0 = CAT.get(code.padStart(5, '0')), by = await askSinger(s0 ? `${code.padStart(5, '0')} · ${s0.title}` : 'Código ' + code);
   if (by === null) { toast('Reserva cancelada'); return; }
