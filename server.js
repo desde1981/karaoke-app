@@ -621,6 +621,8 @@ function favOp(b) {
   const name = String(b.name || '').trim().slice(0, 24), k = singerKey({ by: name });
   if (!k) return { ok: false, msg: 'Preencha “Seu nome” para guardar favoritos' };
   const rec = FAV[k] || (FAV[k] = { name, items: [] }); rec.name = name;
+  if (b.op === 'order' && Array.isArray(b.keys)) { // nova ordem da playlist de favoritos
+    const pos = new Map(b.keys.map((k, i) => [String(k), i])); rec.items.sort((x, y) => (pos.has(x.key) ? pos.get(x.key) : 1e9) - (pos.has(y.key) ? pos.get(y.key) : 1e9)); saveFav(); return { ok: true, items: rec.items }; }
   const code = b.code ? String(b.code).replace(/\D/g, '').slice(-5).padStart(5, '0') : '';
   const yt = b.yt ? ytIdFrom(b.yt) : '';
   const key = code ? code : yt ? 'yt:' + yt : '';
@@ -632,8 +634,41 @@ function favOp(b) {
     rec.items.unshift({ key, code, yt, title: String((s && s.title) || b.title || '').slice(0, 140), artist: String((s && s.artist) || b.artist || '').slice(0, 80), at: Date.now() });
     if (rec.items.length > 500) rec.items.length = 500;
     saveFav();
+    if (code) ensureYtSoon(code);
   }
   return { ok: true, fav: true, items: rec.items };
+}
+/* Favoritos sempre com versão do YouTube: assim tocam em qualquer karaokê (carro, festa), mesmo sem a pasta.
+   Uma por vez, guardando 10 buscas do dia para quem estiver cantando. */
+const ENSURE = []; let ensureBusy = false;
+function ensureYtSoon(code) { if (!CFG.youtubeApiKey || !CAT.has(code) || hasYt(code) || ENSURE.includes(code)) return; ENSURE.push(code); if (!ensureBusy) setTimeout(runEnsure, 3000); }
+async function runEnsure() {
+  if (ensureBusy) return; ensureBusy = true; let n = 0;
+  try {
+    while (ENSURE.length) {
+      if ((+CFG.quotaPerDay || 100) - usedToday() <= 10) { log('Favoritos: guardando as buscas que sobraram; o resto fica para o aprendizado.'); ENSURE.length = 0; break; }
+      const code = ENSURE.shift(); if (hasYt(code)) continue;
+      const y = await ytForCode(code); if (y && y.ids && y.ids.length) n++;
+      if (/quota|cota/i.test((y && y.error) || '')) { quotaExhausted(); ENSURE.length = 0; break; }
+      await new Promise(r => setTimeout(r, 400));
+    }
+  } finally { ensureBusy = false; }
+  if (n) { log(`Favoritos: ${n} música${n > 1 ? 's' : ''} ganharam versão do YouTube`); broadcastState(); if (CFG.githubToken) shareYoutube().catch(() => {}); }
+}
+async function playFavs(b) {
+  const name = String(b.name || '').trim().slice(0, 24); const items = favList(name);
+  if (!items.length) return { ok: false, msg: 'Você ainda não tem favoritos' };
+  let list = items.slice(); if (b.shuffle) for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  const queued = new Set([S.current, ...S.queue].filter(Boolean).filter(x => singerKey(x) === singerKey({ by: name })).map(x => x.code || 'yt:' + x.yt));
+  let ok = 0, fail = 0;
+  for (const it of list.slice(0, 60)) {
+    if (queued.has(it.code || 'yt:' + it.yt)) continue;
+    const r = it.code ? await reserveLocal(it.code, name, b.cid || '') : await reserveYt({ id: it.yt, title: it.title, channel: it.artist, by: name, cid: b.cid || '' });
+    if (r && r.ok) ok++; else fail++;
+  }
+  for (const it of items) if (it.code) ensureYtSoon(it.code);
+  broadcastState();
+  return { ok: true, n: ok, fail, msg: `${ok} música${ok === 1 ? '' : 's'} dos favoritos na fila${b.shuffle ? ' (aleatório)' : ''}${fail ? ` · ${fail} não deu` : ''}` };
 }
 async function reserveLocal(rawCode, by, cid) {
   const code = String(rawCode || '').replace(/\D/g, '').slice(-5).padStart(5, '0');
@@ -741,7 +776,7 @@ async function ytSearch(q, max = 15) {
   if (!CFG.youtubeApiKey) return { ok: false, nokey: true, msg: 'Busca no YouTube precisa da chave da API (Configurações na TV). Você ainda pode colar um link.' };
   const query = /karaok|videok/i.test(q) ? q : `${q} karaoke`;
   countSearch();
-  const u = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=${Math.max(1, Math.min(50, max))}&safeSearch=none&regionCode=BR&relevanceLanguage=pt&q=${encodeURIComponent(query)}&key=${encodeURIComponent(CFG.youtubeApiKey)}`;
+  const u = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&videoSyndicated=true&maxResults=${Math.max(1, Math.min(50, max))}&safeSearch=none&regionCode=BR&relevanceLanguage=pt&q=${encodeURIComponent(query)}&key=${encodeURIComponent(CFG.youtubeApiKey)}`;
   try {
     const j = await getJSON(u);
     return { ok: true, items: (j.items || []).filter(i => i.id?.videoId).map(i => ({ id: i.id.videoId, title: decodeHtml(i.snippet.title), channel: decodeHtml(i.snippet.channelTitle), thumb: i.snippet.thumbnails?.medium?.url || i.snippet.thumbnails?.default?.url || '' })) };
@@ -1272,6 +1307,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/singers') { if (b.op && b.op !== 'add' && !isAdmin(req)) return json(res, NOADMIN(req), 403); return json(res, singersOp(b)); }
       if (p === '/api/random') return json(res, await reserveRandom(b.by, b.cid));
       if (p === '/api/fav') return json(res, favOp(b));
+      if (p === '/api/play-favs') return json(res, await playFavs(b));
       if (p === '/api/profile') { // carregar um perfil trazido de outro karaokê (junta os favoritos, não apaga nada)
         const pr = b.profile || {}; if (pr.kind !== 'karaoke-perfil') return json(res, { ok: false, msg: 'Esse arquivo não é um perfil do karaokê' });
         const name = String(pr.name || '').trim().slice(0, 24); if (!singerKey({ by: name }) || SKIP_SINGER(name)) return json(res, { ok: false, msg: 'Perfil sem nome' });
@@ -1348,6 +1384,20 @@ const server = http.createServer(async (req, res) => {
             log(`Trocar versão: ${c.yt} não toca fora do YouTube; voltando para ${c.swapFrom}`);
             toastAll('Essa versão não toca fora do YouTube — voltei para a anterior. Escolha outra em "Trocar versão".', 'err');
             S.current = { ...c, id: uid(), yt: c.swapFrom, alts: [c.swapFrom], swapFrom: '', startedAt: Date.now() }; S.paused = false; broadcastState(); return json(res, { ok: true });
+          }
+          if (b.error && c.type === 'yt') { BAD.yt[c.yt] = { code: c.code || '', title: c.title || '', at: Date.now(), why: String(b.error).slice(0, 60) }; saveBad(); }
+          if (b.error && c.type === 'yt' && c.code && CAT.has(c.code) && !c.retried && CFG.youtubeApiKey && (+CFG.quotaPerDay || 100) - usedToday() > 3) {
+            // o dono do vídeo não deixa tocar fora do YouTube: procura outra versão e continua a mesma música
+            if (YTC[c.code]) { delete YTC[c.code]; saveYtc(); }
+            toastAll('Esse vídeo não pode tocar fora do YouTube — procurando outra versão…');
+            const failed = c.yt; json(res, { ok: true });
+            ytForCode(c.code).then(y => {
+              if (!S.current || S.current.id !== c.id) return;
+              const ids = ((y && y.ids) || []).map(x => x.id).filter(id => id !== failed && !BAD.yt[id]);
+              if (ids.length) { log(`YouTube: ${c.code} ${failed} bloqueado fora do YouTube; trocado por ${ids[0]}`); S.current = { ...c, id: uid(), yt: ids[0], alts: ids, retried: true, startedAt: Date.now() }; broadcastState(); }
+              else { toastAll(`Não achei outra versão de ${label(c)} que toque aqui`, 'err'); nextAfterSong(false); }
+            }).catch(() => nextAfterSong(false));
+            return;
           }
           if (b.error && c.type === 'yt' && c.code && YTC[c.code]) { delete YTC[c.code]; saveYtc(); } // todas falharam: busca de novo na próxima vez
           if (b.error) toastAll(`Não foi possível tocar ${label(S.current)}: ${b.error}`, 'err');

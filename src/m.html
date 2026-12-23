@@ -221,6 +221,7 @@ nav .live.hidden{display:none}
 .yhSteps{font-size:13px;color:var(--muted);margin:8px 0}#prepArt{width:100%;box-sizing:border-box;resize:vertical;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink)}.prepList{list-style:none;margin:6px 0;padding:0;overflow:auto;min-height:120px;max-height:38vh;display:flex;flex-direction:column;gap:4px}.prepItem{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer}.prepItem input{width:20px;height:20px;flex:none}.prepItem b{display:block;font-size:14px}.prepItem small{color:var(--muted);font-size:12px}.prepItem.done{opacity:.6}#prepQ{width:100%;box-sizing:border-box}.prepRow{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;font-size:13px}.prepRow span{color:var(--muted);text-align:right}
 .learnBox{font-size:13px;line-height:1.45;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--line);margin:4px 0 8px}.learnBox small{color:var(--muted)}
 .profMe{display:flex;gap:12px;align-items:center;margin:6px 0 10px}.profMe .avatar{width:54px;height:54px;flex:none}.profMe b{display:block;font-size:17px}.profMe small{color:var(--muted)}.pfP{color:var(--muted);font-size:13.5px}.pfList{display:flex;flex-wrap:wrap;gap:6px}.pfList .chip.on{border-color:var(--pink,#ff4fa3)}
+.favAct{display:flex;gap:6px;margin:4px 0 10px}.favAct .btn{flex:1;padding:10px 6px;font-size:14px}.favAct .btn.on{outline:2px solid #ff4fa3}#fList .mv{display:flex;gap:4px;flex:none}#fList .mv button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font-size:15px}#fList .mv button:disabled{opacity:.25}
 .cfgSep small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
 #mcYt,#mcGh{font-family:ui-monospace,Consolas,monospace!important;font-size:13px!important}
 .cfgForm input:not([type=checkbox]),.cfgForm select{width:100%;font:inherit;font-size:16px;letter-spacing:0;text-align:left;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none}
@@ -301,6 +302,11 @@ nav .live.hidden{display:none}
 
   <div class="view hidden" id="v-fav">
     <div class="meta"><span id="fInfo"></span></div>
+    <div class="favAct hidden" id="favAct">
+      <button type="button" class="btn" id="fPlay">▶ Tocar todos</button>
+      <button type="button" class="btn sec" id="fShuf">🔀 Aleatório</button>
+      <button type="button" class="btn sec" id="fSort">↕ Ordem</button>
+    </div>
     <ul class="list" id="fList"></ul>
   </div>
 
@@ -892,10 +898,12 @@ async function toggleFav(code, yt, title, artist){
 function renderFav(){
   const n = meName();
   $('#fInfo').textContent = !n ? 'Preencha “Seu nome” lá em cima para ver e guardar seus favoritos.' : FAVS.length ? `Favoritos de ${n} · ${FAVS.length} música${FAVS.length === 1 ? '' : 's'} · toque para reservar` : `${n}, você ainda não tem favoritos. Toque na ☆ de uma música para guardar.`;
+  $('#favAct').classList.toggle('hidden', !n || !FAVS.length); $('#fSort').classList.toggle('on', FSORT);
+  $('#fList').classList.toggle('sorting', FSORT);
   $('#fList').innerHTML = FAVS.map((f, i) => { const yt = !f.code;
     const [c] = f.code ? status(f.code) : ['st-ok'];
     return `<li class="wst" data-fi="${i}"><span class="c">${f.code || '▶'}</span><div style="min-width:0"><div class="t">${yt ? '<span class="ytTag">YouTube</span> ' : ''}${esc(f.title || f.code)}</div><div class="a">${esc(f.artist || '')}</div>${pvHTML(f.code, f.yt)}</div>
-      ${f.code ? (([bc, lb]) => `<span class="b ${bc}">${lb}</span>`)(badge(f.code)) : '<span class="b by2">YouTube</span>'}${starHTML(f.code, f.yt)}</li>`; }).join('');
+      ${FSORT ? `<span class="mv"><button type="button" data-mv="-1" aria-label="Subir"${i ? '' : ' disabled'}>▲</button><button type="button" data-mv="1" aria-label="Descer"${i < FAVS.length - 1 ? '' : ' disabled'}>▼</button></span>` : (f.code ? (([bc, lb]) => `<span class="b ${bc}">${lb}</span>`)(badge(f.code)) : '<span class="b by2">YouTube</span>') + starHTML(f.code, f.yt)}</li>`; }).join('');
 }
 function refreshStars(){
   if (view === 'search') doSearch();
@@ -907,7 +915,13 @@ document.addEventListener('click', e => { const b = e.target.closest('.star[data
   const code = b.dataset.fc, yt = b.dataset.fy, it = code ? CAT.get(code.padStart(5, '0')) : null;
   toggleFav(code, yt, it?.title || b.dataset.ft || '', it?.artist || ''); }, true);
 $('#nowStar').addEventListener('click', () => { const c = ST?.current; if (c) toggleFav(c.code || '', c.type === 'yt' && !c.code ? c.yt : '', c.title, c.artist); });
-$('#fList').addEventListener('click', async e => { if (e.target.closest('.star')) return; const li = e.target.closest('li[data-fi]'); if (!li) return; vib();
+let FSORT = false, fsT = 0;
+$('#fSort').addEventListener('click', () => { vib(); FSORT = !FSORT; renderFav(); if (!FSORT) toast('Ordem guardada', 'ok'); });
+$('#fPlay').addEventListener('click', () => playFavs(false));
+$('#fShuf').addEventListener('click', () => playFavs(true));
+async function playFavs(shuffle){ vib(); if (!singerOk()) return; toast(shuffle ? 'Colocando seus favoritos na fila, em ordem aleatória…' : 'Colocando seus favoritos na fila…');
+  const r = await api('/api/play-favs', {name: meName(), shuffle, cid: CID}).catch(() => null); toast(r?.msg || 'Não deu certo', r?.ok ? 'ok' : 'err'); if (r?.ok) go('queue'); }
+$('#fList').addEventListener('click', async e => { if (e.target.closest('.star')) return; const mv = e.target.closest('[data-mv]'); if (mv) { e.stopPropagation(); const i = +mv.closest('li').dataset.fi, j = i + +mv.dataset.mv; if (j < 0 || j >= FAVS.length) return; vib(); [FAVS[i], FAVS[j]] = [FAVS[j], FAVS[i]]; renderFav(); clearTimeout(fsT); fsT = setTimeout(() => api('/api/fav', {name: meName(), op: 'order', keys: FAVS.map(x => x.key)}), 500); return; } if (FSORT) return; const li = e.target.closest('li[data-fi]'); if (!li) return; vib();
   const f = FAVS[+li.dataset.fi]; if (!f || !singerOk()) return;
   if (f.code && viaYt(f.code)) toast('Procurando a versão karaokê no YouTube…');
   const r = f.code ? await api('/api/reserve', {code:f.code, by:by(), cid:CID}) : await api('/api/reserve-yt', {id:f.yt, title:f.title, channel:f.artist, by:by(), cid:CID});
