@@ -744,7 +744,7 @@ function renderPrev(){
 }
 $('#pad').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; vib();
   if (b.dataset.k === 'del') buf = buf.slice(0, -1);
-  else if (b.dataset.k === 'go') { if (!buf) return; if (!$('#meChk').checked && !$('#other').value.trim()) { toast('Digite o nome de quem vai cantar', 'err'); $('#other').focus(); return; } if (viaYt(full(buf))) toast('Procurando a versão karaokê no YouTube…'); const r = await api('/api/reserve', {code:buf, by:by(), cid:CID}); if (r.ok) addMine(r.id); toast(r.ok ? okMsg(r) : r.msg, r.ok ? 'ok' : 'err'); if (r.ok) buf = ''; }
+  else if (b.dataset.k === 'go') { if (!buf) return; if (buf === '99999' && !ST?.current && !ST?.queue?.length && !ST?.waiting) { buf = ''; renderDigits(); showCredits(); return; } if (!$('#meChk').checked && !$('#other').value.trim()) { toast('Digite o nome de quem vai cantar', 'err'); $('#other').focus(); return; } if (viaYt(full(buf))) toast('Procurando a versão karaokê no YouTube…'); const r = await api('/api/reserve', {code:buf, by:by(), cid:CID}); if (r.ok) addMine(r.id); toast(r.ok ? okMsg(r) : r.msg, r.ok ? 'ok' : 'err'); if (r.ok) buf = ''; }
   else { if (buf.length >= 5) buf = ''; buf += b.textContent; }
   renderDigits(); });
 
@@ -1214,6 +1214,52 @@ $('#pfFile').addEventListener('change', async () => {
   toast(`Olá, ${r.name}! ${r.total} favorito${r.total === 1 ? '' : 's'}${r.added ? ` (${r.added} novos)` : ''} 🎉`, 'ok');
 });
 $('#obLoad').addEventListener('click', () => { vib(); $('#pfFile').value = ''; $('#pfFile').click(); });
+/* 🥚 segredo: tela de créditos (código 99999, só com a fila vazia) */
+function showCredits(){
+  if (document.getElementById('crOv')) return;
+  if (!document.getElementById('crCss')) { const st = document.createElement('style'); st.id = 'crCss'; st.textContent = `
+#crOv{position:fixed;inset:0;z-index:9999;background:radial-gradient(ellipse at 50% 120%,#3a1460 0,#0b0618 55%,#05030c 100%);overflow:hidden;cursor:pointer;animation:crIn .8s ease both}
+#crOv canvas{position:absolute;inset:0;width:100%;height:100%}
+#crOv .crMask{position:absolute;inset:0;-webkit-mask-image:linear-gradient(transparent 0,#000 18%,#000 78%,transparent 100%);mask-image:linear-gradient(transparent 0,#000 18%,#000 78%,transparent 100%)}
+#crOv .crRoll{position:absolute;left:0;right:0;top:100%;text-align:center;color:#fff;font-family:inherit;animation:crUp 26s linear forwards}
+#crOv .crMic{font-size:min(16vw,16vh);filter:drop-shadow(0 0 30px #ff4fa3) drop-shadow(0 0 60px #8b5cf6);animation:crPulse 2s ease-in-out infinite}
+#crOv .crFound{font-size:min(3.4vw,4.6vh);color:#ffd36e;font-weight:800;letter-spacing:.04em;margin:2vh 0 4vh}
+#crOv .crTitle{font-size:min(9vw,11vh);font-weight:900;background:linear-gradient(90deg,#ff4fa3,#ffb347,#8b5cf6);-webkit-background-clip:text;background-clip:text;color:transparent;margin:0 0 7vh}
+#crOv .crRole{font-size:min(2.4vw,3vh);letter-spacing:.3em;text-transform:uppercase;color:#b9a8ff;margin-top:6vh}
+#crOv .crName{font-size:min(5.4vw,7vh);font-weight:800;margin:.6vh 0;text-shadow:0 0 24px rgba(255,79,163,.55)}
+#crOv .crSmall{font-size:min(2.6vw,3.4vh);color:#d8cff5;margin-top:1vh}
+#crOv .crEnd{font-size:min(3.6vw,4.8vh);margin-top:12vh;line-height:1.5}
+#crOv .crHint{position:absolute;bottom:2.5vh;left:0;right:0;text-align:center;color:rgba(255,255,255,.45);font-size:min(1.8vw,2.4vh)}
+@keyframes crUp{to{transform:translateY(calc(-100% - 100vh))}}
+@keyframes crIn{from{opacity:0}}
+@keyframes crPulse{50%{transform:scale(1.08)}}`; document.head.appendChild(st); }
+  const ov = document.createElement('div'); ov.id = 'crOv';
+  ov.innerHTML = `<canvas></canvas><div class="crMask"><div class="crRoll">
+    <div class="crMic">🎤</div>
+    <div class="crFound">✨ Você achou o segredo! ✨</div>
+    <div class="crTitle">Karaokê</div>
+    <div class="crRole">Ideia, direção e testes</div><div class="crName">Marcelo Maciel</div>
+    <div class="crRole">Programado por</div><div class="crName">Claude</div><div class="crSmall">inteligência artificial da Anthropic</div>
+    <div class="crRole">Com a ajuda de</div><div class="crName">Filhos, família e amigos</div><div class="crSmall">que testaram, cantaram e deram ideias</div>
+    <div class="crEnd">Feito no Natal de 2026,<br>para juntar os amigos de novo.<br><br>Obrigado por cantar com a gente ❤️</div>
+  </div></div><div class="crHint">toque ou aperte qualquer tecla para fechar</div>`;
+  document.body.appendChild(ov);
+  const cv = ov.querySelector('canvas'), cx = cv.getContext('2d'); let W, H, run = true;
+  const fit = () => { W = cv.width = innerWidth; H = cv.height = innerHeight; }; fit(); addEventListener('resize', fit);
+  const stars = Array.from({length: 160}, () => ({x: Math.random(), y: Math.random(), z: Math.random() * .8 + .2, t: Math.random() * 6}));
+  const notes = Array.from({length: 14}, () => ({x: Math.random(), y: 1 + Math.random(), s: .0006 + Math.random() * .0012, ch: ['♪','♫','♬','★'][Math.floor(Math.random() * 4)], c: ['#ff4fa3','#ffb347','#8b5cf6','#22d3ee'][Math.floor(Math.random() * 4)]}));
+  (function draw(t){ if (!run) return; cx.clearRect(0, 0, W, H);
+    for (const s of stars) { const a = .35 + .65 * Math.abs(Math.sin(t / 900 * s.z + s.t)); cx.fillStyle = `rgba(255,255,255,${a * s.z})`; cx.beginPath(); cx.arc(s.x * W, s.y * H, s.z * 1.8, 0, 7); cx.fill(); }
+    cx.font = `${Math.round(Math.min(W, H) * .045)}px sans-serif`;
+    for (const n of notes) { n.y -= n.s; if (n.y < -.1) { n.y = 1.1; n.x = Math.random(); } cx.globalAlpha = .55; cx.fillStyle = n.c; cx.fillText(n.ch, n.x * W, n.y * H); cx.globalAlpha = 1; }
+    requestAnimationFrame(draw); })(0);
+  const close = () => { run = false; removeEventListener('resize', fit); removeEventListener('keydown', key, true); ov.remove(); };
+  const key = e => { e.preventDefault(); e.stopPropagation(); close(); };
+  setTimeout(() => { ov.addEventListener('click', close); addEventListener('keydown', key, true); }, 600);
+  setTimeout(close, 32000);
+}
+let crTaps = 0, crT = 0; // 7 toques na versão (Configurações → Sistema) também abrem o segredo
+$('#mcUpdSt').addEventListener('click', () => { clearTimeout(crT); crT = setTimeout(() => crTaps = 0, 1500); if (++crTaps >= 7) { crTaps = 0; showCredits(); } });
 $('#mCfg').addEventListener('click', () => { vib(); openCfg(); });
 $('#mcRemBtn').addEventListener('click', async () => { vib(); $('#mcRemSt').textContent = 'Procurando o computador da casa…';
   const r = await admFetch('/api/remote-scan', {remoteServer: $('#mcRemote').value.trim()}).catch(() => null);

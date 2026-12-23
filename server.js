@@ -738,7 +738,8 @@ function nextOwnCode() {
   const ownCodes = new Set(Object.values(OWN.byYt)), used = new Set([...CAT.keys(), ...FILES.keys()]);
   const busy = new Set(); for (const c of used) if (!ownCodes.has(c)) busy.add(Math.floor(+c / 1000)); // faixas que o catálogo oficial já usa
   const ranges = [99]; for (let r = 96; r >= 10; r--) if (!busy.has(r)) ranges.push(r);
-  for (const r of ranges) for (let n = r === 99 ? 1 : 0; n < 1000; n++) { const c = String(r * 1000 + n).padStart(5, '0'); if (!used.has(c)) return c; }
+  // o 99999 fica reservado (segredo)
+  for (const r of ranges) for (let n = r === 99 ? 1 : 0; n < (r === 99 ? 999 : 1000); n++) { const c = String(r * 1000 + n).padStart(5, '0'); if (!used.has(c)) return c; }
   return null;
 }
 function parseYtTitle(t, ch) {
