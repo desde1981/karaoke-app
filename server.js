@@ -450,7 +450,7 @@ function partyClose(fresh) { PARTY_ENDED = false; if (fresh) { STATS.partial = 0
 function cancelWait() { if (waitTimer) clearTimeout(waitTimer); waitTimer = null; S.waitUntil = 0; }
 /* fim de uma música: mostra a próxima com contagem regressiva (intervalo configurável) */
 function nextAfterSong(scored) {
-  let gap = Math.max(0, Math.min(300, +CFG.gapSeconds || 0)); if (scored) gap = Math.max(gap, 11); // tempo para a nota aparecer
+  let gap = Math.max(0, Math.min(300, +CFG.gapSeconds || 0)); if (scored) gap += 11; // com nota: primeiro a nota (~11 s), só depois começa a contagem do intervalo
   if (!gap || !S.queue.length || S.stopped) { startNext(); return; }
   cancelWait(); retire(); S.current = null; S.paused = false; S.waitUntil = Date.now() + gap * 1000;
   waitTimer = setTimeout(() => { cancelWait(); startNext(); }, gap * 1000);
