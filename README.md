@@ -40,12 +40,26 @@ Com a **posição em pé**, o vídeo fica em cima e, embaixo, aparecem quem est�
 
 <p align="center"><img src="docs/img/em-pe.jpg" alt="Modo em pé: vídeo em cima, painel com cantor, controles e fila embaixo" width="360"></p>
 
+### 👤 Seu perfil vai com você
+- Leve **nome, foto, tom preferido e favoritos** para qualquer karaokê (o do carro, a festa de um amigo): salve o perfil no celular e carregue lá.
+- **Vários perfis** (Rock, Sertanejo…), cada um com a sua lista, cantando sempre com o seu nome.
+- **▶ Tocar os favoritos** em ordem ou 🔀 aleatório, e mude a ordem como quiser.
+
+### 🎉 Preparar a festa
+- Marque os artistas da festa e o karaokê já deixa prontas as versões karaokê do YouTube das músicas deles.
+- **Uma busca, várias músicas**: cada busca no YouTube traz o artista inteiro, então a cota rende centenas de músicas por dia.
+- Música que **não existe no catálogo** (banda pequena, lançamento) ganha um código próprio (a partir do 99001) e passa a aparecer na busca.
+
+### 🔁 Reabre de onde parou
+- Travou, fechou ou desligou o carro? Ao abrir, volta com a **fila**, a **música** e o **ponto** onde ela estava.
+
 ### E mais
 - 🎵 **Seus vídeos de karaokê** tocados pelo código (00001 a 99999), com o catálogo completo e busca por nome, artista ou trecho da letra.
 - 🎚️ **Muda o tom** (mais grave ou mais agudo) e o volume, pela TV ou pelo celular.
 - ▶️ **YouTube**: a música que não está na pasta pode tocar a versão karaokê do YouTube.
 - 🧭 **Explorar** por ritmo e por época (anos 60 a 2020), lançamentos e mais cantadas.
-- ⭐ **Favoritos** de cada pessoa, salvos pelo nome.
+- ⭐ **Favoritos** de cada pessoa, salvos pelo nome e pelo perfil.
+- 📺 **Fire Stick e TV box como tela** do computador da casa, com **efeitos leves** e **teste de rede** para não travar.
 - 🗂️ **Pasta da rede**: as músicas podem ficar em outro computador da casa.
 - 🔄 **Atualização automática** no Windows, Linux e Android.
 - ❓ **Ajuda completa** em todas as telas (tecla **F1** ou botão **?**).
@@ -319,12 +333,21 @@ O teclado do Mac não tem algumas teclas do PC, e as teclas F precisam do **fn**
 - **🎲 Aleatória:** sorteia uma música e coloca na fila com o seu nome.
 - **🎧 Prévia:** toque em *prévia* para ouvir a música no próprio celular antes de reservar. Toca o vídeo da pasta ou a versão do YouTube, e dá para reservar dali mesmo.
 - **Favoritos (☆):** toque na estrela para guardar a música.
-  - Os favoritos ficam ligados ao **seu nome**: em outro celular, com o mesmo nome, eles aparecem de novo.
+  - Os favoritos ficam ligados ao **seu nome** e ao **perfil** ativo: em outro celular, com o mesmo nome, eles aparecem de novo. Para levar a outro karaokê, use **⋮ → Meu perfil**.
+  - Na aba ⭐: **▶ Tocar todos**, **🔀 Aleatório** e **↕ Ordem**.
 - **YouTube:** busca direto no YouTube ou aceita um **link colado**.
 - **Fila:** mostra a fila inteira.
   - Você pode **tirar as suas próprias reservas** (✕).
 - **Cantor:** marque **"Eu"** para cantar você mesmo, ou escreva o nome de outra pessoa. Os nomes usados recentemente ficam guardados.
 - **Controles:** início, pausa, pular, volume e tom. Em música do YouTube aparece também 👎 *trocar*.
+
+### Menu ⋮ do celular
+
+- **👤 Meu perfil**: salvar o perfil no celular (arquivo com nome, foto, tom e favoritos), carregar um perfil em outro karaokê e trocar entre vários perfis (Principal, Rock, Sertanejo…). O nome do perfil é diferente do nome que aparece no karaokê.
+- **🎉 Preparar a festa**: lista dos artistas que ainda têm músicas sem versão do YouTube; marque os da festa e eles ficam prontos. Também na TV, em **F2 → YouTube**.
+- **📺 Fechar janela da TV**: fecha o que ficou aberto na TV quando ninguém tem mouse.
+- **⚙️ Configurações**, em abas (**Geral, Músicas, YouTube, Tela e som, Sistema**): as mesmas opções da TV, inclusive pastas, pasta da rede, chave do YouTube, token do GitHub e **Atualizar o karaokê e as músicas**.
+- **Favoritos**: na aba ⭐, **▶ Tocar todos**, **🔀 Aleatório** e **↕ Ordem**.
 
 ### Senha dos comandos
 
@@ -347,6 +370,7 @@ Em **Configurações → Senha dos comandos no celular**, você pode criar uma s
 - **Simples de usar**: o celular tem 5 abas (Buscar — por nome, código ou YouTube —, Explorar, Votar, Favoritos e Fila) e uma tela de boas-vindas na primeira vez. Na TV, o rodapé mostra só F1/F2; a lista de teclas aparece ao mexer o mouse. Nas configurações, o que é técnico fica em **Opções avançadas**.
 - **Nota da plateia**: enquanto alguém canta, quem está com o celular vota de 0 a 90 na aba **🎤 Votar**. No fim da música a TV mostra a média (0 a 100) subindo com rufar de tambores, com som e efeitos conforme a faixa (Perfeito, Arrasou, Mandou bem, Foi bom, Valeu a coragem). Sem votos, as reações sozinhas dão uma nota de 50 a 85; sem votos nem reações, não aparece nota. Também dá para mandar **reações ao vivo** (❤️ 👏 👍 🔥 🤩), que sobem pelas laterais da TV como nas lives. Os votos valem até 90 pontos e a "energia da plateia" (as reações, comparadas com a média da festa) vale os outros 10: só dá 100 com votos altos e muita reação. Cada pessoa pode pôr a sua foto no celular (📷 ao lado do nome) para aparecer na tela da nota.
 - **Aplausos da plateia** (ligado por padrão): no fim de cada música toca alguns segundos de aplausos e gritos de plateia (gravações reais, sorteadas a cada música; créditos em `src/sons/CREDITOS.txt`). Desmarque em F2 se preferir sem.
+- **Reabre de onde parou**: a fila, a música e o ponto dela ficam guardados. Se o karaokê travar, for fechado ou o aparelho desligar, ele volta dali (vale por até 3 dias). **Nova festa** (na tela da festa) limpa tudo e começa do zero.
 - **Fila justa** (ligada por padrão): **intercala os cantores**. Exemplo: se a Maria reserva 3 músicas seguidas e depois o Pedro reserva 1, o Pedro canta antes da 2ª da Maria.
 - **Intervalo entre músicas** (padrão 30 segundos): aparece "Prepare-se" com o nome da próxima pessoa e uma contagem regressiva.
   - **Espaço**, **Enter** ou **→** começam na hora.
@@ -399,16 +423,31 @@ A chave só é necessária para **buscar** no YouTube e para tocar músicas que 
 - A cota **renova todo dia às 04h** (de março a novembro) **ou 05h** (de novembro a março), horário de Brasília.
 - **Cada pessoa deve usar a própria chave.** Se duas instalações usarem a mesma chave, elas dividem as 100 buscas.
 
+### Uma busca, várias músicas
+
+Cada busca no YouTube traz até **50 vídeos**. O karaokê procura pelo **artista** e guarda de uma vez a versão karaokê de todas as músicas dele que aparecem, **inclusive as que já estão na sua pasta** (para tocarem em qualquer lugar, mesmo sem os arquivos; na hora de tocar, o vídeo da pasta continua tendo prioridade). Assim, as 100 buscas do dia rendem centenas de músicas.
+
+- A busca só aceita vídeos que **podem tocar fora do YouTube**. Se mesmo assim algum der o erro "o dono não permite", o karaokê marca o vídeo, procura outra versão e **continua a mesma música**.
+- **Favoritos sempre prontos**: toda música favoritada ganha sozinha a versão do YouTube.
+- **Música fora do catálogo** tocada pelo YouTube ganha um código próprio (99001, 99002…, guardados em `catalogo-proprio.ini`) e passa a aparecer na busca.
+- **Acabaram as buscas do dia?** As músicas continuam aparecendo com **🔎 YouTube**. Ao tocar, o celular abre o YouTube já com a busca pronta; é só escolher um vídeo, **Compartilhar → Copiar link** e colar. O link fica guardado para todo mundo.
+
 ### Aprender sozinho
 
-Em **Configurações → YouTube: aprender sozinho**, o karaokê usa a **sobra da cota do dia** para já deixar prontas as versões do YouTube das músicas sem vídeo na pasta:
+Em **Configurações → YouTube: aprender sozinho**, o karaokê usa a sobra da cota para já deixar prontas as versões do YouTube:
 
-- **Ordem:** primeiro os favoritos do pessoal, depois as músicas mais novas.
-- **Horário:** você escolhe (padrão **23:30**). Escolha um horário em que o computador costuma estar ligado, de preferência depois do uso.
-- **Reserva:** ele conta as buscas já feitas no dia e **sempre deixa 20 de reserva**. Assim, nunca deixa você sem busca.
-- **Com o programa aberto,** ele faz isso sozinho no horário.
-- **"Agendar no Windows"** cria uma tarefa no Agendador de Tarefas que roda **mesmo com o programa fechado**, desde que o computador esteja ligado nesse horário.
-- **"Aprender agora"** roda na hora.
+- **Horário** (padrão **03:00**): nas horas antes de a cota renovar, ele usa **todas** as buscas que sobraram; em outros horários guarda 20 de reserva para quem ainda estiver cantando.
+- **Ordem**: artista por artista — primeiro os **nacionais**, depois os internacionais; em cada grupo os anos **80, 90, 2000, 2010**, os mais recentes e depois os mais antigos, começando pelos **mais populares**.
+- Deixe ligado em **um computador só** (o servidor da casa). No app Android ele vem desligado, para não gastar a cota.
+- **"Agendar no Windows"** roda mesmo com o programa fechado; **"Aprender agora"** roda na hora.
+
+### 🎉 Preparar a festa
+
+No celular (**⋮ → Preparar a festa**) ou na TV (**F2 → YouTube**): aparece a lista de todos os artistas com músicas sem versão do YouTube, na mesma ordem do aprendizado, com filtro. Marque os da festa: uma busca por artista, sempre sobrando 10 buscas para a festa. O topo mostra quantas músicas já têm versão do YouTube.
+
+### Compartilhar com todos
+
+Com o **token do GitHub** preenchido (só no computador do dono do projeto), o que é aprendido vai para a lista compartilhada: no fim do aprendizado, depois do Preparar a festa e de 2 em 2 horas (ou na hora, em **☁️ Compartilhar agora**). Os outros karaokês baixam a lista **ao abrir, de 3 em 3 horas** ou na hora, em **Atualizar o karaokê e as músicas** — sem precisar de versão nova do programa.
 
 ### Versão ruim? Troque na hora
 
@@ -456,7 +495,7 @@ Para desfazer os descartes, use **Configurações → Desfazer "não gostei"**.
 
 ## 10. Atualização automática
 
-- O programa verifica se há versão nova **a cada 6 horas**. Também dá para verificar na hora em Configurações → **"Procurar atualização"**.
+- O programa verifica se há versão nova **de hora em hora**. Também dá para verificar na hora em Configurações → **"Procurar atualização"** (TV) ou **⋮ → Configurações → Sistema → Atualizar o karaokê e as músicas** (celular), que também baixa na hora a lista compartilhada de músicas do YouTube.
 - Quando há versão nova, ele **baixa sozinho** e **instala quando não tiver música tocando nem fila**. Depois, reinicia sozinho.
 - A versão instalada aparece no canto inferior direito da tela inicial.
 
@@ -475,6 +514,9 @@ Ficam na mesma pasta do `.exe`. Se você copiar a pasta inteira para outro compu
 | `karaoke-stats.json` | Contadores de músicas tocadas |
 | `karaoke-aprender.json`, `karaoke-cota.json` | Controle do "aprender sozinho" e das buscas do dia |
 | `catalogo-extra\` | Catálogo do programa e versões do YouTube compartilhadas (atualizados pelo GitHub) |
+| `karaoke-estado.json` | Fila, música atual e o ponto dela, para reabrir de onde parou |
+| `catalogo-proprio.ini`, `karaoke-proprias.json` | Músicas fora do catálogo que ganharam código próprio (99001…) |
+| `karaoke-cantores.json`, `fotos\` | Cantores, tom preferido de cada um e fotos |
 | `karaoke-log.txt` | Registro do que aconteceu, útil quando algo dá errado |
 
 ---
@@ -497,6 +539,16 @@ Ficam na mesma pasta do `.exe`. Se você copiar a pasta inteira para outro compu
 
 **Busca do YouTube diz que a cota acabou**
 - A cota renova às 04h/05h. Até lá, as músicas já encontradas antes continuam tocando normalmente.
+
+**O vídeo trava no Fire Stick ou na TV box**
+- Use a TV **só como tela do computador da casa** (o app pergunta quando acha o computador) e deixe os **efeitos leves** ligados.
+- Rode **Tela e som → 📶 Testar a rede desta TV**. Rede fraca: computador no cabo, Wi-Fi de 5 GHz, Fire Stick fora de trás da TV.
+
+**"Esse vídeo não pode tocar fora do YouTube"**
+- O dono bloqueou. O karaokê procura outra versão sozinho e continua a mesma música.
+
+**O app Android fecha ou mostra "não conseguiu iniciar"**
+- Instale por cima a versão mais nova: [Karaoke-Android.apk](https://github.com/desde1981/karaoke-app/releases/latest/download/Karaoke-Android.apk). As configurações continuam.
 
 **Abriu duas vezes**
 - Se o programa já estiver aberto, abrir o `.exe` de novo só traz a tela de volta.
