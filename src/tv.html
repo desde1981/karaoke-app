@@ -187,6 +187,16 @@ body.playing #toast{top:calc(var(--u)*26)}
 </div>
 <div class="osd" id="osd"></div>
 
+<div class="prepTv hidden" id="prepTv"><div class="gCard glass ptCard">
+  <h2>🎉 Preparar a festa</h2>
+  <p class="ptP">Marque os artistas da festa. Para cada um, o karaokê faz <b>uma</b> busca no YouTube e guarda as versões karaokê das músicas dele (inclusive as que já estão na pasta, para tocar em qualquer lugar).</p>
+  <div class="ptSaved" id="ptSaved"></div>
+  <input id="ptQ" type="search" style="letter-spacing:0;text-align:left" placeholder="🔎 Filtrar artista…" autocomplete="off">
+  <ul class="ptList" id="ptList"></ul>
+  <div class="ptInfo" id="ptInfo"></div>
+  <ul class="ptRes" id="ptRes"></ul>
+  <div class="ptBtns"><button class="btn sec" id="ptClose">Fechar</button><button class="btn" id="ptGo">Preparar</button></div>
+</div></div>
 <div class="scrOv hidden" id="scrOv"><div class="gCard glass">
   <div class="gIco">📺</div><h2 id="scrH">Encontrei o karaokê da casa</h2>
   <p id="scrP"></p>
@@ -278,7 +288,7 @@ body.playing #toast{top:calc(var(--u)*26)}
         <label>Horário<input type="time" id="cfLearnTime" style="font:inherit;font-size:calc(var(--u)*1.8);color:var(--ink);color-scheme:dark;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:calc(var(--u)*.9);padding:calc(var(--u)*.9) calc(var(--u)*1.2)"></label>
         <p class="cfNote">A cota do YouTube zera às 04h (mar–nov) ou 05h (nov–mar) de Brasília. Escolha um horário em que o computador esteja ligado — por exemplo 03:00 num servidor ou 23:30 num PC.</p>
         <div class="row" style="grid-column:1/-1;flex-wrap:wrap"><span id="learnInfo" style="flex:1 1 100%;color:var(--muted)"></span>
-          <button class="btn sec sm" id="btnLearnNow">Aprender agora</button><button class="btn sec sm" id="btnLearnTask">Agendar no Windows às 23:30 (mesmo com o programa fechado)</button></div>
+          <button class="btn sm" id="btnPrepTv">🎉 Preparar a festa</button><button class="btn sec sm" id="btnLearnNow">Aprender agora</button><button class="btn sec sm" id="btnLearnTask">Agendar no Windows às 23:30 (mesmo com o programa fechado)</button></div>
         <h3>Compartilhar com todos</h3>
         <div style="grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:calc(var(--u)*1);align-items:end">
           <label>Token do GitHub — só no computador do dono, para compartilhar com todos as versões do YouTube aprendidas aqui<input type="text" id="cfGh" spellcheck="false" autocomplete="off" placeholder="github_pat_… (deixe vazio nos outros computadores)" style="font:inherit;font-size:calc(var(--u)*1.5);color:var(--ink);padding:calc(var(--u)*.7) calc(var(--u)*1);border-radius:calc(var(--u)*.9);border:1px solid var(--line);background:rgba(0,0,0,.3);width:100%"></label>
@@ -721,6 +731,34 @@ video.addEventListener('waiting', async () => {
 });
 $('#cfLite').value = liteMode();
 $('#cfLite').addEventListener('change', () => { try { localStorage.setItem('karaokeLite', $('#cfLite').value); } catch {} applyLite(); toast(document.documentElement.classList.contains('lite') ? 'Efeitos leves nesta TV' : 'Efeitos completos nesta TV', 'ok'); });
+/* preparar a festa (também na TV / no computador) */
+let PTSEL = new Set(), PTL = [], ptT = 0;
+async function ptLoad(){
+  const r = await api('/api/prepare-list?q=' + encodeURIComponent($('#ptQ').value.trim())).catch(() => null);
+  if (!r?.ok) { $('#ptList').innerHTML = '<li class="ptE">Não consegui carregar a lista.</li>'; return; }
+  PTL = r.list;
+  $('#ptList').innerHTML = PTL.map(a => `<li><label class="ptItem${a.done ? ' done' : ''}"><input type="checkbox" data-a="${esc(a.name)}"${PTSEL.has(a.name) ? ' checked' : ''}><span><b>${esc(a.name)}</b><small>${a.missing} de ${a.total} sem versão do YouTube${a.rit ? ' · ' + esc(a.rit) : ''}${a.done ? ' · já buscado' : ''}</small></span></label></li>`).join('') || '<li class="ptE">Nenhum artista com músicas faltando.</li>';
+  $('#ptSaved').innerHTML = `✅ <b>${(r.known || 0).toLocaleString('pt-BR')}</b> músicas com versão do YouTube` + (r.knownLocal ? ` (${r.knownLocal.toLocaleString('pt-BR')} delas também na pasta)` : '') + ` · faltam ${(r.songs || 0).toLocaleString('pt-BR')}`;
+  ptInfo(r.left);
+}
+function ptInfo(left){ const n = PTSEL.size; if (left != null) ptInfo.left = left; $('#ptInfo').textContent = `${n ? n + ' marcado' + (n > 1 ? 's' : '') + ' = ' + n + ' busca' + (n > 1 ? 's' : '') + ' · ' : ''}sobram ${ptInfo.left ?? '?'} buscas hoje`; $('#ptGo').textContent = n ? `Preparar ${n}` : 'Preparar'; }
+$('#btnPrepTv').addEventListener('click', () => { PTSEL = new Set(); $('#ptQ').value = ''; $('#ptRes').innerHTML = ''; $('#ptList').innerHTML = '<li class="ptE">Carregando os artistas…</li>'; $('#prepTv').classList.remove('hidden'); ptLoad(); setTimeout(() => $('#ptQ').focus(), 50); });
+$('#ptClose').addEventListener('click', () => $('#prepTv').classList.add('hidden'));
+$('#ptQ').addEventListener('input', () => { clearTimeout(ptT); ptT = setTimeout(ptLoad, 250); });
+$('#ptList').addEventListener('change', e => { const c = e.target.closest('[data-a]'); if (!c) return; if (c.checked) PTSEL.add(c.dataset.a); else PTSEL.delete(c.dataset.a); ptInfo(); });
+$('#ptGo').addEventListener('click', async () => {
+  if (!PTSEL.size) { toast('Marque pelo menos um artista'); return; }
+  const b = $('#ptGo'); b.disabled = true; b.textContent = 'Preparando…'; $('#ptRes').innerHTML = '<li class="ptE">Buscando no YouTube, um artista por vez…</li>';
+  try {
+    let r = await api('/api/prepare', {artists: [...PTSEL]});
+    if (r?.auth && await askTvPin()) r = await api('/api/prepare', {artists: [...PTSEL]});
+    if (!r?.ok) { $('#ptRes').innerHTML = `<li class="ptE">${esc(r?.msg || 'Não deu para preparar')}</li>`; return; }
+    const tot = r.out.reduce((a, x) => a + (x.n || 0), 0);
+    $('#ptRes').innerHTML = `<li><b>Pronto: ${tot} música${tot === 1 ? '' : 's'} nova${tot === 1 ? '' : 's'}</b> <span>${r.used} busca${r.used === 1 ? '' : 's'} · sobram ${r.left}</span></li>` + r.out.map(x => `<li><b>${esc(x.artist)}</b> <span>${esc(x.msg)}</span></li>`).join('');
+    PTSEL = new Set(); ptLoad();
+  } catch { $('#ptRes').innerHTML = '<li class="ptE">Não consegui falar com o karaokê.</li>'; }
+  finally { b.disabled = false; ptInfo(); }
+});
 $('#cfNetBtn').addEventListener('click', async () => {
   const r = $('#cfNetRes'); r.textContent = 'Testando…';
   try { r.textContent = (await netDiag()).msg; } catch { r.textContent = 'Não consegui medir a rede.'; }
@@ -1262,6 +1300,7 @@ function toggleFullscreen(){ if (document.fullscreenElement) document.exitFullsc
 document.addEventListener('pointerdown', unlock);
 document.addEventListener('keydown', async e => {
   if (GATE || !$('#scrOv').classList.contains('hidden')) return; // tela trancada pela senha / pergunta da tela
+  if (!$('#prepTv').classList.contains('hidden')) { if (e.key === 'Escape') { e.preventDefault(); $('#prepTv').classList.add('hidden'); } return; }
   const k = keyName(e), K = KEYS;
   if (e.altKey || e.metaKey) return; // Alt+F4, Alt+Tab… ficam com o sistema
   if (HELP_OPEN) { if (k === 'ESC' || k === K.help) { e.preventDefault(); closeHelp(); } return; }

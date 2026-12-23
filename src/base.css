@@ -641,4 +641,15 @@ html.lite *,html.lite *::before,html.lite *::after{backdrop-filter:none!importan
 html.lite [style*="infinite"],html.lite .bg *,html.lite .bg{animation:none!important}
 html.lite body.playing *:not(.fly):not(.rx):not(.rxF){animation-iteration-count:1!important}
 html.lite .overlay,html.lite .modal,html.lite .panel{background-color:rgba(12,9,32,.97)!important}
+.prepTv{position:fixed;inset:0;z-index:220;display:grid;place-items:center;padding:calc(var(--u)*2);background:rgba(5,3,15,.75)}
+.ptCard{width:min(94vw,calc(var(--u)*70));max-height:92vh;text-align:left}
+.ptCard h2{margin:0;font-size:calc(var(--u)*2.6)}.ptP{margin:0;color:var(--muted);font-size:calc(var(--u)*1.35)}
+.ptSaved{font-size:calc(var(--u)*1.35);padding:calc(var(--u)*.8) calc(var(--u)*1.1);border-radius:calc(var(--u)*1);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+#ptQ{width:100%;box-sizing:border-box;font:inherit;font-size:calc(var(--u)*1.5);padding:calc(var(--u)*.8) calc(var(--u)*1.1);border-radius:calc(var(--u)*1);border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#fff}
+.ptList{list-style:none;margin:0;padding:0;overflow:auto;min-height:calc(var(--u)*12);max-height:44vh;display:flex;flex-direction:column;gap:calc(var(--u)*.4)}
+.ptItem{display:flex;gap:calc(var(--u)*1);align-items:center;padding:calc(var(--u)*.7) calc(var(--u)*1);border:1px solid rgba(255,255,255,.1);border-radius:calc(var(--u)*.9);cursor:pointer}
+.ptItem:hover{background:rgba(255,255,255,.05)}.ptItem input{width:calc(var(--u)*1.8);height:calc(var(--u)*1.8);flex:none}
+.ptItem b{display:block;font-size:calc(var(--u)*1.45)}.ptItem small{color:var(--muted);font-size:calc(var(--u)*1.15)}.ptItem.done{opacity:.6}
+.ptInfo{color:var(--muted);font-size:calc(var(--u)*1.25)}.ptRes{list-style:none;margin:0;padding:0;max-height:20vh;overflow:auto;font-size:calc(var(--u)*1.25)}.ptRes li{display:flex;justify-content:space-between;gap:1em;padding:.25em 0}.ptRes span{color:var(--muted)}
+.ptE{color:var(--muted);padding:.5em}.ptBtns{display:flex;gap:calc(var(--u)*1);justify-content:flex-end}
 </style>
