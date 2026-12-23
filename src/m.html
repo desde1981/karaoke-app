@@ -662,7 +662,7 @@ function buildNorm(){ NORM = []; for (const s of CAT.values()) NORM.push([s, nor
 const localOk = code => ['video', 'other'].includes(KIND.get(code));
 function badge(code){
   if (localOk(code)) return ['bl', '▶ Na pasta'];
-  if (viaYt(code)) return ['by2', 'YouTube'];
+  if (viaYt(code)) return ['by2', YTSET.has(code) ? 'YouTube' : 'YouTube ✦'];
   if (KIND.get(code) === 'rps') return ['bn', 'só .rps'];
   return ['bn', 'sem vídeo'];
 }
@@ -673,9 +673,9 @@ function doSearch(){
     $('#sList').innerHTML = `<li style="grid-template-columns:1fr" class="empty"><div>Digite o nome da música, o artista ou um trecho da letra para procurar nas ${CAT.size.toLocaleString('pt-BR')} músicas do catálogo.<br><br><b style="color:var(--ok)">▶ Na pasta</b> toca do arquivo · <b style="color:#ff6b6b">YouTube</b> toca pela internet</div></li>`;
     $('#sCount').textContent = 'Catálogo inteiro'; $('#sYt').classList.add('hidden'); return; }
   const LIM = onlyAvail ? 400 : 3000;
-  for (const row of NORM) { const s = row[0]; if (onlyAvail && !localOk(s.code) && !YTSET.has(s.code)) continue;
+  for (const row of NORM) { const s = row[0]; if (onlyAvail && !playable(s.code)) continue; // com o YouTube automático ligado, todo o catálogo toca
     if (terms.every(t => row[1].includes(t) || s.code.startsWith(t))) { hits.push(row); if (hits.length >= LIM) break; } }
-  const rank = r => (q && r[2].startsWith(q) ? 4 : 0) + (q && r[2].includes(q) ? 2 : 0) + (localOk(r[0].code) ? 1 : 0);
+  const rank = r => (q && r[2].startsWith(q) ? 8 : 0) + (q && r[2].includes(q) ? 4 : 0) + (localOk(r[0].code) ? 2 : YTSET.has(r[0].code) ? 1 : 0); // na pasta, depois YouTube já conhecido
   hits.sort((a, b) => rank(b) - rank(a));
   const show = hits.slice(0, 120);
   let nLocal = 0, nYt = 0; for (const [s0] of hits) { if (localOk(s0.code)) nLocal++; else if (viaYt(s0.code)) nYt++; }
@@ -686,6 +686,7 @@ function doSearch(){
     return `<li class="wst" data-c="${s.code}"><span class="c">${s.code}</span><div style="min-width:0"><div class="t">${esc(s.title)}</div><div class="a">${esc(s.artist)}</div>${pvHTML(s.code, '')}</div><span class="b ${bc}">${lbl}</span>${starHTML(s.code)}</li>`; }).join('')
     + (hits.length > show.length ? `<li style="grid-template-columns:1fr" class="empty">Mostrando ${show.length} de ${many ? 'mais de ' : ''}${hits.length.toLocaleString('pt-BR')} — digite mais para refinar.</li>` : '')
     || `<li style="grid-template-columns:1fr" class="empty">Nada encontrado${onlyAvail ? ' entre as que já tocam. Toque em “Só as que tocam” para procurar no catálogo inteiro' : ''}.</li>`;
+  if (onlyAvail && ST && !ST.ytFallback && ST.ytLeft === 0 && raw) $('#sCount').innerHTML += ' · <span style="color:#ffb347">buscas do YouTube de hoje acabaram</span>';
   $('#sYt').classList.toggle('hidden', !raw || hits.length > 5);
   $('#toYt').textContent = `Procurar “${raw}” no YouTube ▸`;
 }
