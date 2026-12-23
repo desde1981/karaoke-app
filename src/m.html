@@ -216,7 +216,7 @@ nav .live.hidden{display:none}
 .mcDirs{display:flex;flex-direction:column;gap:6px}.mcDir{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03)}.mcDir>div{flex:1;min-width:0}.mcDir b{display:block;font-size:13px;word-break:break-all}.mcDir small{color:var(--muted);font-size:12px}
 .mcRow{display:flex;gap:6px}.mcRow input{flex:1;min-width:0}.mcNet{border:1px solid var(--line);border-radius:12px;padding:8px 10px}.mcNet summary{cursor:pointer;font-weight:700;font-size:14px}.mcNet[open]{display:flex;flex-direction:column;gap:8px}
 #mcUpdSt,#mcNsSt,#mcRescanSt{display:block;color:var(--muted);font-size:12px;margin-top:4px}
-.yhSteps{font-size:13px;color:var(--muted);margin:8px 0}#prepArt{width:100%;box-sizing:border-box;resize:vertical;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink)}.prepSug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.prepRow{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;font-size:13px}.prepRow span{color:var(--muted);text-align:right}
+.yhSteps{font-size:13px;color:var(--muted);margin:8px 0}#prepArt{width:100%;box-sizing:border-box;resize:vertical;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink)}.prepList{list-style:none;margin:6px 0;padding:0;overflow:auto;min-height:120px;max-height:38vh;display:flex;flex-direction:column;gap:4px}.prepItem{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer}.prepItem input{width:20px;height:20px;flex:none}.prepItem b{display:block;font-size:14px}.prepItem small{color:var(--muted);font-size:12px}.prepItem.done{opacity:.6}#prepQ{width:100%;box-sizing:border-box}.prepRow{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;font-size:13px}.prepRow span{color:var(--muted);text-align:right}
 .cfgSep small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
 #mcYt,#mcGh{font-family:ui-monospace,Consolas,monospace!important;font-size:13px!important}
 .cfgForm input:not([type=checkbox]),.cfgForm select{width:100%;font:inherit;font-size:16px;letter-spacing:0;text-align:left;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none}
@@ -364,9 +364,9 @@ nav .live.hidden{display:none}
 </div></div>
 <div class="modal hidden" id="prepModal"><div class="card" style="width:min(440px,100%);max-height:88vh;display:flex;flex-direction:column">
   <h3>🎉 Preparar a festa</h3>
-  <p>Escreva os artistas que vão cantar (um por linha ou separados por vírgula). Para cada artista o karaokê faz <b>uma</b> busca no YouTube e já guarda as versões karaokê das músicas dele que não estão na pasta. No dia da festa elas tocam direto, sem gastar busca.</p>
-  <textarea id="prepArt" rows="4" placeholder="Legião Urbana&#10;Marília Mendonça, Zezé Di Camargo&#10;Tim Maia"></textarea>
-  <div class="prepSug" id="prepSug"></div>
+  <p>Marque os artistas da festa. Para cada um o karaokê faz <b>uma</b> busca no YouTube e guarda as versões karaokê das músicas dele que ainda faltam. No dia elas tocam direto, sem gastar busca.</p>
+  <input id="prepQ" type="search" style="letter-spacing:0;font-size:16px;text-align:left" placeholder="🔎 Filtrar artista…" autocomplete="off">
+  <ul id="prepList" class="prepList"></ul>
   <small id="prepInfo" style="color:var(--muted);margin:6px 0"></small>
   <ul id="prepRes" style="list-style:none;overflow:auto;display:flex;flex-direction:column;gap:4px;min-height:0;margin:0 0 8px;padding:0"></ul>
   <div class="row"><button class="btn sec" id="prepClose">Fechar</button><button class="btn" id="prepGo">Preparar</button></div>
@@ -1086,26 +1086,33 @@ document.addEventListener('visibilitychange', async () => { // voltou do YouTube
   $('#yhLink').focus();
   try { const t = await navigator.clipboard.readText(); if (/youtu/.test(t) && !$('#yhLink').value) $('#yhLink').value = t.trim(); } catch {}
 });
-/* preparar a festa */
-$('#mPrep').addEventListener('click', () => { vib(); $('#menuModal').classList.add('hidden'); $('#prepRes').innerHTML = '';
-  $('#prepInfo').textContent = ST?.ytAuto ? `Buscas do YouTube sobrando hoje: ${ST.ytLeft ?? '?'} (cada artista usa 1; guardo 10 para a festa)` : 'Precisa da chave do YouTube nas configurações.';
-  const top = new Map(); for (const it of [...(ST?.queue || []), ...(ST?.history || [])]) { const a = CAT.get(it.code)?.artist; if (a) top.set(a, (top.get(a) || 0) + 1); }
-  $('#prepSug').innerHTML = [...top].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([a]) => `<button type="button" class="chip" data-a="${esc(a)}">+ ${esc(a)}</button>`).join('');
-  $('#prepModal').classList.remove('hidden'); });
-$('#prepSug').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const t = $('#prepArt'); t.value = (t.value.trim() ? t.value.trim() + '\n' : '') + b.dataset.a; b.remove(); });
+/* preparar a festa: lista dos artistas que ainda têm músicas faltando, na ordem do aprendizado (nacionais, épocas, populares) */
+let PSEL = new Set(), PLIST = [], pqT = 0;
+async function prepLoad(){
+  const r = await fetch('/api/prepare-list?q=' + encodeURIComponent($('#prepQ').value.trim())).then(x => x.json()).catch(() => null);
+  if (!r?.ok) { $('#prepList').innerHTML = '<li class="empty">Não consegui carregar a lista.</li>'; return; }
+  PLIST = r.list; prepRender(); prepInfo(r.left, r.total);
+}
+function prepRender(){
+  $('#prepList').innerHTML = PLIST.map(a => `<li><label class="prepItem${a.done ? ' done' : ''}"><input type="checkbox" data-a="${esc(a.name)}"${PSEL.has(a.name) ? ' checked' : ''}><span><b>${esc(a.name)}</b><small>${a.missing} de ${a.total} faltando${a.rit ? ' · ' + esc(a.rit) : ''}${a.done ? ' · já buscado' : ''}</small></span></label></li>`).join('') || '<li class="empty">Nenhum artista com músicas faltando.</li>';
+}
+function prepInfo(left, total){ const n = PSEL.size; $('#prepInfo').textContent = `${n ? n + ' marcado' + (n > 1 ? 's' : '') + ' = ' + n + ' busca' + (n > 1 ? 's' : '') + ' · ' : ''}sobram ${left ?? ST?.ytLeft ?? '?'} buscas hoje${total ? ' · ' + total.toLocaleString('pt-BR') + ' artistas com músicas faltando' : ''}`; $('#prepGo').textContent = n ? `Preparar ${n}` : 'Preparar'; }
+$('#prepList').addEventListener('change', e => { const c = e.target.closest('[data-a]'); if (!c) return; if (c.checked) PSEL.add(c.dataset.a); else PSEL.delete(c.dataset.a); prepInfo(); });
+$('#prepQ').addEventListener('input', () => { clearTimeout(pqT); pqT = setTimeout(prepLoad, 250); });
+$('#mPrep').addEventListener('click', () => { vib(); $('#menuModal').classList.add('hidden'); $('#prepRes').innerHTML = ''; PSEL = new Set(); $('#prepQ').value = '';
+  $('#prepList').innerHTML = '<li class="empty">Carregando os artistas…</li>'; $('#prepModal').classList.remove('hidden'); prepLoad(); });
 $('#prepClose').addEventListener('click', () => $('#prepModal').classList.add('hidden'));
 $('#prepGo').addEventListener('click', async () => {
-  const arts = $('#prepArt').value; if (!arts.trim()) { $('#prepArt').focus(); return; } vib();
+  if (!PSEL.size) { toast('Marque pelo menos um artista'); return; } vib();
   const b = $('#prepGo'); b.disabled = true; b.textContent = 'Preparando…'; $('#prepRes').innerHTML = '<li class="empty">Buscando no YouTube, um artista por vez…</li>';
   try {
-    const r = await admFetch('/api/prepare', {artists: arts, token: TOKEN});
+    const r = await admFetch('/api/prepare', {artists: [...PSEL], token: TOKEN});
     if (!r.ok) { $('#prepRes').innerHTML = `<li class="empty">${esc(r.msg || 'Não deu para preparar')}</li>`; return; }
     const tot = r.out.reduce((a, x) => a + (x.n || 0), 0);
-    $('#prepRes').innerHTML = r.out.map(x => `<li class="prepRow"><b>${esc(x.artist)}</b><span>${esc(x.msg)}</span></li>`).join('');
-    $('#prepInfo').textContent = `Pronto: ${tot} música${tot === 1 ? '' : 's'} nova${tot === 1 ? '' : 's'} com ${r.used} busca${r.used === 1 ? '' : 's'} · sobram ${r.left} hoje`;
-    if (tot) loadFiles();
+    $('#prepRes').innerHTML = `<li class="prepRow"><b>Pronto: ${tot} música${tot === 1 ? '' : 's'} nova${tot === 1 ? '' : 's'}</b><span>${r.used} busca${r.used === 1 ? '' : 's'} · sobram ${r.left}</span></li>` + r.out.map(x => `<li class="prepRow"><b>${esc(x.artist)}</b><span>${esc(x.msg)}</span></li>`).join('');
+    PSEL = new Set(); if (tot) loadFiles(); prepLoad();
   } catch { $('#prepRes').innerHTML = '<li class="empty">Não consegui falar com o karaokê.</li>'; }
-  finally { b.disabled = false; b.textContent = 'Preparar'; }
+  finally { b.disabled = false; prepInfo(); }
 });
 $('#mCfg').addEventListener('click', () => { vib(); openCfg(); });
 $('#mcRemBtn').addEventListener('click', async () => { vib(); $('#mcRemSt').textContent = 'Procurando o computador da casa…';
