@@ -374,7 +374,7 @@ function publicState() {
   return { type: 'state', queue: S.queue.map(pub), current: pub(S.current), paused: S.paused, stopped: S.stopped,
     party: (() => { const P = partyRank(); return { ...P, rank: P.rank.slice(0, 8), ended: PARTY_ENDED }; })(), votes: S.current && VOTE.id === S.current.id ? VOTE.by.size : 0, reacts: S.current && VOTE.id === S.current.id ? VOTE.reN : 0, reactsBy: S.current && VOTE.id === S.current.id ? Object.entries(VOTE.reE || {}).sort((a, b) => b[1] - a[1]).slice(0, 5) : [], singerFoto: S.current && S.current.by && hasFoto(S.current.by) ? fotoUrl(S.current.by) : null,
     waiting: S.waitUntil ? { remainMs: Math.max(0, S.waitUntil - Date.now()), totalMs: (CFG.gapSeconds || 0) * 1000 } : null, volume: S.volume, applause: CFG.applause !== false, soundWhere: CFG.soundWhere === 'local' ? 'local' : 'all', tom: S.tom,
-    title: CFG.title, version: VERSION, locked: !!CFG.pin, ytFallback: ytFallbackOn() && usedToday() < (+CFG.quotaPerDay || 100), ytLeft: Math.max(0, (+CFG.quotaPerDay || 100) - usedToday()), tvName: CFG.tvName || 'TV', android: IS_ANDROID, audioDelayMs: +CFG.audioDelayMs || 0, remoteBase: REMOTE.base && REMOTE.at && REMOTE.fails < 3 ? REMOTE.base : '', screenOf: CFG.screenOf || '', screenAsked: CFG.screenAsked || '', singers: singersPublic(), askSinger: CFG.askSinger !== false, screenFormat: CFG.screenFormat, orient: CFG.orient || 'h', videoFit: CFG.videoFit, canQuit: !!CFG.pin, catalogOk: !!catSource, phoneUrl: phoneUrl(), catV, filesV, yt: !!CFG.youtubeApiKey, counts: counts(), stats: STATS, resetTom: CFG.resetTom };
+    title: CFG.title, version: VERSION, locked: !!CFG.pin, ytAuto: ytFallbackOn(), ytFallback: ytFallbackOn() && usedToday() < (+CFG.quotaPerDay || 100), ytLeft: Math.max(0, (+CFG.quotaPerDay || 100) - usedToday()), tvName: CFG.tvName || 'TV', android: IS_ANDROID, audioDelayMs: +CFG.audioDelayMs || 0, remoteBase: REMOTE.base && REMOTE.at && REMOTE.fails < 3 ? REMOTE.base : '', screenOf: CFG.screenOf || '', screenAsked: CFG.screenAsked || '', singers: singersPublic(), askSinger: CFG.askSinger !== false, screenFormat: CFG.screenFormat, orient: CFG.orient || 'h', videoFit: CFG.videoFit, canQuit: !!CFG.pin, catalogOk: !!catSource, phoneUrl: phoneUrl(), catV, filesV, yt: !!CFG.youtubeApiKey, counts: counts(), stats: STATS, resetTom: CFG.resetTom };
 }
 const clients = new Set();
 function send(res, obj) { try { res.write(`data: ${JSON.stringify(obj)}\n\n`); } catch {} }
@@ -496,14 +496,52 @@ function loadShared() { SHARED = readJSON(SHARED_FILE, {}); filesV++; if (typeof
 /* códigos que já têm versão do YouTube conhecida (aprendida aqui ou compartilhada): tocam mesmo sem chave */
 function ytKnownCodes() { const set = new Set(Object.keys(SHARED)); for (const [c, h] of Object.entries(YTC)) if (h && h.ids && h.ids.length) set.add(c); return [...set].join(','); }
 function sharedFor(code) { const v = SHARED[code]; if (!v) return null; const ids = String(v).split(',').filter(id => /^[\w-]{11}$/.test(id) && !BAD.yt[id]); return ids.length ? ids : null; }
+/* Colheita: uma busca no YouTube traz até 50 vídeos (pela mesma cota de 15); cada vídeo que for a versão karaokê
+   de outra música do mesmo artista no catálogo já fica guardado — uma busca resolve várias músicas */
+const nrm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function needsYt(code) { const f = FILES.get(code); if (f && f.kind !== 'rps' && !BAD.local[code]) return false; const h = YTC[code]; if (h && h.ids && h.ids.length) return false; return !sharedFor(code) && CAT.has(code); }
+let ART_IDX = null, ART_SIG = 0;
+function artistSongs(artist) {
+  if (!ART_IDX || ART_SIG !== CAT.size) { ART_IDX = new Map(); ART_SIG = CAT.size; for (const s of CAT.values()) { const k = nrm(s.artist); if (!k) continue; const l = ART_IDX.get(k) || []; l.push(s); ART_IDX.set(k, l); } }
+  return ART_IDX.get(nrm(artist)) || [];
+}
+function harvest(items, songs, skipCode) {
+  const cands = songs.map(s => ({ s, t: nrm(s.title) })).filter(x => x.t.length >= 3).sort((a, b) => b.t.length - a.t.length); // título mais longo primeiro: "Chão de Giz" antes de "Giz"
+  let n = 0; const codes = [];
+  for (const it of items || []) {
+    if (!it || BAD.yt[it.id]) continue;
+    const vt = ' ' + nrm(it.title) + ' '; if (!/karaok|videok|playback/.test(vt)) continue;
+    const m = cands.find(x => vt.includes(' ' + x.t + ' ')); if (!m) continue;
+    const aw = nrm(m.s.artist).split(' ').filter(w => w.length > 2), all = vt + ' ' + nrm(it.channel);
+    if (aw.length && !aw.some(w => all.includes(w))) continue; // o artista tem que aparecer no título ou no canal
+    for (const x of cands) if (x.t === m.t && x.s.code !== skipCode && needsYt(x.s.code)) {
+      YTC[x.s.code] = { ids: [{ id: it.id, title: String(it.title).slice(0, 140), channel: String(it.channel || '').slice(0, 80) }], at: Date.now(), h: 1 }; n++; codes.push(x.s.code); }
+  }
+  if (n) { saveYtc(); filesV++; log(`YouTube: colheita guardou mais ${n} música${n > 1 ? 's' : ''} (${codes.slice(0, 8).join(', ')}${n > 8 ? '…' : ''})`); }
+  return n;
+}
+async function harvestArtist(artist) {
+  const r = await ytSearch(`${artist} karaoke`, 50);
+  if (!r.ok) return { ok: false, n: 0, error: r.msg };
+  return { ok: true, n: harvest(r.items, artistSongs(artist)) };
+}
 async function ytForCode(code) {
   const hit = YTC[code];
   if (!(hit && hit.ids && hit.ids.length)) { const sh = sharedFor(code); if (sh) { const s0 = CAT.get(code); return { ids: sh.map(id => ({ id, title: s0 ? s0.title : '' })), shared: true }; } }
   if (hit && hit.ids) { const ok = hit.ids.filter(x => !BAD.yt[x.id]); if (ok.length !== hit.ids.length) { hit.ids = ok; saveYtc(); } }
   if (hit && hit.ids && hit.ids.length) return hit;
   const s = CAT.get(code); if (!s) return { error: `Código ${code} não encontrado` };
-  const r = await ytSearch(`${s.title} ${s.artist}`.trim());
+  // artista com várias músicas sem versão: primeiro uma busca pelo artista (50 vídeos), que resolve esta e várias outras dele de uma vez
+  const ak = nrm(s.artist), missing = ak ? artistSongs(s.artist).filter(x => needsYt(x.code)).length : 0;
+  if (missing >= 4 && !(LEARN.artDone || []).includes(ak)) {
+    LEARN.artDone = [...(LEARN.artDone || []), ak].slice(-3000); saveLearn();
+    const h = await harvestArtist(s.artist);
+    if (!h.ok && /quota|cota/i.test(h.error || '')) return { error: h.error };
+    if (YTC[code]?.ids?.length) { log(`YouTube: ${code} · ${s.title} veio na busca do artista (+${h.n - 1} do mesmo artista)`); return YTC[code]; }
+  }
+  const r = await ytSearch(`${s.title} ${s.artist}`.trim(), 50);
   if (!r.ok) return { error: r.msg };
+  const bonus = harvest(r.items, artistSongs(s.artist), code);
   const norm = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const words = norm(s.title).split(/\W+/).filter(w => w.length > 2);
   const aw = norm(s.artist || '').split(/\W+/).filter(w => w.length > 2 && !/^(and|the|banda|grupo|feat)$/.test(w));
@@ -512,10 +550,10 @@ async function ytForCode(code) {
     const artistHit = aw.length ? aw.filter(w => all.includes(w)).length / aw.length : 0;
     const exact = tWords.join(' ').includes(tw.join(' ')) ? 2 : 0;
     return (/karaok|videok|playback|instrumental/.test(t) ? 10 : 0) + words.filter(w => t.includes(w)).length + exact + artistHit * 6; };
-  const ids = r.items.filter(it => !BAD.yt[it.id]).map((it, i) => ({ it, sc: score(it) - i * 0.01 })).sort((a, b) => b.sc - a.sc).slice(0, 5).map(x => ({ id: x.it.id, title: x.it.title, channel: x.it.channel }));
+  const ids = r.items.slice(0, 15).filter(it => !BAD.yt[it.id]).map((it, i) => ({ it, sc: score(it) - i * 0.01 })).sort((a, b) => b.sc - a.sc).slice(0, 5).map(x => ({ id: x.it.id, title: x.it.title, channel: x.it.channel }));
   if (!ids.length) { YTC[code] = { ids: [], at: Date.now(), none: true }; saveYtc(); return { error: `Não achei versão karaokê no YouTube para ${code} · ${s.title}` }; }
   YTC[code] = { ids, at: Date.now() }; saveYtc();
-  log(`YouTube: ${code} · ${s.title} → ${ids[0].id} (${ids[0].title})`);
+  log(`YouTube: ${code} · ${s.title} → ${ids[0].id} (${ids[0].title})${bonus ? ` · +${bonus} do mesmo artista` : ''}`);
   return YTC[code];
 }
 /* Cantores: lista guardada em karaoke-cantores.json (nome, tom preferido, quantas vezes cantou, quando foi a última) */
@@ -638,16 +676,21 @@ async function reserveYt(body) {
   let title = String(body.title || ''), channel = String(body.channel || '');
   if (!title) { try { const j = await getJSON(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}`); title = j.title || ''; channel = j.author_name || ''; } catch { title = 'Vídeo do YouTube'; } }
   const it = { id: uid(), type: 'yt', yt: id, title: title.slice(0, 140), artist: channel.slice(0, 80), by: String(body.by || '').slice(0, 24), owner: String(body.cid || '').slice(0, 64) };
+  const sc = body.code && CAT.get(String(body.code)); // link colado para uma música do catálogo: fica guardado para ela (toca direto da próxima vez, para todos)
+  if (sc) { Object.assign(it, { code: sc.code, title: sc.title, artist: sc.artist }); delete BAD.yt[id];
+    YTC[sc.code] = { ids: [{ id, title: title.slice(0, 140), channel: channel.slice(0, 80) }, ...((YTC[sc.code]?.ids) || []).filter(x => x.id !== id)].slice(0, 5), at: Date.now(), manual: 1 }; saveYtc(); filesV++;
+    log(`YouTube: link colado para ${sc.code} · ${sc.title} → ${id}`); }
   enqueue(it); maybeStart(); broadcastState();
   if (it.by) toastAll(`${it.by} reservou ${label(it)}`, 'ok');
   return { ok: true, msg: `Reservada: ${label(it)}`, pos: posOf(it), id: it.id };
 }
 const decodeHtml = s => String(s || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-async function ytSearch(q) {
+async function ytSearch(q, max = 15) {
+  if (process.env.KARAOKE_YT_MOCK) { countSearch(); try { const m = JSON.parse(fs.readFileSync(process.env.KARAOKE_YT_MOCK, 'utf8')); const k = Object.keys(m).find(k => q.toLowerCase().includes(k)); return { ok: true, items: (m[k] || []).slice(0, max) }; } catch (e) { return { ok: false, msg: e.message }; } } // só para testes
   if (!CFG.youtubeApiKey) return { ok: false, nokey: true, msg: 'Busca no YouTube precisa da chave da API (Configurações na TV). Você ainda pode colar um link.' };
   const query = /karaok|videok/i.test(q) ? q : `${q} karaoke`;
   countSearch();
-  const u = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=15&safeSearch=none&regionCode=BR&relevanceLanguage=pt&q=${encodeURIComponent(query)}&key=${encodeURIComponent(CFG.youtubeApiKey)}`;
+  const u = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=${Math.max(1, Math.min(50, max))}&safeSearch=none&regionCode=BR&relevanceLanguage=pt&q=${encodeURIComponent(query)}&key=${encodeURIComponent(CFG.youtubeApiKey)}`;
   try {
     const j = await getJSON(u);
     return { ok: true, items: (j.items || []).filter(i => i.id?.videoId).map(i => ({ id: i.id.videoId, title: decodeHtml(i.snippet.title), channel: decodeHtml(i.snippet.channelTitle), thumb: i.snippet.thumbnails?.medium?.url || i.snippet.thumbnails?.default?.url || '' })) };
@@ -729,6 +772,26 @@ function learnQueue() {
   const rest = [...CAT.keys()].filter(c => !fav.has(c) && need(c)).sort((a, b) => b.localeCompare(a)); // favoritos primeiro, depois as mais novas
   return [...fav, ...rest];
 }
+/* Ordem do aprendizado por artista: primeiro os nacionais, depois os internacionais; em cada grupo pela época
+   (anos 80, 90, 2000, 2010, mais recentes, depois os mais antigos) e, dentro da época, os mais populares
+   (quantas músicas o artista tem no catálogo, quantas vezes foram cantadas e favoritadas) */
+const NACIONAL = new Set(['Sertanejo', 'Pagode e Samba', 'Forró e Piseiro', 'Axé', 'MPB', 'Rock Nacional', 'Pop Nacional', 'Românticas e Bregas', 'Jovem Guarda e Anos 60', 'Gospel', 'Funk e Rap', 'Infantil']);
+const ERA_ORD = { 1980: 0, 1990: 1, 2000: 2, 2010: 3, 2020: 4, 1970: 5, 1960: 6, 1950: 7 };
+function learnArtists(list) {
+  const miss = new Map(); for (const c of list) { const a = nrm(CAT.get(c)?.artist); if (a) miss.set(a, (miss.get(a) || 0) + 1); }
+  const plays = STATS.plays || {}, favs = {}; for (const r of Object.values(FAV)) for (const it of r.items || []) if (it.code) favs[it.code] = (favs[it.code] || 0) + 1;
+  const out = [];
+  for (const [a] of miss) {
+    const songs = artistSongs(a); if (!songs.length) continue;
+    const r0 = ritmoOf(songs[0].artist), rl = (Array.isArray(r0) ? r0 : r0 ? [r0] : []), rit = rl[0] || '', nat = rl.some(x => NACIONAL.has(x)) ? 0 : rl.some(x => x !== 'Outros') ? 1 : 2;
+    const ys = songs.map(x => +ANOS[x.code] || 0).filter(y => y > 1900).sort((x, y) => x - y), y = ys.length ? ys[Math.floor(ys.length / 2)] : 0;
+    const era = y ? (ERA_ORD[y < 1960 ? 1950 : Math.floor(y / 10) * 10] ?? 4) : 8;
+    let pop = songs.length; for (const x of songs) pop += (plays[x.code] || 0) * 5 + (favs[x.code] || 0) * 10;
+    if (rl.includes('Infantil')) pop *= 0.3; // infantil fica por último dentro da época
+    out.push({ a, nat, era, pop });
+  }
+  return out.sort((x, y) => x.nat - y.nat || x.era - y.era || y.pop - x.pop).map(x => x.a);
+}
 async function learn(manual) {
   if (LEARN.running) return { ok: false, msg: 'Já está aprendendo' };
   if (!CFG.youtubeApiKey) return { ok: false, msg: 'Configure a chave do YouTube primeiro' };
@@ -743,8 +806,22 @@ async function learn(manual) {
   if (max <= 0) { LEARN = { ...LEARN, lastRun: Date.now(), lastDay: today(), msg: `Sem sobra de cota hoje (${usedToday()} buscas usadas; reserva de ${CFG.learnReserve}) — tenta de novo amanhã` }; saveLearn(); return { ok: true, msg: LEARN.msg }; }
   LEARN.running = true; let tried = 0, ok = 0, stop = '';
   const list = learnQueue(); log(`Aprender: ${list.length} músicas sem vídeo e sem versão guardada; buscando até ${max}.`);
-  for (const code of list) {
+  // artistas com várias músicas faltando: uma busca pelo artista (50 vídeos) resolve várias de uma vez
+  const arts = learnArtists(list);
+  const doneArt = new Set(LEARN.artDone || []), artMax = max;
+  for (const a of arts) {
+    if (tried >= artMax) break; if (doneArt.has(a)) continue;
+    const songs = artistSongs(a), miss = songs.filter(x => needsYt(x.code)); doneArt.add(a);
+    if (!miss.length) continue;
+    if (miss.length === 1) { const y = await ytForCode(miss[0].code); tried++; if (y.ids && y.ids.length) ok++; else if (/quota|cota/i.test(y.error || '')) { quotaExhausted(); stop = 'cota do dia acabou'; break; } continue; } // só uma faltando: busca a música direto
+    const name = songs[0]?.artist || a, r = await harvestArtist(name); tried++;
+    if (r.ok) ok += r.n; else if (/quota|cota/i.test(r.error || '')) { quotaExhausted(); stop = 'cota do dia acabou'; break; } else if (/API key|chave|forbidden|HTTP 4/i.test(r.error || '')) { stop = r.error; break; }
+    await new Promise(r2 => setTimeout(r2, 250));
+  }
+  LEARN.artDone = [...doneArt].slice(-3000);
+  if (!stop) for (const code of list) {
     if (tried >= max) break;
+    if (!needsYt(code)) continue; // já veio na colheita
     const y = await ytForCode(code); tried++;
     if (y.ids && y.ids.length) ok++;
     else if (/quota|cota/i.test(y.error || '')) { quotaExhausted(); stop = 'cota do dia acabou'; break; }
@@ -752,7 +829,7 @@ async function learn(manual) {
     await new Promise(r => setTimeout(r, 250));
   }
   LEARN = { ...LEARN, running: false, lastDay: today(), lastRun: Date.now(), learned: ok, tried, left: Math.max(0, list.length - ok),
-    msg: `Aprendeu ${ok} de ${tried}${stop ? ' (' + stop + ')' : ''} · faltam ${Math.max(0, list.length - ok).toLocaleString('pt-BR')}` };
+    msg: `Aprendeu ${ok} músicas com ${tried} buscas${stop ? ' (' + stop + ')' : ''} · faltam ${Math.max(0, list.length - ok).toLocaleString('pt-BR')}` };
   saveLearn(); log('Aprender: ' + LEARN.msg);
   if (ok) { filesV++; broadcastState(); }
   if (ok && CFG.githubToken) await shareYoutube();
@@ -1133,6 +1210,31 @@ const server = http.createServer(async (req, res) => {
         S.queue.splice(i, 1); broadcastState(); return json(res, { ok: true, msg: `Removida: ${label(q)}` });
       }
       if (p === '/api/reserve-yt') return json(res, await reserveYt(b));
+      if (p === '/api/prepare') { // preparar festa: uma busca por artista, guarda as versões karaokê das músicas dele
+        if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403);
+        if (!CFG.youtubeApiKey) return json(res, { ok: false, msg: 'Falta a chave do YouTube nas configurações' });
+        const left = Math.max(0, (+CFG.quotaPerDay || 100) - usedToday()), keep = Math.min(10, left);
+        const wanted = [...new Set((Array.isArray(b.artists) ? b.artists : String(b.artists || '').split(/[,;\n]+/)).map(x => String(x).trim()).filter(Boolean))].slice(0, 40);
+        if (!wanted.length) return json(res, { ok: false, msg: 'Digite pelo menos um artista' });
+        if (left - keep <= 0) return json(res, { ok: false, msg: `As buscas de hoje acabaram (${left} sobrando, guardadas para tocar). Amanhã a cota renova.` });
+        if (!ART_IDX || ART_SIG !== CAT.size) artistSongs('');
+        const out = []; let used = 0;
+        for (const w of wanted) {
+          const k = nrm(w); let key = ART_IDX.has(k) ? k : '';
+          if (!key) { let best = 0; for (const [ak, l] of ART_IDX) if (ak.includes(k) && l.length > best) { best = l.length; key = ak; } }
+          if (!key) { out.push({ artist: w, msg: 'não está no catálogo' }); continue; }
+          const songs = ART_IDX.get(key), name = songs[0].artist, missing = songs.filter(x => needsYt(x.code)).length;
+          if (!missing) { out.push({ artist: name, n: 0, msg: 'já está tudo pronto' }); continue; }
+          if (used >= left - keep) { out.push({ artist: name, msg: 'ficou para amanhã (cota)' }); continue; }
+          if ((LEARN.artDone || []).includes(key) && !b.force) { out.push({ artist: name, n: 0, missing, msg: `já buscado antes; faltam ${missing} (essas tocam com busca na hora)` }); continue; }
+          LEARN.artDone = [...(LEARN.artDone || []), key].slice(-3000); saveLearn();
+          const r = await harvestArtist(name); used++;
+          if (!r.ok) { if (/quota|cota/i.test(r.error || '')) quotaExhausted(); out.push({ artist: name, msg: r.error || 'erro' }); if (/quota|cota/i.test(r.error || '')) break; continue; }
+          out.push({ artist: name, n: r.n, missing, msg: r.n ? `${r.n} de ${missing} prontas` : `nenhuma nova (faltam ${missing})` });
+        }
+        if (out.some(x => x.n)) { broadcastState(); if (CFG.githubToken) shareYoutube().catch(() => {}); }
+        return json(res, { ok: true, used, left: Math.max(0, (+CFG.quotaPerDay || 100) - usedToday()), out });
+      }
       if (p === '/api/cmd' && b.cmd === 'dislike') return json(res, await dislike());
       if (p === '/api/cmd' && b.cmd === 'versions') return json(res, await versionsFor());
       if (p === '/api/cmd' && b.cmd === 'swap') return json(res, swapVersion(b.arg?.cur, b.arg?.yt, b.arg));

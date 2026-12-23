@@ -216,6 +216,7 @@ nav .live.hidden{display:none}
 .mcDirs{display:flex;flex-direction:column;gap:6px}.mcDir{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03)}.mcDir>div{flex:1;min-width:0}.mcDir b{display:block;font-size:13px;word-break:break-all}.mcDir small{color:var(--muted);font-size:12px}
 .mcRow{display:flex;gap:6px}.mcRow input{flex:1;min-width:0}.mcNet{border:1px solid var(--line);border-radius:12px;padding:8px 10px}.mcNet summary{cursor:pointer;font-weight:700;font-size:14px}.mcNet[open]{display:flex;flex-direction:column;gap:8px}
 #mcUpdSt,#mcNsSt,#mcRescanSt{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.yhSteps{font-size:13px;color:var(--muted);margin:8px 0}#prepArt{width:100%;box-sizing:border-box;resize:vertical;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink)}.prepSug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.prepRow{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;font-size:13px}.prepRow span{color:var(--muted);text-align:right}
 .cfgSep small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
 #mcYt,#mcGh{font-family:ui-monospace,Consolas,monospace!important;font-size:13px!important}
 .cfgForm input:not([type=checkbox]),.cfgForm select{width:100%;font:inherit;font-size:16px;letter-spacing:0;text-align:left;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none}
@@ -353,6 +354,23 @@ nav .live.hidden{display:none}
   <div id="pvBox" style="aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden"></div>
   <div class="row"><button class="btn sec" id="pvClose">Fechar</button><button class="btn" id="pvRes">Reservar</button></div>
 </div></div>
+<div class="modal hidden" id="ytHelp"><div class="card">
+  <h3>🔎 Achar no YouTube</h3><p id="yhP"></p>
+  <a class="btn" id="yhOpen" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">1 · Abrir a busca no YouTube</a>
+  <p class="yhSteps">No YouTube, toque num vídeo de <b>karaokê</b> → <b>Compartilhar</b> → <b>Copiar link</b>. Depois volte aqui.</p>
+  <label>2 · Cole o link aqui <small>o teclado mostra o link copiado: é só tocar nele</small><input id="yhLink" type="url" inputmode="url" style="letter-spacing:0;font-size:16px;text-align:left" placeholder="https://youtu.be/…" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+  <p class="yhSteps" style="margin-top:6px">O link fica guardado: da próxima vez essa música toca direto, para todo mundo.</p>
+  <div class="row"><button class="btn sec" id="yhCancel">Cancelar</button><button class="btn" id="yhGo">Reservar</button></div>
+</div></div>
+<div class="modal hidden" id="prepModal"><div class="card" style="width:min(440px,100%);max-height:88vh;display:flex;flex-direction:column">
+  <h3>🎉 Preparar a festa</h3>
+  <p>Escreva os artistas que vão cantar (um por linha ou separados por vírgula). Para cada artista o karaokê faz <b>uma</b> busca no YouTube e já guarda as versões karaokê das músicas dele que não estão na pasta. No dia da festa elas tocam direto, sem gastar busca.</p>
+  <textarea id="prepArt" rows="4" placeholder="Legião Urbana&#10;Marília Mendonça, Zezé Di Camargo&#10;Tim Maia"></textarea>
+  <div class="prepSug" id="prepSug"></div>
+  <small id="prepInfo" style="color:var(--muted);margin:6px 0"></small>
+  <ul id="prepRes" style="list-style:none;overflow:auto;display:flex;flex-direction:column;gap:4px;min-height:0;margin:0 0 8px;padding:0"></ul>
+  <div class="row"><button class="btn sec" id="prepClose">Fechar</button><button class="btn" id="prepGo">Preparar</button></div>
+</div></div>
 <div class="modal hidden" id="versModal"><div class="card" style="width:min(420px,100%);max-height:86vh;display:flex;flex-direction:column">
   <h3>🔁 Trocar a versão</h3><p id="versP">Procurando outras versões…</p>
   <ul id="versList" style="list-style:none;overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:0"></ul>
@@ -362,6 +380,7 @@ nav .live.hidden{display:none}
   <h3>Karaokê</h3>
   <button class="mItem" id="mFull"><span>⛶</span><div><b id="mFullT">Tela cheia</b><small>Esconde as barras do navegador</small></div></button>
   <button class="mItem" id="mTvClose"><span>📺</span><div><b>Fechar janela da TV</b><small>Fecha o que ficou aberto na tela (festa, busca, configurações…)</small></div></button>
+  <button class="mItem" id="mPrep"><span>🎉</span><div><b>Preparar a festa</b><small>Deixa prontas as músicas dos artistas da festa</small></div></button>
   <button class="mItem" id="mCfg"><span>⚙️</span><div><b>Configurações</b><small>Nome da festa, intervalo, tela, senha…</small></div></button>
   <button class="mItem" id="mInst"><span>📲</span><div><b>Instalar como app</b><small>Ícone na tela inicial, abre em tela cheia</small></div></button>
   <a class="mItem" href="/ajuda#celular" target="_blank" rel="noopener"><span>❓</span><div><b>Ajuda</b><small>Como usar o karaokê</small></div></a>
@@ -594,7 +613,8 @@ const DICON = {1950:'🎞️', 1960:'📻', 1970:'🕺', 1980:'📼', 1990:'💿
 const xLbl = () => X.g >= 0 ? GEN[X.g] : DLBL(X.d);
 const xIn = s => X.g >= 0 ? gl(s.ai).includes(X.g) : decOf(s) === X.d && (X.g2 == null || gl(s.ai).includes(X.g2));
 const gl = ai => { const v = AG[ai]; return Array.isArray(v) ? v : [v ?? 0]; }; // ritmos do artista (pode ser mais de um)
-const playable = c => localOk(c) || viaYt(c) || YTSET.has(c);
+const needManual = c => !localOk(c) && !YTSET.has(c) && CAT.has(c) && !!ST?.ytAuto && !ST?.ytFallback; // sem cota hoje: dá para achar o link à mão
+const playable = c => localOk(c) || viaYt(c) || YTSET.has(c) || needManual(c);
 function xSongs(filter){ const out = []; for (const s of CAT.values()) if (filter(s) && (!xAvail || playable(s.code))) out.push(s); return out; }
 function songLi(s, extra){ const [bc, lbl] = badge(s.code);
   return `<li class="wst" data-c="${s.code}"><span class="c">${s.code}</span><div style="min-width:0"><div class="t">${esc(s.title)}</div><div class="a">${esc(s.artist)}${extra ? ' · ' + extra : ''}</div>${pvHTML(s.code, '')}</div><span class="b ${bc}">${lbl}</span>${starHTML(s.code)}</li>`; }
@@ -651,7 +671,7 @@ $('#xPath').addEventListener('click', e => { const b = e.target.closest('[data-x
 $('#xList').addEventListener('click', async e => { if (e.target.closest('.star,.pv')) return;
   const a = e.target.closest('[data-xa]'); if (a) { vib(); X = {...X, mode:'songs', ai:+a.dataset.xa, title:a.querySelector('.t').textContent}; xRender(); window.scrollTo({top:0}); return; }
   const li = e.target.closest('li[data-c]'); if (!li) return; vib(); if (!singerOk()) return;
-  if (viaYt(full(li.dataset.c))) toast('Procurando a versão karaokê no YouTube…'); const r = await api('/api/reserve', {code:li.dataset.c, by:by(), cid:CID}); if (r.ok) addMine(r.id); toast(r.ok ? okMsg(r) : r.msg, r.ok ? 'ok' : 'err'); });
+  await reserveCode(li.dataset.c); });
 $('#xq').addEventListener('input', () => { clearTimeout(xqT); xqT = setTimeout(xRender, 200); }); let xqT = 0;
 $('#xAvail').addEventListener('click', e => { xAvail = !xAvail; e.target.classList.toggle('on', xAvail); e.target.textContent = xAvail ? 'Só as que tocam' : 'Catálogo inteiro'; xRender(); });
 
@@ -699,6 +719,7 @@ const localOk = code => ['video', 'other'].includes(KIND.get(code));
 function badge(code){
   if (localOk(code)) return ['bl', '▶ Na pasta'];
   if (viaYt(code)) return ['by2', YTSET.has(code) ? 'YouTube' : 'YouTube ✦'];
+  if (needManual(code)) return ['by2', '🔎 YouTube'];
   if (KIND.get(code) === 'rps') return ['bn', 'só .rps'];
   return ['bn', 'sem vídeo'];
 }
@@ -731,7 +752,7 @@ $('#rndBtn').addEventListener('click', async () => { vib(); if (!singerOk()) ret
 $('#onlyAvail').addEventListener('click', e => { onlyAvail = !onlyAvail; e.target.classList.toggle('on', onlyAvail); e.target.textContent = onlyAvail ? 'Só as que tocam' : 'Catálogo inteiro'; doSearch(); });
 $('#sList').addEventListener('click', async e => { const li = e.target.closest('li[data-c]'); if (!li) return; vib();
   if (!singerOk()) return;
-  if (viaYt(full(li.dataset.c))) toast('Procurando a versão karaokê no YouTube…'); const r = await api('/api/reserve', {code:li.dataset.c, by:by(), cid:CID}); if (r.ok) addMine(r.id); toast(r.ok ? okMsg(r) : r.msg, r.ok ? 'ok' : 'err'); });
+  await reserveCode(li.dataset.c); });
 $('#toYt').addEventListener('click', () => { $('#yq').value = $('#q').value.trim(); go('yt'); ytSearch(); });
 
 /* YouTube */
@@ -1036,6 +1057,56 @@ $('#mcRescan').addEventListener('click', async () => { vib(); $('#mcRescanSt').t
   const r = await admFetch('/api/rescan', {}).catch(() => null); const c2 = await admFetch('/api/config').catch(() => null); if (c2?.dirs) { MC.dirs = c2.dirs; mcRenderDirs(); }
   $('#mcRescanSt').textContent = r?.ok ? `Pronto: ${(r.counts?.video || 0).toLocaleString('pt-BR')} vídeos encontrados` : (r?.msg || 'Não deu para ler agora'); });
 $('#mTvClose').addEventListener('click', async () => { vib(); $('#menuModal').classList.add('hidden'); const r = await cmd('tvClose'); if (r?.ok !== false) toast('Janela da TV fechada', 'ok'); });
+async function reserveCode(code){
+  if (needManual(code)) { openYtHelp(code); return; }
+  if (viaYt(code)) toast('Procurando a versão karaokê no YouTube…');
+  const r = await api('/api/reserve', {code, by:by(), cid:CID}); if (r.ok) addMine(r.id);
+  if (!r.ok && /cota|quota|buscas/i.test(r.msg || '') && CAT.has(code) && ST?.ytAuto) { openYtHelp(code); return; }
+  toast(r.ok ? okMsg(r) : r.msg, r.ok ? 'ok' : 'err');
+}
+let YH = '';
+function openYtHelp(code){
+  const s0 = CAT.get(code); if (!s0) return; YH = code;
+  $('#yhP').innerHTML = `<b>${esc(s0.title)}</b> — ${esc(s0.artist)}<br>${ST?.ytFallback ? 'Ainda não tem versão guardada.' : 'As buscas automáticas do YouTube de hoje acabaram, mas dá para achar em poucos toques:'}`;
+  $('#yhOpen').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(`${s0.title} ${s0.artist} karaoke`);
+  $('#yhLink').value = ''; $('#ytHelp').classList.remove('hidden');
+}
+async function yhReserve(){
+  const u = $('#yhLink').value.trim(); if (!u) { $('#yhLink').focus(); return; }
+  if (!/youtu\.?be|^[\w-]{11}$/.test(u)) { toast('Isso não parece um link do YouTube', 'err'); return; }
+  const r = await api('/api/reserve-yt', {url:u, code:YH, by:by(), cid:CID}); if (r.ok) { addMine(r.id); $('#ytHelp').classList.add('hidden'); YTSET.add(YH); doSearch(); }
+  toast(r.ok ? okMsg(r) : r.msg, r.ok ? 'ok' : 'err');
+}
+$('#yhGo').addEventListener('click', () => { vib(); yhReserve(); });
+$('#yhCancel').addEventListener('click', () => $('#ytHelp').classList.add('hidden'));
+$('#yhOpen').addEventListener('click', () => { setTimeout(() => $('#yhLink').focus(), 400); });
+$('#yhLink').addEventListener('paste', () => setTimeout(() => { if (/youtu/.test($('#yhLink').value)) yhReserve(); }, 50)); // colou o link: já reserva
+document.addEventListener('visibilitychange', async () => { // voltou do YouTube: deixa a caixa pronta (e tenta ler o link copiado)
+  if (document.hidden || $('#ytHelp').classList.contains('hidden')) return;
+  $('#yhLink').focus();
+  try { const t = await navigator.clipboard.readText(); if (/youtu/.test(t) && !$('#yhLink').value) $('#yhLink').value = t.trim(); } catch {}
+});
+/* preparar a festa */
+$('#mPrep').addEventListener('click', () => { vib(); $('#menuModal').classList.add('hidden'); $('#prepRes').innerHTML = '';
+  $('#prepInfo').textContent = ST?.ytAuto ? `Buscas do YouTube sobrando hoje: ${ST.ytLeft ?? '?'} (cada artista usa 1; guardo 10 para a festa)` : 'Precisa da chave do YouTube nas configurações.';
+  const top = new Map(); for (const it of [...(ST?.queue || []), ...(ST?.history || [])]) { const a = CAT.get(it.code)?.artist; if (a) top.set(a, (top.get(a) || 0) + 1); }
+  $('#prepSug').innerHTML = [...top].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([a]) => `<button type="button" class="chip" data-a="${esc(a)}">+ ${esc(a)}</button>`).join('');
+  $('#prepModal').classList.remove('hidden'); });
+$('#prepSug').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const t = $('#prepArt'); t.value = (t.value.trim() ? t.value.trim() + '\n' : '') + b.dataset.a; b.remove(); });
+$('#prepClose').addEventListener('click', () => $('#prepModal').classList.add('hidden'));
+$('#prepGo').addEventListener('click', async () => {
+  const arts = $('#prepArt').value; if (!arts.trim()) { $('#prepArt').focus(); return; } vib();
+  const b = $('#prepGo'); b.disabled = true; b.textContent = 'Preparando…'; $('#prepRes').innerHTML = '<li class="empty">Buscando no YouTube, um artista por vez…</li>';
+  try {
+    const r = await admFetch('/api/prepare', {artists: arts, token: TOKEN});
+    if (!r.ok) { $('#prepRes').innerHTML = `<li class="empty">${esc(r.msg || 'Não deu para preparar')}</li>`; return; }
+    const tot = r.out.reduce((a, x) => a + (x.n || 0), 0);
+    $('#prepRes').innerHTML = r.out.map(x => `<li class="prepRow"><b>${esc(x.artist)}</b><span>${esc(x.msg)}</span></li>`).join('');
+    $('#prepInfo').textContent = `Pronto: ${tot} música${tot === 1 ? '' : 's'} nova${tot === 1 ? '' : 's'} com ${r.used} busca${r.used === 1 ? '' : 's'} · sobram ${r.left} hoje`;
+    if (tot) loadFiles();
+  } catch { $('#prepRes').innerHTML = '<li class="empty">Não consegui falar com o karaokê.</li>'; }
+  finally { b.disabled = false; b.textContent = 'Preparar'; }
+});
 $('#mCfg').addEventListener('click', () => { vib(); openCfg(); });
 $('#mcRemBtn').addEventListener('click', async () => { vib(); $('#mcRemSt').textContent = 'Procurando o computador da casa…';
   const r = await admFetch('/api/remote-scan', {remoteServer: $('#mcRemote').value.trim()}).catch(() => null);
