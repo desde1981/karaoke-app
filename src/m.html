@@ -395,7 +395,7 @@ nav .live.hidden{display:none}
   <ul id="prepList" class="prepList"></ul>
   <small id="prepInfo" style="color:var(--muted);margin:6px 0"></small>
   <ul id="prepRes" style="list-style:none;overflow:auto;display:flex;flex-direction:column;gap:4px;min-height:0;margin:0 0 8px;padding:0"></ul>
-  <div class="row"><button class="btn sec" id="prepClose">Fechar</button><button class="btn" id="prepGo">Preparar</button></div>
+  <div class="row"><button class="btn sec" id="prepClose">Fechar</button><button class="btn sec hidden" id="prepStop">⏹ Parar</button><button class="btn" id="prepGo">Preparar</button></div>
 </div></div>
 <div class="modal hidden" id="versModal"><div class="card" style="width:min(420px,100%);max-height:86vh;display:flex;flex-direction:column">
   <h3>🔁 Trocar a versão</h3><p id="versP">Procurando outras versões…</p>
@@ -458,6 +458,7 @@ nav .live.hidden{display:none}
     <label class="chk"><input type="checkbox" id="mcYtFb"> Música sem vídeo na pasta: tocar a versão do YouTube</label>
     <label class="chk"><input type="checkbox" id="mcLearn"> Aprender sozinho: buscar músicas no YouTube todo dia</label>
     <div class="learnBox" id="mcLearnSt"></div>
+    <button type="button" class="btn sec" id="mcYtStop" style="width:100%">⏹ Parar busca do YouTube</button>
     <label>Horário do aprendizado do YouTube<input id="mcLearnTime" type="time"></label>
     <label>Token do GitHub <small>para compartilhar com todos as versões aprendidas aqui</small><input id="mcGh" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole o token aqui"></label>
     <button type="button" class="btn sec" id="mcShare" style="width:100%">☁️ Compartilhar agora no GitHub</button><small id="mcShareSt" style="display:block;color:var(--muted);font-size:12px;margin-top:4px"></small>
@@ -1154,7 +1155,7 @@ $('#mPrep').addEventListener('click', () => { vib(); $('#menuModal').classList.a
 $('#prepClose').addEventListener('click', () => $('#prepModal').classList.add('hidden'));
 $('#prepGo').addEventListener('click', async () => {
   if (!PSEL.size) { toast('Marque pelo menos um artista'); return; } vib();
-  const b = $('#prepGo'); b.disabled = true; b.textContent = 'Preparando…'; $('#prepRes').innerHTML = '<li class="empty">Buscando no YouTube, um artista por vez…</li>';
+  const b = $('#prepGo'); b.disabled = true; b.textContent = 'Preparando…'; $('#prepStop').classList.remove('hidden'); $('#prepRes').innerHTML = '<li class="empty">Buscando no YouTube, um artista por vez…</li>';
   try {
     const r = await admFetch('/api/prepare', {artists: [...PSEL], token: TOKEN});
     if (!r.ok) { $('#prepRes').innerHTML = `<li class="empty">${esc(r.msg || 'Não deu para preparar')}</li>`; return; }
@@ -1162,8 +1163,10 @@ $('#prepGo').addEventListener('click', async () => {
     $('#prepRes').innerHTML = `<li class="prepRow"><b>Pronto: ${tot} música${tot === 1 ? '' : 's'} nova${tot === 1 ? '' : 's'}</b><span>${r.used} busca${r.used === 1 ? '' : 's'} · sobram ${r.left}</span></li>` + r.out.map(x => `<li class="prepRow"><b>${esc(x.artist)}</b><span>${esc(x.msg)}</span></li>`).join('');
     PSEL = new Set(); if (tot) loadFiles(); prepLoad();
   } catch { $('#prepRes').innerHTML = '<li class="empty">Não consegui falar com o karaokê.</li>'; }
-  finally { b.disabled = false; prepInfo(); }
+  finally { b.disabled = false; $('#prepStop').classList.add('hidden'); prepInfo(); }
 });
+async function ytStop(){ vib(); const r = await admFetch('/api/yt-stop', {}).catch(() => null); toast(r?.msg || 'Não deu para parar', r?.ok ? 'ok' : 'err'); }
+$('#prepStop').addEventListener('click', ytStop); $('#mcYtStop').addEventListener('click', ytStop);
 $('#cfgTabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; vib();
   document.querySelectorAll('#cfgTabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.cfgPane').forEach(x => x.classList.toggle('on', x.dataset.p === b.dataset.t)); $('.cfgCard').scrollTop = 0; });

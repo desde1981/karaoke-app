@@ -195,7 +195,7 @@ body.playing #toast{top:calc(var(--u)*26)}
   <ul class="ptList" id="ptList"></ul>
   <div class="ptInfo" id="ptInfo"></div>
   <ul class="ptRes" id="ptRes"></ul>
-  <div class="ptBtns"><button class="btn sec" id="ptClose">Fechar</button><button class="btn" id="ptGo">Preparar</button></div>
+  <div class="ptBtns"><button class="btn sec" id="ptClose">Fechar</button><button class="btn sec hidden" id="ptStop">⏹ Parar</button><button class="btn" id="ptGo">Preparar</button></div>
 </div></div>
 <div class="scrOv hidden" id="scrOv"><div class="gCard glass">
   <div class="gIco">📺</div><h2 id="scrH">Encontrei o karaokê da casa</h2>
@@ -289,7 +289,7 @@ body.playing #toast{top:calc(var(--u)*26)}
         <label>Horário<input type="time" id="cfLearnTime" style="font:inherit;font-size:calc(var(--u)*1.8);color:var(--ink);color-scheme:dark;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:calc(var(--u)*.9);padding:calc(var(--u)*.9) calc(var(--u)*1.2)"></label>
         <p class="cfNote">A cota do YouTube zera às 04h (mar–nov) ou 05h (nov–mar) de Brasília. Escolha um horário em que o computador esteja ligado — por exemplo 03:00 num servidor ou 23:30 num PC.</p>
         <div class="row" style="grid-column:1/-1;flex-wrap:wrap"><span id="learnInfo" style="flex:1 1 100%;color:var(--muted)"></span>
-          <button class="btn sm" id="btnPrepTv">🎉 Preparar a festa</button><button class="btn sec sm" id="btnLearnNow">Aprender agora</button><button class="btn sec sm" id="btnLearnTask">Agendar no Windows às 23:30 (mesmo com o programa fechado)</button></div>
+          <button class="btn sm" id="btnPrepTv">🎉 Preparar a festa</button><button class="btn sec sm" id="btnLearnNow">Aprender agora</button><button class="btn sec sm" id="btnYtStop">⏹ Parar busca</button><button class="btn sec sm" id="btnLearnTask">Agendar no Windows às 23:30 (mesmo com o programa fechado)</button></div>
         <h3>Compartilhar com todos</h3>
         <div style="grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:calc(var(--u)*1);align-items:end">
           <label>Token do GitHub — só no computador do dono, para compartilhar com todos as versões do YouTube aprendidas aqui<input type="text" id="cfGh" spellcheck="false" autocomplete="off" placeholder="github_pat_… (deixe vazio nos outros computadores)" style="font:inherit;font-size:calc(var(--u)*1.5);color:var(--ink);padding:calc(var(--u)*.7) calc(var(--u)*1);border-radius:calc(var(--u)*.9);border:1px solid var(--line);background:rgba(0,0,0,.3);width:100%"></label>
@@ -755,7 +755,7 @@ $('#ptQ').addEventListener('input', () => { clearTimeout(ptT); ptT = setTimeout(
 $('#ptList').addEventListener('change', e => { const c = e.target.closest('[data-a]'); if (!c) return; if (c.checked) PTSEL.add(c.dataset.a); else PTSEL.delete(c.dataset.a); ptInfo(); });
 $('#ptGo').addEventListener('click', async () => {
   if (!PTSEL.size) { toast('Marque pelo menos um artista'); return; }
-  const b = $('#ptGo'); b.disabled = true; b.textContent = 'Preparando…'; $('#ptRes').innerHTML = '<li class="ptE">Buscando no YouTube, um artista por vez…</li>';
+  const b = $('#ptGo'); b.disabled = true; b.textContent = 'Preparando…'; $('#ptStop').classList.remove('hidden'); $('#ptRes').innerHTML = '<li class="ptE">Buscando no YouTube, um artista por vez…</li>';
   try {
     let r = await api('/api/prepare', {artists: [...PTSEL]});
     if (r?.auth && await askTvPin()) r = await api('/api/prepare', {artists: [...PTSEL]});
@@ -764,8 +764,9 @@ $('#ptGo').addEventListener('click', async () => {
     $('#ptRes').innerHTML = `<li><b>Pronto: ${tot} música${tot === 1 ? '' : 's'} nova${tot === 1 ? '' : 's'}</b> <span>${r.used} busca${r.used === 1 ? '' : 's'} · sobram ${r.left}</span></li>` + r.out.map(x => `<li><b>${esc(x.artist)}</b> <span>${esc(x.msg)}</span></li>`).join('');
     PTSEL = new Set(); ptLoad();
   } catch { $('#ptRes').innerHTML = '<li class="ptE">Não consegui falar com o karaokê.</li>'; }
-  finally { b.disabled = false; ptInfo(); }
+  finally { b.disabled = false; $('#ptStop').classList.add('hidden'); ptInfo(); }
 });
+$('#ptStop').addEventListener('click', ytStop);
 $('#cfNetBtn').addEventListener('click', async () => {
   const r = $('#cfNetRes'); r.textContent = 'Testando…';
   try { r.textContent = (await netDiag()).msg; } catch { r.textContent = 'Não consegui medir a rede.'; }
@@ -1280,6 +1281,8 @@ function renderLearn(L, bad){
   if (bad) $('#badInfo').textContent = bad.yt || bad.local ? `👎 Não gostei: ${bad.yt} versões do YouTube descartadas · ${bad.local} vídeos da pasta trocados pelo YouTube` : '👎 Nenhuma versão descartada (tecla X ou botão no celular durante a música)';
 }
 let learnPoll = null;
+async function ytStop(){ let r = await api('/api/yt-stop', {}).catch(() => null); if (r?.auth && await askTvPin()) r = await api('/api/yt-stop', {}).catch(() => null); toast(r?.msg || 'Não deu para parar', r?.ok ? 'ok' : 'err'); }
+$('#btnYtStop').onclick = ytStop;
 $('#btnLearnNow').onclick = async () => { const r = await api('/api/learn', {run:true}); toast(r.msg, r.ok ? 'ok' : 'err'); renderLearn(r.learn);
   clearInterval(learnPoll); learnPoll = setInterval(async () => { const x = await api('/api/learn', {}); renderLearn(x.learn); if (!x.learn.running) { clearInterval(learnPoll); toast(x.learn.msg, 'ok'); } }, 3000); };
 $('#btnLearnTask').onclick = async () => { const on = !$('#btnLearnTask').dataset.on; toast(on ? 'Criando a tarefa agendada…' : 'Removendo…'); const r = await api('/api/learn', {task:on}); toast(r.msg, r.ok ? 'ok' : 'err'); renderLearn(r.learn); };

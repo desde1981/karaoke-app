@@ -864,6 +864,7 @@ function quotaExhausted() { usedToday(); USAGE.n = Math.max(USAGE.n, +CFG.quotaP
 /* Aprender sozinho: usa a cota que sobrou do dia para já deixar guardada a versão do YouTube das músicas sem vídeo na pasta.
    Roda no horário escolhido (padrão 23:30) pelo programa aberto ou pela tarefa agendada do Windows; sempre deixa uma reserva de buscas para o uso normal. */
 const LEARN_TASK = 'Karaoke - aprender YouTube';
+let STOP_YT = false, PREP_BUSY = false; // botão Parar: interrompe o aprendizado e o Preparar a festa
 let LEARN = { running: false, lastDay: '', lastRun: 0, learned: 0, tried: 0, msg: '', ...readJSON(path.join(BASE, 'karaoke-aprender.json'), {}), running: false };
 const saveLearn = () => { try { const { running, ...r } = LEARN; fs.writeFileSync(path.join(BASE, 'karaoke-aprender.json'), JSON.stringify(r)); } catch {} };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -911,12 +912,13 @@ async function learn(manual) {
   const max = Math.min(nearReset ? (+CFG.quotaPerDay || 100) : Math.max(1, +CFG.learnMax || 90), free);
   if (nearReset) log(`Aprender: faltam ${Math.round(msReset / 60000)} min para a cota do YouTube renovar — usando todas as ${Math.max(0, free)} buscas que sobraram.`);
   if (max <= 0) { LEARN = { ...LEARN, lastRun: Date.now(), lastDay: today(), msg: `Sem sobra de cota hoje (${usedToday()} buscas usadas; reserva de ${CFG.learnReserve}) — tenta de novo amanhã` }; saveLearn(); return { ok: true, msg: LEARN.msg }; }
-  LEARN.running = true; let tried = 0, ok = 0, stop = '';
+  LEARN.running = true; STOP_YT = false; let tried = 0, ok = 0, stop = '';
   const list = learnQueue(); log(`Aprender: ${list.length} músicas sem vídeo e sem versão guardada; buscando até ${max}.`);
   // artistas com várias músicas faltando: uma busca pelo artista (50 vídeos) resolve várias de uma vez
   const arts = learnArtists(list);
   const doneArt = new Set(LEARN.artDone2 || []), artMax = max;
   for (const a of arts) {
+    if (STOP_YT) { stop = 'parado por você'; break; }
     if (tried >= artMax) break; if (doneArt.has(a)) continue;
     const songs = artistSongs(a), miss = songs.filter(x => needsYt(x.code)); doneArt.add(a);
     if (!miss.length) continue;
@@ -928,6 +930,7 @@ async function learn(manual) {
   }
   LEARN.artDone2 = [...doneArt].slice(-3000);
   if (!stop) for (const code of list) {
+    if (STOP_YT) { stop = 'parado por você'; break; }
     if (tried >= max) break;
     if (!needsYt(code)) continue; // já veio na colheita
     const y = await ytForCode(code); tried++;
@@ -943,7 +946,7 @@ async function learn(manual) {
   if (ok && CFG.githubToken) await shareYoutube();
   return { ok: true, msg: LEARN.msg };
 }
-function learnStatus() { return { ...LEARN, shared: Object.keys(SHARED).length, share: SHARE, canShare: !!CFG.githubToken, used: usedToday(), quota: +CFG.quotaPerDay || 100, time: CFG.learnTime, reserve: +CFG.learnReserve || 0, cached: Object.values(YTC).filter(h => h.ids && h.ids.length).length, ...ytKnownStats(), enabled: CFG.learn !== false, task: LEARN_TASK_ON }; }
+function learnStatus() { return { ...LEARN, busy: LEARN.running || PREP_BUSY, shared: Object.keys(SHARED).length, share: SHARE, canShare: !!CFG.githubToken, used: usedToday(), quota: +CFG.quotaPerDay || 100, time: CFG.learnTime, reserve: +CFG.learnReserve || 0, cached: Object.values(YTC).filter(h => h.ids && h.ids.length).length, ...ytKnownStats(), enabled: CFG.learn !== false, task: LEARN_TASK_ON }; }
 let LEARN_TASK_ON = null;
 const learnMinutes = () => { const m = /^(\d{1,2}):(\d{2})$/.exec(CFG.learnTime || ''); return m ? +m[1] * 60 + +m[2] : 3 * 60; };
 function psRun(script) {
@@ -1350,6 +1353,7 @@ const server = http.createServer(async (req, res) => {
         S.queue.splice(i, 1); broadcastState(); return json(res, { ok: true, msg: `Removida: ${label(q)}` });
       }
       if (p === '/api/reserve-yt') return json(res, await reserveYt(b));
+      if (p === '/api/yt-stop') { if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403); STOP_YT = true; ENSURE.length = 0; return json(res, { ok: true, msg: 'Parando as buscas…' }); }
       if (p === '/api/prepare') { // preparar festa: uma busca por artista, guarda as versões karaokê das músicas dele
         if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403);
         if (!CFG.youtubeApiKey) return json(res, { ok: false, msg: 'Falta a chave do YouTube nas configurações' });
@@ -1358,13 +1362,15 @@ const server = http.createServer(async (req, res) => {
         if (!wanted.length) return json(res, { ok: false, msg: 'Digite pelo menos um artista' });
         if (left - keep <= 0) return json(res, { ok: false, msg: `As buscas de hoje acabaram (${left} sobrando, guardadas para tocar). Amanhã a cota renova.` });
         if (!ART_IDX || ART_SIG !== CAT.size) artistSongs('');
-        const out = []; let used = 0;
+        const out = []; let used = 0; STOP_YT = false; PREP_BUSY = true;
+        try {
         for (const w of wanted) {
           const k = nrm(w); let key = ART_IDX.has(k) ? k : '';
           if (!key) { let best = 0; for (const [ak, l] of ART_IDX) if (ak.includes(k) && l.length > best) { best = l.length; key = ak; } }
           if (!key) { out.push({ artist: w, msg: 'não está no catálogo' }); continue; }
           const songs = ART_IDX.get(key), name = songs[0].artist, missing = songs.filter(x => needsYtAny(x.code)).length;
           if (!missing) { out.push({ artist: name, n: 0, msg: 'já está tudo pronto' }); continue; }
+          if (STOP_YT) { out.push({ artist: name, msg: 'não buscado (parado)' }); continue; }
           if (used >= left - keep) { out.push({ artist: name, msg: 'ficou para amanhã (cota)' }); continue; }
           if ((LEARN.artDone2 || []).includes(key) && !b.force) { out.push({ artist: name, n: 0, missing, msg: `já buscado antes; faltam ${missing} (essas tocam com busca na hora)` }); continue; }
           LEARN.artDone2 = [...(LEARN.artDone2 || []), key].slice(-3000); saveLearn();
@@ -1372,6 +1378,7 @@ const server = http.createServer(async (req, res) => {
           if (!r.ok) { if (/quota|cota/i.test(r.error || '')) quotaExhausted(); out.push({ artist: name, msg: r.error || 'erro' }); if (/quota|cota/i.test(r.error || '')) break; continue; }
           out.push({ artist: name, n: r.n, missing, msg: r.n ? `${r.n} de ${missing} prontas` : `nenhuma nova (faltam ${missing})` });
         }
+        } finally { PREP_BUSY = false; }
         if (out.some(x => x.n)) { broadcastState(); if (CFG.githubToken) shareYoutube().catch(() => {}); }
         return json(res, { ok: true, used, left: Math.max(0, (+CFG.quotaPerDay || 100) - usedToday()), out });
       }
