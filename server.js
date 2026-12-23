@@ -488,7 +488,10 @@ function enqueue(it) {
    O resultado fica guardado em karaoke-youtube.json para não gastar a cota da API de novo. */
 const YTC_FILE = path.join(BASE, 'karaoke-youtube.json');
 let YTC = readJSON(YTC_FILE, {});
-const saveYtc = () => { try { fs.writeFileSync(YTC_FILE, JSON.stringify(YTC)); } catch {} };
+let YTC_DIRTY = false;
+const saveYtc = () => { YTC_DIRTY = true; try { fs.writeFileSync(YTC_FILE, JSON.stringify(YTC)); } catch {} };
+// versões novas (reservas, colheitas, links colados) vão para a lista compartilhada no GitHub de 2 em 2 horas
+setInterval(() => { if (YTC_DIRTY && CFG.githubToken) { YTC_DIRTY = false; shareYoutube().catch(() => { YTC_DIRTY = true; }); } }, 2 * 3600000);
 const ytFallbackOn = () => !!(CFG.ytFallback && CFG.youtubeApiKey);
 /* “Não gostei”: versões do YouTube descartadas e códigos cujo vídeo da pasta é ruim (esses passam a tocar pelo YouTube) */
 const BAD_FILE = path.join(BASE, 'karaoke-naogostei.json');

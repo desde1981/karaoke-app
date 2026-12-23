@@ -207,6 +207,8 @@ nav .live.hidden{display:none}
 .mItem{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:var(--ink);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:14px;padding:11px 12px;text-decoration:none}
 .mItem>span{font-size:22px;width:30px;text-align:center;flex:none}
 .mItem b{display:block;font-size:15px}.mItem small{display:block;font-size:12px;color:var(--muted)}
+.cfgTabs{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px}.cfgTabs::-webkit-scrollbar{display:none}.cfgTabs button{flex:none;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);font:inherit;font-size:13px;font-weight:700}.cfgTabs button.on{background:linear-gradient(90deg,#ff4fa3,#8b5cf6);border-color:transparent}
+.cfgPane{display:none;flex-direction:column;gap:10px}.cfgPane.on{display:flex}.cfgHint{font-size:12px;color:var(--muted)}
 .cfgCard{width:min(420px,100%)!important;max-height:88vh;overflow:auto}
 .cfgForm{display:flex;flex-direction:column;gap:10px}
 .cfgForm label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
@@ -396,19 +398,21 @@ nav .live.hidden{display:none}
   <button class="btn" id="instOk" style="width:100%;margin-top:14px">Entendi</button>
 </div></div>
 <div class="modal hidden" id="cfgModal"><div class="card cfgCard">
-  <h3>⚙️ Configurações</h3><p>Valem para o karaokê todo (TV e celulares).</p>
+  <h3>⚙️ Configurações <small style="font-size:12px;color:var(--muted);font-weight:400">valem para o karaokê todo</small></h3>
+  <div class="cfgTabs" id="cfgTabs"><button type="button" data-t="g" class="on">Geral</button><button type="button" data-t="m">Músicas</button><button type="button" data-t="y">YouTube</button><button type="button" data-t="t">Tela e som</button><button type="button" data-t="s">Sistema</button></div>
   <div class="cfgForm">
-    <div class="mcUpd"><button type="button" class="btn sec" id="mcUpdBtn" style="width:100%">🔄 Atualizar o karaokê</button><small id="mcUpdSt"></small></div>
-
+   <div class="cfgPane on" data-p="g">
     <label>Nome da festa<input id="mcParty" maxlength="40" placeholder="Ex.: Aniversário da Ana"></label>
     <label>Nome na tela<input id="mcTitle" maxlength="40" placeholder="Karaokê"></label>
     <label>Intervalo entre músicas (segundos)<input id="mcGap" type="number" inputmode="numeric" min="0" max="300"></label>
-    <label>Posição da tela<select id="mcOrient"><option value="h">Deitada (TV, monitor)</option><option value="v">Em pé (carro, tablet)</option><option value="auto">Automática</option></select></label>
     <label class="chk"><input type="checkbox" id="mcAsk"> Perguntar quem vai cantar (reserva pela TV)</label>
     <label class="chk"><input type="checkbox" id="mcFair"> Fila justa: intercalar os cantores</label>
     <label class="chk"><input type="checkbox" id="mcClap"> Aplausos no fim de cada música</label>
     <label class="chk"><input type="checkbox" id="mcReset"> Voltar o tom ao normal a cada música</label>
-    <div class="cfgSep">Músicas <small>pastas onde estão os vídeos (no computador do karaokê)</small></div>
+    <label>Senha dos comandos <small>(vazio = sem senha)</small><input id="mcPin" type="password" inputmode="numeric" maxlength="20" autocomplete="off"></label>
+   </div>
+   <div class="cfgPane" data-p="m">
+    <div class="cfgHint">Pastas onde estão os vídeos, no computador do karaokê.</div>
     <div class="mcDirs" id="mcDirs"></div>
     <div class="mcRow"><input id="mcDirNew" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Caminho da pasta, ex.: /home/karaoke/musicas"><button type="button" class="btn sec" id="mcDirAdd">Adicionar</button></div>
     <details class="mcNet"><summary>+ Pasta compartilhada da rede</summary>
@@ -417,29 +421,36 @@ nav .live.hidden{display:none}
       <label>Senha<input id="mcNsPass" type="password" autocomplete="new-password"></label>
       <button type="button" class="btn sec" id="mcNsGo" style="width:100%">🔗 Conectar a pasta</button><small id="mcNsSt"></small></details>
     <button type="button" class="btn sec" id="mcRescan" style="width:100%">📂 Ler as pastas de novo</button><small id="mcRescanSt"></small>
-    <label class="chk"><input type="checkbox" id="mcYtFb"> Música sem vídeo na pasta: tocar a versão do YouTube</label>
     <label class="chk"><input type="checkbox" id="mcExtra"> Usar também o catálogo que vem com o app</label>
-    <div class="cfgSep">Tela e som</div>
+    <div id="mcRemBox" class="hidden"><div class="cfgSep">Músicas do computador da casa <small>o app da TV/carro toca as músicas do karaokê que está ligado na rede (ex.: o servidor ou o PC)</small></div>
+      <label style="margin-top:8px">Endereço do computador <small>vazio = procurar sozinho na rede</small><input id="mcRemote" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ex.: 192.168.1.54"></label>
+      <div class="remSt" id="mcRemSt"></div>
+      <button class="btn sec" id="mcRemBtn" type="button" style="width:100%;margin-top:6px">🔎 Procurar agora</button>
+      <label class="chk" style="margin-top:10px"><input type="checkbox" id="mcScreen"> Usar esta TV só como tela do computador da casa (recomendado em TV box e Fire Stick: não trava)</label></div>
+   </div>
+   <div class="cfgPane" data-p="y">
+    <div class="cfgHint">Cole aqui a chave quando a TV ou o carro não deixa colar.</div>
+    <label>Chave do YouTube (API) <small>para tocar e buscar músicas pelo YouTube</small><input id="mcYt" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole a chave aqui"></label>
+    <label class="chk"><input type="checkbox" id="mcYtFb"> Música sem vídeo na pasta: tocar a versão do YouTube</label>
+    <label class="chk"><input type="checkbox" id="mcLearn"> Aprender sozinho: buscar músicas no YouTube todo dia</label>
+    <div class="learnBox" id="mcLearnSt"></div>
+    <label>Horário do aprendizado do YouTube<input id="mcLearnTime" type="time"></label>
+    <label>Token do GitHub <small>para compartilhar com todos as versões aprendidas aqui</small><input id="mcGh" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole o token aqui"></label>
+    <button type="button" class="btn sec" id="mcShare" style="width:100%">☁️ Compartilhar agora no GitHub</button><small id="mcShareSt" style="display:block;color:var(--muted);font-size:12px;margin-top:4px"></small>
+   </div>
+   <div class="cfgPane" data-p="t">
+    <label>Posição da tela<select id="mcOrient"><option value="h">Deitada (TV, monitor)</option><option value="v">Em pé (carro, tablet)</option><option value="auto">Automática</option></select></label>
     <label>Onde o som sai<select id="mcSomOnde"><option value="all">Em todas as telas abertas</option><option value="local">Só no computador do karaokê</option></select></label>
     <label>Volume <small id="mcVolV"></small><input id="mcVol" type="range" min="0" max="100" step="5"></label>
     <label>Formato da tela<select id="mcScrFmt"><option value="auto">Tela inteira (como está)</option><option value="16:9">16:9 — TV / monitor</option><option value="4:3">4:3 — TV antiga</option><option value="21:9">21:9 — ultra-wide</option></select></label>
     <label>Vídeos antigos (4:3)<select id="mcFit"><option value="contain">Proporção original</option><option value="stretchOld">Esticar para preencher</option><option value="zoomOld">Ampliar (corta um pouco)</option></select></label>
     <label>Atraso do som (ms) <small>se o som chega antes ou depois da imagem</small><input id="mcDelay" type="number" inputmode="numeric" min="-2000" max="2000" step="50"></label>
     <label>Nome desta TV <small>aparece nos favoritos</small><input id="mcTvName" maxlength="30"></label>
-    <div class="cfgSep">Sistema</div>
+   </div>
+   <div class="cfgPane" data-p="s">
+    <div class="mcUpd"><button type="button" class="btn sec" id="mcUpdBtn" style="width:100%">🔄 Atualizar o karaokê</button><small id="mcUpdSt"></small></div>
     <label class="chk"><input type="checkbox" id="mcAutoUpd"> Atualizar sozinho quando sair versão nova</label>
-    <label>Horário do aprendizado do YouTube<input id="mcLearnTime" type="time"></label>
-    <label>Senha dos comandos <small>(vazio = sem senha)</small><input id="mcPin" type="password" inputmode="numeric" maxlength="20" autocomplete="off"></label>
-    <div id="mcRemBox" class="hidden"><div class="cfgSep">Músicas do computador da casa <small>o app da TV/carro toca as músicas do karaokê que está ligado na rede (ex.: o servidor ou o PC)</small></div>
-      <label style="margin-top:8px">Endereço do computador <small>vazio = procurar sozinho na rede</small><input id="mcRemote" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ex.: 192.168.1.54"></label>
-      <div class="remSt" id="mcRemSt"></div>
-      <button class="btn sec" id="mcRemBtn" type="button" style="width:100%;margin-top:6px">🔎 Procurar agora</button>
-      <label class="chk" style="margin-top:10px"><input type="checkbox" id="mcScreen"> Usar esta TV só como tela do computador da casa (recomendado em TV box e Fire Stick: não trava)</label></div>
-    <div class="cfgSep">YouTube e GitHub <small>cole aqui quando a TV ou o carro não deixa colar</small></div>
-    <label>Chave do YouTube (API) <small>para tocar e buscar músicas pelo YouTube</small><input id="mcYt" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole a chave aqui"></label>
-    <label class="chk"><input type="checkbox" id="mcLearn"> Aprender sozinho: buscar músicas no YouTube todo dia</label>
-    <div class="learnBox" id="mcLearnSt"></div>
-    <label>Token do GitHub <small>para enviar as épocas das músicas</small><input id="mcGh" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole o token aqui"></label>
+   </div>
   </div>
   <div class="err" id="mcErr"></div>
   <div class="row"><button class="btn sec" id="mcCancel">Cancelar</button><button class="btn" id="mcSave">Salvar</button></div>
@@ -1121,6 +1132,12 @@ $('#prepGo').addEventListener('click', async () => {
   } catch { $('#prepRes').innerHTML = '<li class="empty">Não consegui falar com o karaokê.</li>'; }
   finally { b.disabled = false; prepInfo(); }
 });
+$('#cfgTabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; vib();
+  document.querySelectorAll('#cfgTabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.cfgPane').forEach(x => x.classList.toggle('on', x.dataset.p === b.dataset.t)); $('.cfgCard').scrollTop = 0; });
+$('#mcShare').addEventListener('click', async () => { vib(); const st = $('#mcShareSt'); st.textContent = 'Enviando…';
+  const r = await admFetch('/api/share', {}).catch(() => null); const sh = r?.learn?.share || r || {};
+  st.textContent = r?.ok === false ? (r.msg || 'Não deu para enviar') : (sh.msg || r?.msg || 'Enviado'); });
 $('#mCfg').addEventListener('click', () => { vib(); openCfg(); });
 $('#mcRemBtn').addEventListener('click', async () => { vib(); $('#mcRemSt').textContent = 'Procurando o computador da casa…';
   const r = await admFetch('/api/remote-scan', {remoteServer: $('#mcRemote').value.trim()}).catch(() => null);
