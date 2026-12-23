@@ -978,7 +978,8 @@ function digitsHTML(buf){ let h = ''; const off = 5 - buf.length;
 let YTSET = new Set();
 const viaYt = code => (!KIND.get(code) || KIND.get(code) === 'rps') && CAT.has(code) && (ST?.ytFallback || YTSET.has(code));
 function statusOf(code){
-  if (code === '99999') return ['st-q', '🤔 Tem certeza de que quer esta música?']; // pista do segredo
+  // pista do segredo: só na tela inicial, sem música tocando e sem fila
+  if (code === '99999' && !ST?.current && !ST?.queue?.length && !ST?.waiting) return ['st-q', '🤔 Tem certeza de que quer esta música?'];
   const k = KIND.get(code);
   if (viaYt(code)) return ['st-ok', '▶ Vai tocar pelo YouTube — aperte Enter'];
   if (!k) return ['st-err', '✕ Sem vídeo na pasta'];

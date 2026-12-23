@@ -735,7 +735,7 @@ function renderDigits(){ let h = ''; const off = 5 - buf.length;
   $('#digits').innerHTML = h; renderPrev(); }
 let YTSET = new Set();
 const viaYt = code => (!KIND.get(code) || KIND.get(code) === 'rps') && CAT.has(code) && (ST?.ytFallback || YTSET.has(code));
-function status(code){ if (code === '99999') return ['st-q', '🤔 Tem certeza de que quer esta música?']; const k = KIND.get(code); if (viaYt(code)) return ['st-ok', '▶ Vai tocar pelo YouTube']; return !k ? ['st-err', '✕ Sem vídeo na pasta'] : k === 'rps' ? ['st-rps', '🔒 .rps protegido — não toca aqui'] : k === 'other' ? ['st-rps', '▶ Formato antigo, pode não tocar'] : ['st-ok', '▶ Disponível']; }
+function status(code){ if (code === '99999' && !ST?.current && !ST?.queue?.length && !ST?.waiting) return ['st-q', '🤔 Tem certeza de que quer esta música?']; const k = KIND.get(code); if (viaYt(code)) return ['st-ok', '▶ Vai tocar pelo YouTube']; return !k ? ['st-err', '✕ Sem vídeo na pasta'] : k === 'rps' ? ['st-rps', '🔒 .rps protegido — não toca aqui'] : k === 'other' ? ['st-rps', '▶ Formato antigo, pode não tocar'] : ['st-ok', '▶ Disponível']; }
 function renderPrev(){
   const p = $('#prev');
   if (!buf) { p.innerHTML = `<div class="h">Digite o código (o 0 da frente é opcional)</div>`; return; }
