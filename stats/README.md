@@ -31,4 +31,4 @@ Atualizado em 2026-12-24. Só contagens — nada pessoal.
 
 | Windows | Android | Mac | Linux | Total | Últimos 7 dias |
 |---|---|---|---|---|---|
-| 76 | 121 | 71 | 102 | 370 | +3 |
+| 83 | 128 | 73 | 106 | 390 | +23 |
