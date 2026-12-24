@@ -1,6 +1,6 @@
 {
   "name": "karaoke",
-  "version": "1.48.6",
+  "version": "1.48.7",
   "description": "Karaokê local com fila, tom e controle pelo celular",
   "main": "server.js",
   "scripts": {

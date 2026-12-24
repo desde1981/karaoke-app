@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Músicas repetidas no catálogo — Karaokê</title>
+<meta name="description" content="Músicas que aparecem com mais de um código no catálogo do Karaokê.">
+<style>
+:root{--bg:#0b0820;--card:#171233;--line:#2c2556;--ink:#f3f0ff;--mut:#a59fc9;--a:#ff4fa3;--b:#8b5cf6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+a{color:#ff8fc8}
+h1{font-size:26px;margin:6px 0 4px}
+.sub{color:var(--mut);margin:0 0 16px}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px}
+.st{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;min-width:150px}
+.st b{display:block;font-size:22px}
+.st span{color:var(--mut);font-size:13px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+input{flex:1;min-width:220px}
+button{cursor:pointer;font-weight:700;background:linear-gradient(90deg,var(--a),var(--b));border:0}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-size:13px;font-weight:600}
+td.c{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.more{display:block;margin:12px auto 0}
+.hist{margin:22px 0 0;color:var(--mut);font-size:14px}
+.hist li{margin:2px 0}
+.msg{color:var(--mut);padding:20px;text-align:center}
+@media (max-width:600px){td.c,th.c{display:none}}
+.tag{display:inline-block;margin:0 4px 2px 0;padding:1px 8px;border-radius:999px;font-size:13px;border:1px solid var(--line);font-variant-numeric:tabular-nums}.tag.ok{border-color:#2fbf71;color:#7ee2a8}.tag.no{color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p><a href="musicas.html">← Músicas com versão do YouTube</a></p>
+  <h1>🔁 Músicas repetidas</h1>
+  <p class="sub">Músicas que aparecem no catálogo com <b>mais de um código</b> (mesmo artista e mesmo título). Nenhum código é apagado: quando uma delas ganha a versão do YouTube, o karaokê copia para as outras na hora, <b>sem gastar busca</b>.</p>
+  <div class="stats">
+    <div class="st"><b id="dG">…</b><span>músicas repetidas</span></div>
+    <div class="st"><b id="dC">…</b><span>códigos envolvidos</span></div>
+    <div class="st"><b id="dE">…</b><span>buscas economizadas</span></div>
+    <div class="st"><b id="dY">…</b><span>já com versão do YouTube</span></div>
+  </div>
+  <p class="sub" id="dDist"></p>
+  <div class="bar">
+    <input id="q" type="search" placeholder="🔎 Buscar por artista, música ou código" autocomplete="off">
+    <select id="f"><option value="all">Todas</option><option value="yt">Só as que já têm versão</option><option value="no">Só as que ainda faltam</option><option value="3">3 códigos ou mais</option></select>
+  </div>
+  <table>
+    <thead><tr><th>Artista</th><th>Música</th><th>Códigos</th><th>YouTube</th></tr></thead>
+    <tbody id="tb"><tr><td colspan="4" class="msg">Carregando…</td></tr></tbody>
+  </table>
+  <button id="more" class="more" type="button" hidden>Mostrar mais</button>
+  <p class="hist">🟢 código que já tem a versão guardada · ⚪ código que recebe a versão da outra quando o karaokê precisar dela</p>
+</div>
+<script>
+const RAW = 'https://raw.githubusercontent.com/desde1981/karaoke-app/main/catalogo/';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const nrm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const dupArt = a => nrm(a).replace(/^(os|as|o|a|the|banda|grupo|conjunto) /, '');
+let G = [], VIEW = [], SHOWN = 0;
+function render(reset){
+  if (reset) { SHOWN = 0; $('#tb').innerHTML = ''; }
+  const part = VIEW.slice(SHOWN, SHOWN + 300); SHOWN += part.length;
+  $('#tb').insertAdjacentHTML('beforeend', part.map(g => `<tr><td>${esc(g.a)}</td><td>${esc(g.s)}</td><td>${g.codes.map(c => `<span class="tag ${g.yt[c] ? 'ok' : 'no'}">${g.yt[c] ? '🟢' : '⚪'} ${c}</span>`).join('')}</td><td>${g.id ? `<a href="https://www.youtube.com/watch?v=${encodeURIComponent(g.id)}" target="_blank" rel="noopener">▶ abrir</a>` : '<span style="color:var(--mut)">ainda não</span>'}</td></tr>`).join(''));
+  if (!VIEW.length) $('#tb').innerHTML = '<tr><td colspan="4" class="msg">Nenhuma encontrada.</td></tr>';
+  $('#more').hidden = SHOWN >= VIEW.length;
+  $('#more').textContent = `Mostrar mais (${(VIEW.length - SHOWN).toLocaleString('pt-BR')} restantes)`;
+}
+function apply(){
+  const q = nrm($('#q').value), f = $('#f').value;
+  VIEW = G.filter(g => (!q || g.k.includes(q)) && (f === 'all' || (f === 'yt' && g.id) || (f === 'no' && !g.id) || (f === '3' && g.codes.length >= 3)));
+  render(true);
+}
+let qt = 0;
+$('#q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(apply, 200); });
+$('#f').addEventListener('change', apply);
+$('#more').addEventListener('click', () => render(false));
+(async () => {
+  try {
+    const [yt, ini] = await Promise.all([fetch(RAW + 'youtube.json', { cache: 'no-store' }).then(r => r.json()), fetch(RAW + 'musicas.ini', { cache: 'no-store' }).then(r => r.text())]);
+    const m = new Map(); let c = null, a = '', s = '';
+    const put = () => { if (!c) return; const k = dupArt(a) + '|' + nrm(s); if (!nrm(s) || !dupArt(a)) return; const g = m.get(k) || { a, s, codes: [] }; g.codes.push(c); m.set(k, g); };
+    for (const line of ini.replace(/^\ufeff/, '').split(/\r?\n/)) {
+      const h = line.match(/^\[(\d+)\]/);
+      if (h) { put(); c = h[1]; a = s = ''; continue; }
+      if (line.startsWith('Artista=')) a = line.slice(8).trim(); else if (line.startsWith('Musica=')) s = line.slice(7).trim();
+    }
+    put();
+    G = [...m.values()].filter(g => g.codes.length > 1).map(g => { const ytm = {}; let id = ''; for (const c of g.codes) if (yt[c]) { ytm[c] = 1; id = id || String(yt[c]).split(',')[0]; } return { ...g, yt: ytm, id, k: nrm(g.a + ' ' + g.s + ' ' + g.codes.join(' ')) }; })
+      .sort((x, y) => x.a.localeCompare(y.a, 'pt-BR') || x.s.localeCompare(y.s, 'pt-BR'));
+    const codes = G.reduce((t, g) => t + g.codes.length, 0), withYt = G.filter(g => g.id).length;
+    $('#dG').textContent = G.length.toLocaleString('pt-BR');
+    $('#dC').textContent = codes.toLocaleString('pt-BR');
+    $('#dE').textContent = (codes - G.length).toLocaleString('pt-BR');
+    $('#dY').textContent = withYt.toLocaleString('pt-BR') + ' (' + Math.round(withYt * 100 / (G.length || 1)) + '%)';
+    const dist = {}; for (const g of G) dist[g.codes.length] = (dist[g.codes.length] || 0) + 1;
+    $('#dDist').textContent = Object.keys(dist).sort((x, y) => x - y).map(n => `${dist[n].toLocaleString('pt-BR')} com ${n} códigos`).join(' · ');
+    apply();
+  } catch (e) { $('#tb').innerHTML = '<tr><td colspan="4" class="msg">Não consegui carregar agora. Tente de novo em alguns minutos.</td></tr>'; }
+})();
+</script>
+</body>
+</html>

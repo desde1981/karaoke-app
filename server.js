@@ -167,7 +167,8 @@ function loadCatalog(force, pre) {
   { const ownCodes = new Set(); for (const x of info) if (!x.extra) for (const k of x.keys0) ownCodes.add(k); // complementar: conta só o que falta nos seus arquivos
     for (const x of info) { if (x.extra) x.added = x.keys0.filter(k => !ownCodes.has(k)).length; delete x.keys0; } }
   CAT = merged; CAT_FILES = info;
-  const src = !files.length ? '' : files.length === 1 ? files[0].f : `${files.length} arquivos Dados_Ct mesclados`, mtime = 0;
+  if (typeof fillAllDups === 'function') setTimeout(() => { try { fillAllDups(); } catch (e) { log('Repetidas:', e.message); } }, 3000);
+  const src = !files.length ? '' : files.length === 1 ? files[0].f : `${files.length} arquivos de catálogo juntados`, mtime = 0;
   catSig = sig;
   const artists = [], aIdx = new Map(), rows = [];
   for (const s of CAT.values()) {
@@ -182,7 +183,7 @@ function loadCatalog(force, pre) {
   catJSON = Buffer.from(JSON.stringify({ v: catV, a: artists, s: rows, G, g, y }));
   catGz = zlib.gzipSync(catJSON, { level: 6 });
   if (src) { log(`Catálogo: ${CAT.size} músicas — ${src}`); for (const i of info) log(`  ${i.path}: ${i.songs} músicas (${i.added} novas)`); }
-  else if (lastScan || !CFG.videoDirs.length) log('Catálogo Dados_Ct.Ini não encontrado — informe nas configurações (tecla E)');
+  else if (lastScan || !CFG.videoDirs.length) log('Catálogo de músicas não encontrado — informe nas configurações (tecla E)');
   return true;
 }
 
@@ -513,7 +514,7 @@ const badCounts = () => ({ yt: Object.keys(BAD.yt).length, local: Object.keys(BA
 /* Versões do YouTube compartilhadas (catalogo/youtube.json no GitHub): o que um karaokê aprende serve para todos */
 const SHARED_FILE = path.join(EXTRA_DIR, 'youtube.json');
 let SHARED = {};
-function loadShared() { SHARED = readJSON(SHARED_FILE, {}); filesV++; if (typeof broadcastState === 'function') try { broadcastState(); } catch {} return SHARED; }
+function loadShared() { SHARED = readJSON(SHARED_FILE, {}); filesV++; setTimeout(() => { try { if (CAT.size) fillAllDups(); } catch (e) { log('Repetidas:', e.message); } }, 2000); if (typeof broadcastState === 'function') try { broadcastState(); } catch {} return SHARED; }
 /* códigos que já têm versão do YouTube conhecida (aprendida aqui ou compartilhada): tocam mesmo sem chave */
 function ytKnownCodes() { const set = new Set(Object.keys(SHARED)); for (const [c, h] of Object.entries(YTC)) if (h && h.ids && h.ids.length) set.add(c); return [...set].join(','); }
 function sharedFor(code) { const v = SHARED[code]; if (!v) return null; const ids = String(v).split(',').filter(id => /^[\w-]{11}$/.test(id) && !BAD.yt[id]); return ids.length ? ids : null; }
@@ -524,7 +525,32 @@ const deacc = t => { const x = String(t || '').toLowerCase(); let y = x; try { y
 const nrm = t => deacc(t).replace(/[^a-z0-9]+/g, ' ').trim();
 function needsYt(code) { const f = FILES.get(code); if (f && f.kind !== 'rps' && !BAD.local[code]) return false; const h = YTC[code]; if (h && h.ids && h.ids.length) return false; return !sharedFor(code) && CAT.has(code); }
 // sem versão do YouTube guardada, mesmo que tenha o vídeo na pasta: a colheita guarda essas também (para tocar em outro lugar, sem a pasta)
-const hasYt = code => !!((YTC[code] && YTC[code].ids && YTC[code].ids.length) || SHARED[code]);
+const ownYt = code => !!((YTC[code] && YTC[code].ids && YTC[code].ids.length) || SHARED[code]);
+// Músicas repetidas: o mesmo artista e título com mais de um código. Uma busca serve para todos os códigos.
+let DUP_IDX = null, DUP_OF = null, DUP_SIG = 0;
+const dupArt = a => nrm(a).replace(/^(os|as|o|a|the|banda|grupo|conjunto) /, '');
+function dupIndex() {
+  if (DUP_IDX && DUP_SIG === CAT.size) return;
+  DUP_IDX = new Map(); DUP_OF = new Map(); DUP_SIG = CAT.size;
+  for (const s of CAT.values()) { const t = nrm(s.title), a = dupArt(s.artist); if (!t || !a) continue; const k = a + '|' + t; const l = DUP_IDX.get(k) || []; l.push(s.code); DUP_IDX.set(k, l); }
+  for (const [k, l] of DUP_IDX) { if (l.length < 2) { DUP_IDX.delete(k); continue; } for (const c of l) DUP_OF.set(c, l); }
+}
+const dupCodes = code => { dupIndex(); return DUP_OF.get(code) || null; };
+const hasYt = code => { if (ownYt(code)) return true; const d = dupCodes(code); return !!(d && d.some(c => c !== code && ownYt(c))); };
+// copia a versão de um código para as repetidas dele que ainda não têm nenhuma
+function fillDups(code) {
+  const d = dupCodes(code); if (!d) return 0; const src = YTC[code] && YTC[code].ids && YTC[code].ids.length ? YTC[code].ids : (sharedFor(code) || []).map(id => ({ id, title: (CAT.get(code) || {}).title || '' }));
+  if (!src.length) return 0; let n = 0;
+  for (const c of d) if (c !== code && !ownYt(c)) { YTC[c] = { ids: src.slice(0, 5), at: Date.now(), dup: code }; n++; }
+  return n;
+}
+function fillAllDups() {
+  dupIndex(); let n = 0;
+  for (const l of DUP_IDX.values()) { const src = l.find(ownYt); if (src && l.some(c => !ownYt(c))) n += fillDups(src); }
+  if (n) { saveYtc(); filesV++; log(`YouTube: ${n} músicas repetidas (mesmo artista e título com outro código) ganharam a versão da outra, sem gastar busca`); }
+  return n;
+}
+function dupStats() { dupIndex(); let codes = 0; for (const l of DUP_IDX.values()) codes += l.length; return { groups: DUP_IDX.size, codes, extra: codes - DUP_IDX.size }; }
 const needsYtAny = code => CAT.has(code) && !hasYt(code);
 function ytKnownStats() { const set = new Set(Object.keys(SHARED)); for (const [c, h] of Object.entries(YTC)) if (h && h.ids && h.ids.length) set.add(c); let local = 0; for (const c of set) { const f = FILES.get(c); if (f && f.kind !== 'rps') local++; } return { known: set.size, knownLocal: local }; }
 let ART_IDX = null, ART_SIG = 0;
@@ -542,7 +568,7 @@ function harvest(items, songs, skipCode) {
     const aw = nrm(m.s.artist).split(' ').filter(w => w.length > 2), all = vt + ' ' + nrm(it.channel);
     if (aw.length && !aw.some(w => all.includes(w))) continue; // o artista tem que aparecer no título ou no canal
     for (const x of cands) if (x.t === m.t && x.s.code !== skipCode && needsYtAny(x.s.code)) {
-      YTC[x.s.code] = { ids: [{ id: it.id, title: String(it.title).slice(0, 140), channel: String(it.channel || '').slice(0, 80) }], at: Date.now(), h: 1 }; n++; codes.push(x.s.code); }
+      YTC[x.s.code] = { ids: [{ id: it.id, title: String(it.title).slice(0, 140), channel: String(it.channel || '').slice(0, 80) }], at: Date.now(), h: 1 }; n++; codes.push(x.s.code); n += fillDups(x.s.code); }
   }
   if (n) { saveYtc(); filesV++; log(`YouTube: colheita guardou mais ${n} música${n > 1 ? 's' : ''} (${codes.slice(0, 8).join(', ')}${n > 8 ? '…' : ''})`); }
   return n;
@@ -558,6 +584,9 @@ async function ytForCode(code) {
   if (hit && hit.ids) { const ok = hit.ids.filter(x => !BAD.yt[x.id]); if (ok.length !== hit.ids.length) { hit.ids = ok; saveYtc(); } }
   if (hit && hit.ids && hit.ids.length) return hit;
   const s = CAT.get(code); if (!s) return { error: `Código ${code} não encontrado` };
+  // a mesma música com outro código já tem versão: usa ela, sem gastar busca
+  const dsrc = (dupCodes(code) || []).find(c => c !== code && ownYt(c));
+  if (dsrc && fillDups(dsrc) && YTC[code]?.ids?.length) { saveYtc(); filesV++; log(`YouTube: ${code} · ${s.title} usou a versão do código ${dsrc} (mesma música)`); return YTC[code]; }
   // artista com várias músicas sem versão: primeiro uma busca pelo artista (50 vídeos), que resolve esta e várias outras dele de uma vez
   const ak = nrm(s.artist), missing = ak ? artistSongs(s.artist).filter(x => needsYtAny(x.code)).length : 0;
   if (missing >= 4 && !(LEARN.artDone2 || []).includes(ak)) {
@@ -579,7 +608,7 @@ async function ytForCode(code) {
     return (/karaok|videok|playback|instrumental/.test(t) ? 10 : 0) + words.filter(w => t.includes(w)).length + exact + artistHit * 6; };
   const ids = r.items.slice(0, 15).filter(it => !BAD.yt[it.id]).map((it, i) => ({ it, sc: score(it) - i * 0.01 })).sort((a, b) => b.sc - a.sc).slice(0, 5).map(x => ({ id: x.it.id, title: x.it.title, channel: x.it.channel }));
   if (!ids.length) { YTC[code] = { ids: [], at: Date.now(), none: true }; saveYtc(); return { error: `Não achei versão karaokê no YouTube para ${code} · ${s.title}` }; }
-  YTC[code] = { ids, at: Date.now() }; saveYtc();
+  YTC[code] = { ids, at: Date.now() }; fillDups(code); saveYtc();
   log(`YouTube: ${code} · ${s.title} → ${ids[0].id} (${ids[0].title})${bonus ? ` · +${bonus} do mesmo artista` : ''}`);
   return YTC[code];
 }
@@ -777,7 +806,7 @@ async function reserveYt(body) {
   const it = { id: uid(), type: 'yt', yt: id, title: title.slice(0, 140), artist: channel.slice(0, 80), by: String(body.by || '').slice(0, 24), owner: String(body.cid || '').slice(0, 64) };
   const sc = body.code && CAT.get(String(body.code)); // link colado para uma música do catálogo: fica guardado para ela (toca direto da próxima vez, para todos)
   if (sc) { Object.assign(it, { code: sc.code, title: sc.title, artist: sc.artist }); delete BAD.yt[id];
-    YTC[sc.code] = { ids: [{ id, title: title.slice(0, 140), channel: channel.slice(0, 80) }, ...((YTC[sc.code]?.ids) || []).filter(x => x.id !== id)].slice(0, 5), at: Date.now(), manual: 1 }; saveYtc(); filesV++;
+    YTC[sc.code] = { ids: [{ id, title: title.slice(0, 140), channel: channel.slice(0, 80) }, ...((YTC[sc.code]?.ids) || []).filter(x => x.id !== id)].slice(0, 5), at: Date.now(), manual: 1 }; fillDups(sc.code); saveYtc(); filesV++;
     log(`YouTube: link colado para ${sc.code} · ${sc.title} → ${id}`); }
   else if (!body.code && CFG.ownCatalog !== false) { // música fora do catálogo: ganha um código próprio e passa a aparecer na busca
     try { const o = ownSongFor(id, title, channel); if (o) { Object.assign(it, { code: o.code, title: o.title, artist: o.artist }); it.newCode = !!o.created; } } catch (e) { log('Catálogo próprio: erro', e.message); } }
@@ -1243,7 +1272,7 @@ const server = http.createServer(async (req, res) => {
           if (isDone !== wantDone || (q && !a.includes(q)) || out.length >= 300) continue;
           const r0 = ritmoOf(songs[0].artist); out.push({ name: songs[0].artist, missing: cnt.get(a) || 0, total: songs.length, rit: Array.isArray(r0) ? r0[0] : (r0 || ''), done: isDone }); }
         if (wantDone) out.sort((x, y) => x.name.localeCompare(y.name, 'pt-BR'));
-        return json(res, { ok: true, total: cnt.size, nTodo, nDone, songs: need.length, cached: Object.values(YTC).filter(h => h.ids && h.ids.length).length, shared: Object.keys(SHARED).length, ...ytKnownStats(), left: Math.max(0, (+CFG.quotaPerDay || 100) - usedToday()), list: out });
+        return json(res, { ok: true, total: cnt.size, nTodo, nDone, dups: dupStats(), songs: need.length, cached: Object.values(YTC).filter(h => h.ids && h.ids.length).length, shared: Object.keys(SHARED).length, ...ytKnownStats(), left: Math.max(0, (+CFG.quotaPerDay || 100) - usedToday()), list: out });
       }
       if (p === '/api/state-ping') return json(res, { karaoke: true, version: VERSION, title: CFG.title, android: IS_ANDROID });
       if (p === '/' || p === '/tv') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(page('tv.html')); }
