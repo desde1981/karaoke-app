@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Músicas com versão do YouTube — Karaokê</title>
+<meta name="description" content="Lista das músicas do catálogo do Karaokê que já têm versão karaokê do YouTube, com o link de cada uma.">
+<style>
+:root{--bg:#0b0820;--card:#171233;--line:#2c2556;--ink:#f3f0ff;--mut:#a59fc9;--a:#ff4fa3;--b:#8b5cf6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+a{color:#ff8fc8}
+h1{font-size:26px;margin:6px 0 4px}
+.sub{color:var(--mut);margin:0 0 16px}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px}
+.st{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;min-width:150px}
+.st b{display:block;font-size:22px}
+.st span{color:var(--mut);font-size:13px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+input{flex:1;min-width:220px}
+button{cursor:pointer;font-weight:700;background:linear-gradient(90deg,var(--a),var(--b));border:0}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-size:13px;font-weight:600}
+td.c{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.more{display:block;margin:12px auto 0}
+.hist{margin:22px 0 0;color:var(--mut);font-size:14px}
+.hist li{margin:2px 0}
+.msg{color:var(--mut);padding:20px;text-align:center}
+@media (max-width:600px){td.c,th.c{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p><a href="./">← Karaokê</a></p>
+  <h1>🎤 Músicas com versão do YouTube</h1>
+  <p class="sub">Músicas do catálogo que o karaokê já sabe onde estão no YouTube. Todos os karaokês recebem esta lista sozinhos. A página se atualiza sozinha a cada envio.</p>
+  <div class="stats">
+    <div class="st"><b id="nTot">…</b><span>músicas com link</span></div>
+    <div class="st"><b id="nHoje">…</b><span>novas hoje</span></div>
+    <div class="st"><b id="nArt">…</b><span>artistas</span></div>
+    <div class="st"><b id="nUlt">…</b><span>último envio</span></div>
+  </div>
+  <div class="bar">
+    <input id="q" type="search" placeholder="🔎 Buscar por artista, música ou código" autocomplete="off">
+    <select id="ord"><option value="art">Ordem: artista</option><option value="cod">Ordem: código</option><option value="mus">Ordem: música</option></select>
+    <button id="csv" type="button">⬇ Baixar lista (planilha)</button>
+  </div>
+  <table>
+    <thead><tr><th class="c">Código</th><th>Artista</th><th>Música</th><th>YouTube</th></tr></thead>
+    <tbody id="tb"><tr><td colspan="4" class="msg">Carregando a lista…</td></tr></tbody>
+  </table>
+  <button id="more" class="more" type="button" hidden>Mostrar mais</button>
+  <div class="hist"><b>Envios de hoje</b><ul id="hist"><li>…</li></ul></div>
+</div>
+<script>
+const RAW = 'https://raw.githubusercontent.com/desde1981/karaoke-app/main/catalogo/';
+const API = 'https://api.github.com/repos/desde1981/karaoke-app/commits?path=catalogo/youtube.json&per_page=100';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fold = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+let ALL = [], VIEW = [], SHOWN = 0;
+function parseIni(t){
+  const m = new Map(); let c = null, a = '', s = '';
+  for (const line of t.split(/\r?\n/)) {
+    const h = line.match(/^\[(\d+)\]/);
+    if (h) { if (c) m.set(c, { a, s }); c = h[1]; a = s = ''; continue; }
+    if (line.startsWith('Artista=')) a = line.slice(8).trim();
+    else if (line.startsWith('Musica=')) s = line.slice(7).trim();
+  }
+  if (c) m.set(c, { a, s });
+  return m;
+}
+function render(reset){
+  if (reset) { SHOWN = 0; $('#tb').innerHTML = ''; }
+  const part = VIEW.slice(SHOWN, SHOWN + 300); SHOWN += part.length;
+  $('#tb').insertAdjacentHTML('beforeend', part.map(r => `<tr><td class="c">${r.c}</td><td>${esc(r.a)}</td><td>${esc(r.s)}</td><td><a href="https://www.youtube.com/watch?v=${encodeURIComponent(r.id)}" target="_blank" rel="noopener">▶ abrir</a></td></tr>`).join(''));
+  if (!VIEW.length) $('#tb').innerHTML = '<tr><td colspan="4" class="msg">Nenhuma música encontrada.</td></tr>';
+  $('#more').hidden = SHOWN >= VIEW.length;
+  $('#more').textContent = `Mostrar mais (${(VIEW.length - SHOWN).toLocaleString('pt-BR')} restantes)`;
+}
+function apply(){
+  const q = fold($('#q').value.trim()), o = $('#ord').value;
+  VIEW = q ? ALL.filter(r => r.k.includes(q)) : ALL.slice();
+  const cmp = (x, y) => x.localeCompare(y, 'pt-BR');
+  VIEW.sort(o === 'cod' ? (x, y) => x.c.localeCompare(y.c) : o === 'mus' ? (x, y) => cmp(x.s, y.s) : (x, y) => cmp(x.a, y.a) || cmp(x.s, y.s));
+  render(true);
+}
+let qt = 0;
+$('#q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(apply, 200); });
+$('#ord').addEventListener('change', apply);
+$('#more').addEventListener('click', () => render(false));
+$('#csv').addEventListener('click', () => {
+  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const lines = ['Código;Artista;Música;Link'].concat(VIEW.map(r => [r.c, r.a, r.s, 'https://www.youtube.com/watch?v=' + r.id].map(q).join(';')));
+  const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  const l = document.createElement('a'); l.href = url; l.download = 'musicas-youtube.csv'; l.click(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+});
+(async () => {
+  try {
+    const [yt, ini] = await Promise.all([fetch(RAW + 'youtube.json', { cache: 'no-store' }).then(r => r.json()), fetch(RAW + 'musicas.ini', { cache: 'no-store' }).then(r => r.text())]);
+    const cat = parseIni(ini.replace(/^\ufeff/, ''));
+    ALL = Object.entries(yt).map(([c, id]) => { const x = cat.get(c) || { a: '', s: '' }; return { c, id, a: x.a, s: x.s, k: fold(c + ' ' + x.a + ' ' + x.s) }; });
+    $('#nTot').textContent = ALL.length.toLocaleString('pt-BR');
+    $('#nArt').textContent = new Set(ALL.map(r => fold(r.a))).size.toLocaleString('pt-BR');
+    apply();
+  } catch (e) { $('#tb').innerHTML = '<tr><td colspan="4" class="msg">Não consegui carregar a lista agora. Tente de novo em alguns minutos.</td></tr>'; }
+  try {
+    const cs = await fetch(API).then(r => r.json());
+    const fmt = d => d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const day = d => d.toLocaleDateString('pt-BR');
+    const hoje = day(new Date());
+    const today = cs.filter(c => day(new Date(c.commit.author.date)) === hoje);
+    const add = c => +((c.commit.message.match(/\(\+(\d+)\)/) || [])[1] || 0);
+    $('#nHoje').textContent = today.reduce((t, c) => t + add(c), 0).toLocaleString('pt-BR');
+    $('#nUlt').textContent = cs[0] ? fmt(new Date(cs[0].commit.author.date)) : '—';
+    $('#hist').innerHTML = today.map(c => `<li>${fmt(new Date(c.commit.author.date))} — +${add(c).toLocaleString('pt-BR')} músicas</li>`).join('') || '<li>Nenhum envio hoje ainda.</li>';
+  } catch (e) { $('#nHoje').textContent = '—'; $('#nUlt').textContent = '—'; $('#hist').innerHTML = '<li>Não deu para ler o histórico agora.</li>'; }
+})();
+</script>
+</body>
+</html>
