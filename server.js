@@ -1234,10 +1234,16 @@ const server = http.createServer(async (req, res) => {
         const q = nrm(u.searchParams.get('q') || ''), need = [...CAT.keys()].filter(needsYtAny), done = new Set(LEARN.artDone2 || []);
         const cnt = new Map(); for (const c of need) { const a = nrm(CAT.get(c).artist); if (a) cnt.set(a, (cnt.get(a) || 0) + 1); }
         const out = [];
-        for (const a of learnArtists(need)) { if (q && !a.includes(q)) continue; const songs = artistSongs(a); if (!songs.length) continue;
-          const r0 = ritmoOf(songs[0].artist); out.push({ name: songs[0].artist, missing: cnt.get(a) || 0, total: songs.length, rit: Array.isArray(r0) ? r0[0] : (r0 || ''), done: done.has(a) });
-          if (out.length >= 300) break; }
-        return json(res, { ok: true, total: cnt.size, songs: need.length, cached: Object.values(YTC).filter(h => h.ids && h.ids.length).length, shared: Object.keys(SHARED).length, ...ytKnownStats(), left: Math.max(0, (+CFG.quotaPerDay || 100) - usedToday()), list: out });
+        // "Para preparar": ainda não buscado aqui e com menos de 60% das músicas já prontas.
+        // "Já preparados": buscado aqui, ou quase completo (o resto entra música por música).
+        const wantDone = u.searchParams.get('mode') === 'done'; let nTodo = 0, nDone = 0;
+        const ready = a => { const songs = artistSongs(a), m = cnt.get(a) || 0; return done.has(a) || !m || (songs.length - m) / songs.length >= 0.6; };
+        const order = wantDone ? [...new Set([...done, ...learnArtists(need)])] : learnArtists(need);
+        for (const a of order) { const songs = artistSongs(a); if (!songs.length) continue; const isDone = ready(a); if (isDone) nDone++; else nTodo++;
+          if (isDone !== wantDone || (q && !a.includes(q)) || out.length >= 300) continue;
+          const r0 = ritmoOf(songs[0].artist); out.push({ name: songs[0].artist, missing: cnt.get(a) || 0, total: songs.length, rit: Array.isArray(r0) ? r0[0] : (r0 || ''), done: isDone }); }
+        if (wantDone) out.sort((x, y) => x.name.localeCompare(y.name, 'pt-BR'));
+        return json(res, { ok: true, total: cnt.size, nTodo, nDone, songs: need.length, cached: Object.values(YTC).filter(h => h.ids && h.ids.length).length, shared: Object.keys(SHARED).length, ...ytKnownStats(), left: Math.max(0, (+CFG.quotaPerDay || 100) - usedToday()), list: out });
       }
       if (p === '/api/state-ping') return json(res, { karaoke: true, version: VERSION, title: CFG.title, android: IS_ANDROID });
       if (p === '/' || p === '/tv') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(page('tv.html')); }

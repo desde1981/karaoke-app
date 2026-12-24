@@ -191,6 +191,7 @@ body.playing #toast{top:calc(var(--u)*26)}
   <h2>🎉 Preparar a festa</h2>
   <p class="ptP">Marque os artistas da festa. Para cada um, o karaokê faz <b>uma</b> busca no YouTube e guarda as versões karaokê das músicas dele (inclusive as que já estão na pasta, para tocar em qualquer lugar).</p>
   <div class="ptSaved" id="ptSaved"></div>
+  <div class="ptTabs" id="ptTabs"><button type="button" class="btn sm on" data-pm="todo">Para preparar <span id="ptnTodo"></span></button><button type="button" class="btn sec sm" data-pm="done">Já preparados <span id="ptnDone"></span></button></div>
   <input id="ptQ" type="search" style="letter-spacing:0;text-align:left" placeholder="🔎 Filtrar artista…" autocomplete="off">
   <ul class="ptList" id="ptList"></ul>
   <div class="ptInfo" id="ptInfo"></div>
@@ -739,17 +740,22 @@ video.addEventListener('waiting', async () => {
 $('#cfLite').value = liteMode();
 $('#cfLite').addEventListener('change', () => { try { localStorage.setItem('karaokeLite', $('#cfLite').value); } catch {} applyLite(); toast(document.documentElement.classList.contains('lite') ? 'Efeitos leves nesta TV' : 'Efeitos completos nesta TV', 'ok'); });
 /* preparar a festa (também na TV / no computador) */
-let PTSEL = new Set(), PTL = [], ptT = 0;
+let PTSEL = new Set(), PTL = [], ptT = 0, PTMODE = 'todo';
+$('#ptTabs').addEventListener('click', e => { const b = e.target.closest('[data-pm]'); if (!b) return; PTMODE = b.dataset.pm; document.querySelectorAll('#ptTabs button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.classList.toggle('sec', !on); }); $('#ptGo').classList.toggle('hidden', PTMODE === 'done'); ptLoad(); });
 async function ptLoad(){
-  const r = await api('/api/prepare-list?q=' + encodeURIComponent($('#ptQ').value.trim())).catch(() => null);
+  const r = await api('/api/prepare-list?mode=' + PTMODE + '&q=' + encodeURIComponent($('#ptQ').value.trim())).catch(() => null);
   if (!r?.ok) { $('#ptList').innerHTML = '<li class="ptE">Não consegui carregar a lista.</li>'; return; }
   PTL = r.list;
-  $('#ptList').innerHTML = PTL.map(a => `<li><label class="ptItem${a.done ? ' done' : ''}"><input type="checkbox" data-a="${esc(a.name)}"${PTSEL.has(a.name) ? ' checked' : ''}><span><b>${esc(a.name)}</b><small>${a.missing} de ${a.total} sem versão do YouTube${a.rit ? ' · ' + esc(a.rit) : ''}${a.done ? ' · já buscado' : ''}</small></span></label></li>`).join('') || '<li class="ptE">Nenhum artista com músicas faltando.</li>';
+  $('#ptList').innerHTML = PTL.map(a => PTMODE === 'done'
+    ? `<li><div class="ptItem done"><span>✅</span><span><b>${esc(a.name)}</b><small>${a.total - a.missing} de ${a.total} com versão do YouTube${a.missing ? (a.missing > 1 ? ` · as ${a.missing} que faltam entram música por música` : ' · a que falta entra sozinha') : ''}</small></span></div></li>`
+    : `<li><label class="ptItem"><input type="checkbox" data-a="${esc(a.name)}"${PTSEL.has(a.name) ? ' checked' : ''}><span><b>${esc(a.name)}</b><small>${a.missing} de ${a.total} sem versão do YouTube${a.rit ? ' · ' + esc(a.rit) : ''}</small></span></label></li>`).join('')
+    || `<li class="ptE">${PTMODE === 'done' ? 'Nenhum artista preparado ainda.' : 'Nenhum artista para preparar — está tudo pronto! 🎉'}</li>`;
+  $('#ptnTodo').textContent = r.nTodo != null ? `(${r.nTodo})` : ''; $('#ptnDone').textContent = r.nDone != null ? `(${r.nDone})` : '';
   $('#ptSaved').innerHTML = `✅ <b>${(r.known || 0).toLocaleString('pt-BR')}</b> músicas com versão do YouTube` + (r.knownLocal ? ` (${r.knownLocal.toLocaleString('pt-BR')} delas também na pasta)` : '') + ` · faltam ${(r.songs || 0).toLocaleString('pt-BR')}`;
   ptInfo(r.left);
 }
 function ptInfo(left){ const n = PTSEL.size; if (left != null) ptInfo.left = left; $('#ptInfo').textContent = `${n ? n + ' marcado' + (n > 1 ? 's' : '') + ' = ' + n + ' busca' + (n > 1 ? 's' : '') + ' · ' : ''}sobram ${ptInfo.left ?? '?'} buscas hoje`; $('#ptGo').textContent = n ? `Preparar ${n}` : 'Preparar'; }
-$('#btnPrepTv').addEventListener('click', () => { PTSEL = new Set(); $('#ptQ').value = ''; $('#ptRes').innerHTML = ''; $('#ptList').innerHTML = '<li class="ptE">Carregando os artistas…</li>'; $('#prepTv').classList.remove('hidden'); ptLoad(); setTimeout(() => $('#ptQ').focus(), 50); });
+$('#btnPrepTv').addEventListener('click', () => { PTMODE = 'todo'; document.querySelectorAll('#ptTabs button').forEach(x => { const on = x.dataset.pm === 'todo'; x.classList.toggle('on', on); x.classList.toggle('sec', !on); }); $('#ptGo').classList.remove('hidden'); PTSEL = new Set(); $('#ptQ').value = ''; $('#ptRes').innerHTML = ''; $('#ptList').innerHTML = '<li class="ptE">Carregando os artistas…</li>'; $('#prepTv').classList.remove('hidden'); ptLoad(); setTimeout(() => $('#ptQ').focus(), 50); });
 $('#ptClose').addEventListener('click', () => $('#prepTv').classList.add('hidden'));
 $('#ptQ').addEventListener('input', () => { clearTimeout(ptT); ptT = setTimeout(ptLoad, 250); });
 $('#ptList').addEventListener('change', e => { const c = e.target.closest('[data-a]'); if (!c) return; if (c.checked) PTSEL.add(c.dataset.a); else PTSEL.delete(c.dataset.a); ptInfo(); });

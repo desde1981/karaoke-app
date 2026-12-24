@@ -207,7 +207,7 @@ nav .live.hidden{display:none}
 .mItem{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:var(--ink);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:14px;padding:11px 12px;text-decoration:none}
 .mItem>span{font-size:22px;width:30px;text-align:center;flex:none}
 .mItem b{display:block;font-size:15px}.mItem small{display:block;font-size:12px;color:var(--muted)}
-.cfgTabs{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px}.cfgTabs::-webkit-scrollbar{display:none}.cfgTabs button{flex:none;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);font:inherit;font-size:13px;font-weight:700}.cfgTabs button.on{background:linear-gradient(90deg,#ff4fa3,#8b5cf6);border-color:transparent}
+#prepTabs{flex-wrap:nowrap}#prepTabs button{flex:1;padding:8px 6px;font-size:12.5px}.cfgTabs{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px}.cfgTabs::-webkit-scrollbar{display:none}.cfgTabs button{flex:none;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);font:inherit;font-size:13px;font-weight:700}.cfgTabs button.on{background:linear-gradient(90deg,#ff4fa3,#8b5cf6);border-color:transparent}
 .cfgPane{display:none;flex-direction:column;gap:10px}.cfgPane.on{display:flex}.cfgHint{font-size:12px;color:var(--muted)}
 .cfgCard{width:min(420px,100%)!important;max-height:88vh;overflow:auto}
 .cfgForm{display:flex;flex-direction:column;gap:10px}
@@ -391,6 +391,7 @@ nav .live.hidden{display:none}
   <h3>🎉 Preparar a festa</h3>
   <p>Marque os artistas da festa. Para cada um o karaokê faz <b>uma</b> busca no YouTube e guarda as versões karaokê das músicas dele que ainda faltam. No dia elas tocam direto, sem gastar busca.</p>
   <div class="learnBox" id="prepSaved"></div>
+  <div class="cfgTabs" id="prepTabs"><button type="button" data-pm="todo" class="on">Para preparar <span id="pnTodo"></span></button><button type="button" data-pm="done">Já preparados <span id="pnDone"></span></button></div>
   <input id="prepQ" type="search" style="letter-spacing:0;font-size:16px;text-align:left" placeholder="🔎 Filtrar artista…" autocomplete="off">
   <ul id="prepList" class="prepList"></ul>
   <small id="prepInfo" style="color:var(--muted);margin:6px 0"></small>
@@ -1137,20 +1138,24 @@ document.addEventListener('visibilitychange', async () => { // voltou do YouTube
   try { const t = await navigator.clipboard.readText(); if (/youtu/.test(t) && !$('#yhLink').value) $('#yhLink').value = t.trim(); } catch {}
 });
 /* preparar a festa: lista dos artistas que ainda têm músicas faltando, na ordem do aprendizado (nacionais, épocas, populares) */
-let PSEL = new Set(), PLIST = [], pqT = 0;
+let PSEL = new Set(), PLIST = [], pqT = 0, PMODE = 'todo';
+$('#prepTabs').addEventListener('click', e => { const b = e.target.closest('[data-pm]'); if (!b) return; vib(); PMODE = b.dataset.pm; document.querySelectorAll('#prepTabs button').forEach(x => x.classList.toggle('on', x === b)); $('#prepGo').classList.toggle('hidden', PMODE === 'done'); prepLoad(); });
 async function prepLoad(){
-  const r = await fetch('/api/prepare-list?q=' + encodeURIComponent($('#prepQ').value.trim())).then(x => x.json()).catch(() => null);
+  const r = await fetch('/api/prepare-list?mode=' + PMODE + '&q=' + encodeURIComponent($('#prepQ').value.trim())).then(x => x.json()).catch(() => null);
   if (!r?.ok) { $('#prepList').innerHTML = '<li class="empty">Não consegui carregar a lista.</li>'; return; }
-  PLIST = r.list; prepRender(); prepInfo(r.left, r.total);
+  PLIST = r.list; prepRender(); prepInfo(r.left, r.nTodo != null ? r.nTodo : r.total); $('#pnTodo').textContent = r.nTodo != null ? `(${r.nTodo})` : ''; $('#pnDone').textContent = r.nDone != null ? `(${r.nDone})` : '';
   $('#prepSaved').innerHTML = `✅ <b>${(r.known || 0).toLocaleString('pt-BR')}</b> músicas com versão do YouTube` + (r.knownLocal ? ` <small>(${r.knownLocal.toLocaleString('pt-BR')} delas também na pasta)</small>` : '') + `<br><small>Faltam ${(r.songs || 0).toLocaleString('pt-BR')} do catálogo · conta também as que têm vídeo na pasta, para tocar em qualquer lugar</small>`;
 }
 function prepRender(){
-  $('#prepList').innerHTML = PLIST.map(a => `<li><label class="prepItem${a.done ? ' done' : ''}"><input type="checkbox" data-a="${esc(a.name)}"${PSEL.has(a.name) ? ' checked' : ''}><span><b>${esc(a.name)}</b><small>${a.missing} de ${a.total} faltando${a.rit ? ' · ' + esc(a.rit) : ''}${a.done ? ' · já buscado' : ''}</small></span></label></li>`).join('') || '<li class="empty">Nenhum artista com músicas faltando.</li>';
+  $('#prepList').innerHTML = PLIST.map(a => PMODE === 'done'
+    ? `<li><div class="prepItem done"><span style="font-size:20px">✅</span><span><b>${esc(a.name)}</b><small>${a.total - a.missing} de ${a.total} com versão do YouTube${a.missing ? (a.missing > 1 ? ` · as ${a.missing} que faltam entram música por música` : ' · a que falta entra sozinha') : ''}</small></span></div></li>`
+    : `<li><label class="prepItem"><input type="checkbox" data-a="${esc(a.name)}"${PSEL.has(a.name) ? ' checked' : ''}><span><b>${esc(a.name)}</b><small>${a.missing} de ${a.total} faltando${a.rit ? ' · ' + esc(a.rit) : ''}</small></span></label></li>`).join('')
+    || `<li class="empty">${PMODE === 'done' ? 'Nenhum artista preparado ainda.' : 'Nenhum artista para preparar — está tudo pronto! 🎉'}</li>`;
 }
-function prepInfo(left, total){ const n = PSEL.size; $('#prepInfo').textContent = `${n ? n + ' marcado' + (n > 1 ? 's' : '') + ' = ' + n + ' busca' + (n > 1 ? 's' : '') + ' · ' : ''}sobram ${left ?? ST?.ytLeft ?? '?'} buscas hoje${total ? ' · ' + total.toLocaleString('pt-BR') + ' artistas com músicas faltando' : ''}`; $('#prepGo').textContent = n ? `Preparar ${n}` : 'Preparar'; }
+function prepInfo(left, total){ const n = PSEL.size; $('#prepInfo').textContent = `${n ? n + ' marcado' + (n > 1 ? 's' : '') + ' = ' + n + ' busca' + (n > 1 ? 's' : '') + ' · ' : ''}sobram ${left ?? ST?.ytLeft ?? '?'} buscas hoje${total ? ' · ' + total.toLocaleString('pt-BR') + ' artistas para preparar' : ''}`; $('#prepGo').textContent = n ? `Preparar ${n}` : 'Preparar'; }
 $('#prepList').addEventListener('change', e => { const c = e.target.closest('[data-a]'); if (!c) return; if (c.checked) PSEL.add(c.dataset.a); else PSEL.delete(c.dataset.a); prepInfo(); });
 $('#prepQ').addEventListener('input', () => { clearTimeout(pqT); pqT = setTimeout(prepLoad, 250); });
-$('#mPrep').addEventListener('click', () => { vib(); $('#menuModal').classList.add('hidden'); $('#prepRes').innerHTML = ''; PSEL = new Set(); $('#prepQ').value = '';
+$('#mPrep').addEventListener('click', () => { vib(); $('#menuModal').classList.add('hidden'); $('#prepRes').innerHTML = ''; PSEL = new Set(); $('#prepQ').value = ''; PMODE = 'todo'; document.querySelectorAll('#prepTabs button').forEach(x => x.classList.toggle('on', x.dataset.pm === 'todo')); $('#prepGo').classList.remove('hidden');
   $('#prepList').innerHTML = '<li class="empty">Carregando os artistas…</li>'; $('#prepModal').classList.remove('hidden'); prepLoad(); });
 $('#prepClose').addEventListener('click', () => $('#prepModal').classList.add('hidden'));
 $('#prepGo').addEventListener('click', async () => {
