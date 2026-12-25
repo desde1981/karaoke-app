@@ -32,6 +32,8 @@ if (!Array.isArray(CFG.videoDirs)) CFG.videoDirs = [];
 if (!CFG.authSalt) CFG.authSalt = crypto.randomBytes(16).toString('hex');
 function saveCfg() { try { fs.writeFileSync(CFG_FILE, JSON.stringify(CFG, null, 2)); } catch (e) { log('Não consegui salvar a configuração:', e.message); } }
 let STATS = { total: 0, partial: 0, ...readJSON(STATS_FILE, {}) };
+// as músicas tocadas só para conferir versões não contam na festa (limpa as de versões antigas)
+if (STATS.party && Array.isArray(STATS.party.list)) STATS.party.list = STATS.party.list.filter(x => !(x && (x.by === 'Avaliação' || x.name === 'Avaliação' || x.singer === 'Avaliação')));
 function saveStats() { try { fs.writeFileSync(STATS_FILE, JSON.stringify(STATS)); } catch {} }
 const LOG_FILE = path.join(BASE, 'karaoke-log.txt');
 const log = (...a) => {
