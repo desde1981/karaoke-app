@@ -935,20 +935,53 @@ let CHR = readJSON(CHR_FILE, {}); let chrT = 0;
 const saveChr = () => { clearTimeout(chrT); chrT = setTimeout(() => { try { fs.writeFileSync(CHR_FILE, JSON.stringify(CHR)); } catch {} }, 1500); };
 function chrByTitle(t) { const k = nrm(t); if (!k) return ''; for (const [id, r] of Object.entries(CHR)) if (nrm(r.t) === k) return id; return ''; }
 const cidOf = x => (x && (x.cid || chrByTitle(x.channel))) || '';
-function chrBad(r) { return r.vote === -1 || (r.swaps >= 5 && r.swaps / ((r.plays || 0) + r.swaps) > 0.4); }
+function chrBad(r) { const b = (r.swaps || 0) + 2 * (r.nope || 0), g = (r.plays || 0) + 2 * (r.good || 0); return r.vote === -1 || (b >= 5 && b / (g + b) > 0.4); }
 function chScore(cid) {
   const r = CHR[cid]; if (!r) return 0.5;
-  const q = ((r.plays || 0) + 1) / ((r.plays || 0) + (r.swaps || 0) + 2), pop = Math.min(1, Math.log10((r.views || 0) + 1) / 10) * 0.3;
+  const good = (r.plays || 0) + 3 * (r.good || 0), badv = (r.swaps || 0) + (r.meh || 0) + 3 * (r.nope || 0);
+  const q = (good + 1) / (good + badv + 2), pop = Math.min(1, Math.log10((r.views || 0) + 1) / 10) * 0.3;
   return q + pop + (r.vote === 1 ? 1 : 0) + (chrBad(r) ? -1.5 : 0);
 }
-function rankIds(ids) { if (!ids || ids.length < 2) return ids; return ids.map((x, i) => ({ x, i, s: chScore(cidOf(x)) })).sort((a, b) => b.s - a.s || a.i - b.i).map(o => o.x); }
+function rankIds(ids) { if (!ids || ids.length < 2) return ids; return ids.map((x, i) => ({ x, i, s: chScore(cidOf(x)) + (x.rate === 1 ? 3 : x.rate === -1 ? -0.7 : 0) })).sort((a, b) => b.s - a.s || a.i - b.i).map(o => o.x); }
 function chrNote(cid, title, k) { if (!cid) return; const r = CHR[cid] || (CHR[cid] = { t: title || '' }); if (title) r.t = title; r[k] = (r[k] || 0) + 1; saveChr(); }
 function ytInfoOf(code, id) { const h = code && YTC[code]; return (h && h.ids || []).find(x => x.id === id) || null; }
 function chrList() {
   const songs = {}; for (const h of Object.values(YTC)) for (const x of (h && h.ids) || []) { const c = cidOf(x); if (c) songs[c] = (songs[c] || 0) + 1; }
-  return Object.entries(CHR).map(([id, r]) => ({ id, title: r.t || id, views: r.views || 0, subs: r.subs || 0, videos: r.videos || 0, plays: r.plays || 0, swaps: r.swaps || 0, vote: r.vote || 0, songs: songs[id] || 0, bad: chrBad(r), score: Math.round(chScore(id) * 100) / 100 }))
+  return Object.entries(CHR).map(([id, r]) => ({ id, title: r.t || id, views: r.views || 0, subs: r.subs || 0, videos: r.videos || 0, plays: r.plays || 0, swaps: r.swaps || 0, good: r.good || 0, meh: r.meh || 0, nope: r.nope || 0, vote: r.vote || 0, songs: songs[id] || 0, bad: chrBad(r), score: Math.round(chScore(id) * 100) / 100 }))
     .filter(x => x.songs || x.vote || x.plays || x.swaps).sort((a, b) => b.score - a.score || b.songs - a.songs);
 }
+/* Avaliar versões: toca uma música do YouTube sorteada e o dono marca 👍 boa, 👎 ruim mas serve ou 🗑 não serve */
+function rateCur(curId, r) {
+  const c = S.current; if (!c || c.id !== curId || c.type !== 'yt' || !c.code) return { ok: false, msg: 'A música mudou ou não é do YouTube' };
+  let h = YTC[c.code]; if (!h || !h.ids || !h.ids.some(x => x.id === c.yt)) { const sh = sharedFor(c.code) || [c.yt]; h = YTC[c.code] = { ids: [...new Set([c.yt, ...sh, ...((h && h.ids) || []).map(x => x.id)])].map(id => ((YTC[c.code]?.ids) || []).find(x => x.id === id) || { id, title: '' }).slice(0, 5), at: Date.now() }; }
+  const x = h.ids.find(y => y.id === c.yt), cid = cidOf(x);
+  if (r === 'good') { x.rate = 1; chrNote(cid, x.channel, 'good'); saveYtc(); filesV++; toastAll('👍 Versão boa', 'ok'); return { ok: true, msg: '👍 Marcada como boa' + (cid ? ' (conta a favor do canal)' : '') }; }
+  if (r === 'meh') { x.rate = -1; chrNote(cid, x.channel, 'meh'); saveYtc(); filesV++; toastAll('👎 Versão ruim, mas serve', 'ok'); return { ok: true, msg: '👎 Ruim, mas serve: outras versões vêm antes' }; }
+  if (r !== 'bad') return { ok: false, msg: 'Opção inválida' };
+  const wasExtra = !!CHX.songs[c.code];
+  chrNote(cid, x.channel, 'nope'); BAD.yt[c.yt] = { code: c.code, title: c.title || '', at: Date.now() }; saveBad();
+  h.ids = h.ids.filter(y => y.id !== c.yt); if (!h.ids.length) delete YTC[c.code]; saveYtc(); filesV++;
+  const rest = h.ids.length ? rankIds(h.ids) : (sharedFor(c.code) || []).map(id => ({ id }));
+  if (rest.length) { S.current = { ...c, id: uid(), yt: rest[0].id, alts: rest.map(y => y.id), startedAt: Date.now() }; S.paused = false; toastAll('🗑 Não serve: tocando outra versão', 'ok'); broadcastState(); return { ok: true, msg: '🗑 Apagada. Tocando outra versão da mesma música' }; }
+  if (CHX.songs[c.code]) chxRemove(c.code);
+  toastAll('🗑 Não serve: pulando', 'ok'); S.paused = false; nextAfterSong();
+  return { ok: true, msg: wasExtra ? '🗑 Apagada e a música saiu do catálogo' : '🗑 Apagada. A música fica sem versão até achar outra' };
+}
+function playRandomYt(onlyNew) {
+  const pool = [];
+  for (const s0 of CAT.values()) { if (!hasYt(s0.code)) continue; const h = YTC[s0.code]; if (onlyNew && h && h.ids && h.ids.some(x => x.rate)) continue; pool.push(s0.code); }
+  if (!pool.length) return { ok: false, msg: 'Nenhuma música do YouTube para sortear' };
+  // de preferência as que sabem de qual canal vieram (assim a nota também vale para o ranking do canal)
+  const withCh = pool.filter(c => (YTC[c]?.ids || []).some(x => cidOf(x))), from = withCh.length && Math.random() < 0.85 ? withCh : pool;
+  const code = from[Math.floor(Math.random() * from.length)], s0 = CAT.get(code), h = YTC[code];
+  const ids = h && h.ids && h.ids.length ? rankIds(h.ids.filter(x => !BAD.yt[x.id])).map(x => x.id) : (sharedFor(code) || []);
+  if (!ids.length) return { ok: false, msg: 'Sorteio sem versão, tente de novo' };
+  const it = { id: uid(), type: 'yt', yt: ids[0], alts: ids, code, title: s0.title, artist: s0.artist, by: 'Avaliação' };
+  S.queue.unshift(it); S.stopped = false; if (S.current || S.waitUntil) startNext(); else maybeStart(); broadcastState();
+  return { ok: true, msg: `🎲 Tocando ${code} · ${s0.title}` };
+}
+function curYtInfo() { const c = S.current; if (!c || c.type !== 'yt') return null; const x = ytInfoOf(c.code, c.yt) || {}; const cid = cidOf(x), r = CHR[cid];
+  return { cur: c.id, code: c.code || '', title: c.title || '', artist: c.artist || '', yt: c.yt, channel: x.channel || (r && r.t) || '', rate: x.rate || 0, versions: ((c.code && YTC[c.code]?.ids) || []).length || (sharedFor(c.code) || []).length, chScore: cid ? Math.round(chScore(cid) * 100) / 100 : null }; }
 /* Varrer canais de karaokê: em vez de buscar música por música (100 pontos da cota cada busca), lê a lista inteira
    de vídeos dos canais de karaokê (1 ponto para cada 50 vídeos) e cruza com o catálogo. Só preenche músicas que
    ainda não têm versão; não mexe em nada que já existe. As versões vindas daqui ficam marcadas com ch: 1. */
@@ -1512,6 +1545,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, { ok: true, plays, favs });
       }
       if (p === '/api/ch-scan') return json(res, { ok: true, ...chsPublic() });
+      if (p === '/api/rate-now') return json(res, { ok: true, now: curYtInfo() });
       if (p === '/api/ch-rank') return json(res, { ok: true, list: chrList().slice(0, 300) });
       if (p === '/api/ch-samples') { // amostras sorteadas de um canal, para conferir se o canal é bom
         const cid = String(u.searchParams.get('id') || ''), out = [], seenV = new Set();
@@ -1653,6 +1687,8 @@ const server = http.createServer(async (req, res) => {
         S.queue.splice(i, 1); broadcastState(); return json(res, { ok: true, msg: `Removida: ${label(q)}` });
       }
       if (p === '/api/reserve-yt') return json(res, await reserveYt(b));
+      if (p === '/api/rate') { if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403); return json(res, { ...rateCur(String(b.cur || ''), String(b.r || '')), now: curYtInfo() }); }
+      if (p === '/api/rate-random') { if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403); return json(res, { ...playRandomYt(!!b.onlyNew), now: curYtInfo() }); }
       if (p === '/api/ch-vote') { if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403);
         const cid = String(b.id || ''), v = +b.vote; if (!CHR[cid]) return json(res, { ok: false, msg: 'Canal não encontrado' });
         CHR[cid].vote = v === 1 ? 1 : v === -1 ? -1 : 0; saveChr(); YTC_DIRTY = true; log(`Canais: ${CHR[cid].t} marcado como ${v === 1 ? 'bom 👍' : v === -1 ? 'ruim 👎' : 'normal'}`);
