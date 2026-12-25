@@ -1151,7 +1151,10 @@ async function reserveCode(code){
 /* ---------- avisos ---------- */
 let osdTimer = 0, toastTimer = 0;
 function osdBar(icon, pct, txt){ const o = $('#osd'); o.innerHTML = `<span>${icon}</span><div class="bar"><i style="width:${pct}%"></i></div><span style="min-width:6.5em">${txt}</span>`; o.classList.add('show'); clearTimeout(osdTimer); osdTimer = setTimeout(() => o.classList.remove('show'), 1600); }
-function toast(msg, type = '', ms = 3800){ const t = $('#toast'); t.textContent = msg; t.className = 'show ' + type; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', ms); }
+// avisos de confirmação ("reservada", "pulada", "salvo"…) não aparecem por cima da música nem da contagem:
+// a fila e o celular já mostram. Erros continuam aparecendo, e dentro das telas de configuração/busca também.
+function toastQuiet(type){ try { if (type === 'err') return false; const busy = !$('#player')?.classList.contains('hidden') || !$('#inter')?.classList.contains('hidden'); return busy ? !overlay || overlay === 'vers' : !overlay; } catch { return false; } }
+function toast(msg, type = '', ms = 3800){ if (toastQuiet(type)) return; const t = $('#toast'); t.textContent = msg; t.className = 'show ' + type; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', ms); }
 
 /* ---------- sobreposições ---------- */
 let overlay = null, capture = null, autoStats = false, autoStatsT = 0;

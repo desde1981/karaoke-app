@@ -674,4 +674,10 @@ html.typing #quick,html.typing #homeStats{display:none!important}
 .pArtist{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html.vert #searchOv h2 small{display:none}
 @media (max-width:1100px){#searchOv h2 small{display:none}}
+/* código digitado durante a música: pequeno, no canto, para não cobrir a letra */
+.miniEntry{right:calc(var(--u)*1.6)!important;bottom:calc(var(--u)*1.6)!important;padding:calc(var(--u)*.8) calc(var(--u)*1.1)!important;gap:calc(var(--u)*.4)!important;max-width:calc(var(--u)*26)!important}
+.miniEntry .digits b{width:calc(var(--u)*2.6)!important;height:calc(var(--u)*3.3)!important;font-size:calc(var(--u)*2.1)!important;border-radius:calc(var(--u)*.6)!important}
+.miniEntry .digits{gap:calc(var(--u)*.4)!important}
+.miniEntry .lbl{font-size:calc(var(--u)*.9)!important}
+.miniEntry .mi{font-size:calc(var(--u)*1.15)!important;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
