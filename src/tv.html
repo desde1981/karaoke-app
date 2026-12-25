@@ -158,6 +158,7 @@ body.playing #toast{top:calc(var(--u)*26)}
     <div class="rvBtns">
       <button type="button" data-rv="meh"><i>👎</i><b>Não gostei</b><kbd>←</kbd></button>
       <button type="button" data-rv="bad"><i>🗑</i><b>Não serve</b><kbd>↓</kbd></button>
+      <button type="button" data-rv="fav"><i id="rvStar">☆</i><b>Favoritar</b><kbd>OK</kbd></button>
       <button type="button" data-rv="good"><i>👍</i><b>Gostei</b><kbd>→</kbd></button>
       <button type="button" data-rv="stop"><i>⏹</i><b>Parar</b><kbd>↑</kbd></button>
     </div>
@@ -1310,8 +1311,12 @@ async function revInfo(){ const r = await api('/api/rate-now').catch(() => null)
   $('#rvTitle').textContent = `${n.code} · ${n.title}`;
   $('#rvSub').textContent = [n.artist, n.channel ? 'canal: ' + n.channel : '', n.versions > 1 ? n.versions + ' versões' : '', n.rate === 1 ? 'já marcada 👍' : n.rate === -1 ? 'já marcada 👎' : ''].filter(Boolean).join(' · '); }
 function revSync(m){ const on = !!(m.current && m.current.review); if (on !== REV_ON) { REV_ON = on; $('#revHud').classList.toggle('hidden', !on); }
-  if (on && m.current.id !== REV_CUR) { REV_CUR = m.current.id; $('#rvTitle').textContent = `${m.current.code || ''} · ${m.current.title || ''}`; $('#rvSub').textContent = m.current.artist || ''; revInfo(); } }
-async function revVote(r){ if (REV_BUSY || !REV_ON) return; REV_BUSY = true;
+  if (on && m.current.id !== REV_CUR) { REV_CUR = m.current.id; setTimeout(revStar, 50); $('#rvTitle').textContent = `${m.current.code || ''} · ${m.current.title || ''}`; $('#rvSub').textContent = m.current.artist || ''; revInfo(); } }
+function revStar(){ const c = ST?.current, el = $('#rvStar'); if (!el || !c) return; const on = isTvFav(c.code || '', ''); el.textContent = on ? '⭐' : '☆'; }
+async function revVote(r){
+  if (r === 'fav') { const c = ST?.current; if (!c || !REV_ON) return; const b = document.querySelector('#revHud [data-rv="fav"]'); b?.classList.add('hit'); setTimeout(() => b?.classList.remove('hit'), 400);
+    await toggleTvFav(c.code || '', c.code ? '' : c.yt, c.title || '', c.artist || ''); revStar(); return; } // favoritar não pula: dá para votar depois
+  if (REV_BUSY || !REV_ON) return; REV_BUSY = true;
   const b = document.querySelector(`#revHud [data-rv="${r}"]`); b?.classList.add('hit'); setTimeout(() => b?.classList.remove('hit'), 400);
   const res = await api('/api/rate', { cur: REV_CUR, r, next: r !== 'stop', onlyNew: true }).catch(() => null);
   if (!res?.ok) toast(res?.msg || 'Não deu', 'err'); else if (r === 'stop') toast('⏹ Conferir versões encerrado', 'ok'); else toast(res.msg.split(' · ')[0], 'ok');
@@ -1439,7 +1444,7 @@ document.addEventListener('pointerdown', unlock);
 document.addEventListener('keydown', async e => {
   if (GATE || !$('#scrOv').classList.contains('hidden')) return; // tela trancada pela senha / pergunta da tela
   // conferindo versões: → gostei, ← não gostei, ↓ não serve, ↑ parar
-  if (REV_ON && !overlay && !HELP_OPEN) { const m = { ArrowRight: 'good', ArrowLeft: 'meh', ArrowDown: 'bad', ArrowUp: 'stop' }[e.key]; if (m) { e.preventDefault(); e.stopImmediatePropagation(); revVote(m); return; } }
+  if (REV_ON && !overlay && !HELP_OPEN) { const m = { ArrowRight: 'good', ArrowLeft: 'meh', ArrowDown: 'bad', ArrowUp: 'stop', Enter: 'fav', ' ': 'fav' }[e.key]; if (m) { e.preventDefault(); e.stopImmediatePropagation(); revVote(m); return; } }
   if (!$('#prepTv').classList.contains('hidden')) { if (e.key === 'Escape') { e.preventDefault(); $('#prepTv').classList.add('hidden'); } return; }
   const k = keyName(e), K = KEYS;
   if (e.altKey || e.metaKey) return; // Alt+F4, Alt+Tab… ficam com o sistema
