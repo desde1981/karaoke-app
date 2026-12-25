@@ -940,7 +940,7 @@ function chScore(cid) {
   const r = CHR[cid]; if (!r) return 0.5;
   const good = (r.plays || 0) + 3 * (r.good || 0), badv = (r.swaps || 0) + (r.meh || 0) + 3 * (r.nope || 0);
   const q = (good + 1) / (good + badv + 2), pop = Math.min(1, Math.log10((r.views || 0) + 1) / 10) * 0.3;
-  return q + pop + (r.vote === 1 ? 1 : 0) + (chrBad(r) ? -1.5 : 0);
+  return q + pop + (r.vote === 1 ? 2 : 0) + (chrBad(r) ? -1.5 : 0); // 👍 do dono: o canal fica sempre na frente
 }
 function rankIds(ids) { if (!ids || ids.length < 2) return ids; return ids.map((x, i) => ({ x, i, s: chScore(cidOf(x)) + (x.rate === 1 ? 3 : x.rate === -1 ? -0.7 : 0) })).sort((a, b) => b.s - a.s || a.i - b.i).map(o => o.x); }
 function chrNote(cid, title, k) { if (!cid) return; const r = CHR[cid] || (CHR[cid] = { t: title || '' }); if (title) r.t = title; r[k] = (r[k] || 0) + 1; saveChr(); }

@@ -469,6 +469,7 @@ nav .live.hidden{display:none}
     <div class="learnBox" id="mcRateBox" style="display:none"></div>
     <div class="learnBox" style="margin-top:10px"><b>🏆 Ranking dos canais</b><br><small style="color:var(--muted)">A versão do canal mais bem colocado toca primeiro. Música trocada conta contra o canal; música cantada até o fim conta a favor. Marque 👍 nos canais bons e 👎 nos ruins.</small></div>
     <button type="button" class="btn sec" id="mcChRankBtn" style="width:100%">🏆 Ver ranking dos canais</button>
+    <input id="mcChQ" type="search" placeholder="🔎 Procurar canal no ranking" autocomplete="off" style="display:none">
     <div id="mcChRank" style="display:none"></div><style>#mcChSt a{color:#ff8fc8}</style>
     <label>Horário do aprendizado do YouTube<input id="mcLearnTime" type="time"></label>
     <label>Token do GitHub <small>para compartilhar com todos as versões aprendidas aqui</small><input id="mcGh" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole o token aqui"></label>
@@ -1216,14 +1217,16 @@ $('#mcRateBox').addEventListener('click', async e => { const b = e.target.closes
   if (r?.ok && b.dataset.rt !== 'bad') { const nx = document.createElement('button'); nx.type = 'button'; nx.className = 'btn'; nx.style.cssText = 'width:100%;margin-top:6px'; nx.textContent = '🎲 Próxima aleatória'; nx.onclick = () => $('#mcRateRnd').click(); b.parentElement.after(nx); b.parentElement.querySelectorAll('button').forEach(x => x.disabled = true); clearTimeout(rateT); rateT = setTimeout(rateNow, 15000); }
   else setTimeout(rateNow, 1200); });
 async function chRank(){
-  const r = await fetch('/api/ch-rank').then(x => x.json()).catch(() => null), el = $('#mcChRank'); if (!r) return; el.style.display = '';
+  const r = await fetch('/api/ch-rank').then(x => x.json()).catch(() => null), el = $('#mcChRank'); if (!r) return; el.style.display = ''; $('#mcChQ').style.display = '';
+  const q = norm($('#mcChQ').value.trim()); if (q) r.list = r.list.map((c, i) => ({ ...c, pos: i })).filter(c => norm(c.title).includes(q)); else r.list = r.list.map((c, i) => ({ ...c, pos: i }));
   const n = v => (+v || 0).toLocaleString('pt-BR'), big = v => v >= 1e9 ? (v / 1e9).toFixed(1).replace('.', ',') + ' bi' : v >= 1e6 ? (v / 1e6).toFixed(1).replace('.', ',') + ' mi' : v >= 1e3 ? Math.round(v / 1e3) + ' mil' : String(v || 0);
   el.innerHTML = !r.list.length ? '<div class="learnBox">Ainda não tem canais. Faça uma varredura dos canais primeiro.</div>' : r.list.map((c, i) => `<div class="learnBox" style="display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;margin:4px 0${c.bad ? ';opacity:.6' : ''}">
-    <div><b>${i + 1}º ${esc(c.title)}</b>${c.vote === 1 ? ' 👍' : ''}${c.bad ? ' 👎' : ''}<br><small style="color:var(--muted)">${n(c.songs)} músicas · ${big(c.views)} views · ${n(c.plays)} cantadas · ${n(c.swaps)} trocadas${c.good || c.meh || c.nope ? ` · avaliações: ${n(c.good)} 👍 ${n(c.meh)} 👎 ${n(c.nope)} 🗑` : ''}</small>
+    <div><b>${c.pos + 1}º ${esc(c.title)}</b>${c.vote === 1 ? ' 👍' : ''}${c.bad ? ' 👎' : ''}<br><small style="color:var(--muted)">${n(c.songs)} músicas · ${big(c.views)} views · ${n(c.plays)} cantadas · ${n(c.swaps)} trocadas${c.good || c.meh || c.nope ? ` · avaliações: ${n(c.good)} 👍 ${n(c.meh)} 👎 ${n(c.nope)} 🗑` : ''}</small>
     <br><a href="https://www.youtube.com/channel/${encodeURIComponent(c.id)}" target="_blank" rel="noopener" style="color:#ff8fc8;font-size:12px">abrir o canal</a> · <a href="#" data-smp="${esc(c.id)}" style="color:#ff8fc8;font-size:12px">🎧 ver amostras</a><div data-smpl="${esc(c.id)}" style="grid-column:1/-1"></div></div>
     <div style="display:flex;gap:4px"><button type="button" class="btn ${c.vote === 1 ? '' : 'sec'}" data-cv="1" data-cid="${esc(c.id)}" style="padding:6px 9px">👍</button><button type="button" class="btn ${c.vote === -1 ? '' : 'sec'}" data-cv="-1" data-cid="${esc(c.id)}" style="padding:6px 9px">👎</button></div></div>`).join('');
 }
-$('#mcChRankBtn').addEventListener('click', () => { vib(); const el = $('#mcChRank'); if (el.style.display === 'none') chRank(); else el.style.display = 'none'; });
+$('#mcChRankBtn').addEventListener('click', () => { vib(); const el = $('#mcChRank'); if (el.style.display === 'none') chRank(); else { el.style.display = 'none'; $('#mcChQ').style.display = 'none'; } });
+let chQT = 0; $('#mcChQ').addEventListener('input', () => { clearTimeout(chQT); chQT = setTimeout(chRank, 250); });
 $('#mcChRank').addEventListener('click', async e => {
   const sm = e.target.closest('[data-smp]');
   if (sm) { e.preventDefault(); vib(); const box = document.querySelector(`[data-smpl="${CSS.escape(sm.dataset.smp)}"]`); if (box.innerHTML && !sm.dataset.again) { box.innerHTML = ''; return; }
