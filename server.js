@@ -455,6 +455,7 @@ const hasFoto = name => { const f = fotoFile(name); try { return !!f && fs.statS
 const fotoUrl = name => { const f = fotoFile(name); try { return f ? `/api/foto?n=${encodeURIComponent(name)}&v=${Math.floor(fs.statSync(f).mtimeMs)}` : null; } catch { return null; } };
 function scoreZone(sc) { return sc >= 95 ? 5 : sc >= 85 ? 4 : sc >= 70 ? 3 : sc >= 50 ? 2 : 1; }
 function finishScore(c) { // fim da música: média dos votos, de 0 a 100; sem votos, não mostra nada
+  if (c && c.review) return false; // música tocada só para avaliar a versão: não dá nota
   if (!c || VOTE.id !== c.id || (!VOTE.by.size && !VOTE.reN)) return false; // sem votos e sem reações: não mostra nota
   const vals = [...VOTE.by.values()].map(x => x.v), avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
   // a nota dos votos vale até 90; os outros 10 pontos são a energia da plateia (reações), para que só dê 100 com votos altos E muita reação
@@ -951,7 +952,12 @@ function chrList() {
     .filter(x => x.songs || x.vote || x.plays || x.swaps).sort((a, b) => b.score - a.score || b.songs - a.songs);
 }
 /* Avaliar versões: toca uma música do YouTube sorteada e o dono marca 👍 boa, 👎 ruim mas serve ou 🗑 não serve */
-function rateCur(curId, r) {
+function rateCur(curId, r, next, onlyNew) {
+  const res = rateCur0(curId, r, next);
+  if (res.ok && next) { const nx = playRandomYt(onlyNew); if (!nx.ok) res.msg += ' · ' + nx.msg; }
+  return res;
+}
+function rateCur0(curId, r, next) {
   const c = S.current; if (!c || c.id !== curId || c.type !== 'yt' || !c.code) return { ok: false, msg: 'A música mudou ou não é do YouTube' };
   let h = YTC[c.code]; if (!h || !h.ids || !h.ids.some(x => x.id === c.yt)) { const sh = sharedFor(c.code) || [c.yt]; h = YTC[c.code] = { ids: [...new Set([c.yt, ...sh, ...((h && h.ids) || []).map(x => x.id)])].map(id => ((YTC[c.code]?.ids) || []).find(x => x.id === id) || { id, title: '' }).slice(0, 5), at: Date.now() }; }
   const x = h.ids.find(y => y.id === c.yt), cid = cidOf(x);
@@ -962,10 +968,10 @@ function rateCur(curId, r) {
   chrNote(cid, x.channel, 'nope'); BAD.yt[c.yt] = { code: c.code, title: c.title || '', at: Date.now() }; saveBad();
   h.ids = h.ids.filter(y => y.id !== c.yt); if (!h.ids.length) delete YTC[c.code]; saveYtc(); filesV++;
   const rest = h.ids.length ? rankIds(h.ids) : (sharedFor(c.code) || []).map(id => ({ id }));
-  if (rest.length) { S.current = { ...c, id: uid(), yt: rest[0].id, alts: rest.map(y => y.id), startedAt: Date.now() }; S.paused = false; toastAll('🗑 Não serve: tocando outra versão', 'ok'); broadcastState(); return { ok: true, msg: '🗑 Apagada. Tocando outra versão da mesma música' }; }
-  if (CHX.songs[c.code]) chxRemove(c.code);
-  toastAll('🗑 Não serve: pulando', 'ok'); S.paused = false; nextAfterSong();
-  return { ok: true, msg: wasExtra ? '🗑 Apagada e a música saiu do catálogo' : '🗑 Apagada. A música fica sem versão até achar outra' };
+  if (rest.length && !next) { S.current = { ...c, id: uid(), yt: rest[0].id, alts: rest.map(y => y.id), startedAt: Date.now() }; S.paused = false; toastAll('🗑 Não serve: tocando outra versão', 'ok'); broadcastState(); return { ok: true, msg: '🗑 Apagada. Tocando outra versão da mesma música' }; }
+  if (!rest.length && CHX.songs[c.code]) chxRemove(c.code);
+  if (!next) { toastAll('🗑 Não serve: pulando', 'ok'); S.paused = false; nextAfterSong(); }
+  return { ok: true, msg: rest.length ? '🗑 Versão apagada (a música tem outra guardada)' : wasExtra ? '🗑 Apagada e a música saiu do catálogo' : '🗑 Apagada. A música fica sem versão até achar outra' };
 }
 function playRandomYt(onlyNew) {
   const pool = [];
@@ -976,7 +982,7 @@ function playRandomYt(onlyNew) {
   const code = from[Math.floor(Math.random() * from.length)], s0 = CAT.get(code), h = YTC[code];
   const ids = h && h.ids && h.ids.length ? rankIds(h.ids.filter(x => !BAD.yt[x.id])).map(x => x.id) : (sharedFor(code) || []);
   if (!ids.length) return { ok: false, msg: 'Sorteio sem versão, tente de novo' };
-  const it = { id: uid(), type: 'yt', yt: ids[0], alts: ids, code, title: s0.title, artist: s0.artist, by: 'Avaliação' };
+  const it = { id: uid(), type: 'yt', yt: ids[0], alts: ids, code, title: s0.title, artist: s0.artist, by: 'Avaliação', review: 1 };
   S.queue.unshift(it); S.stopped = false; if (S.current || S.waitUntil) startNext(); else maybeStart(); broadcastState();
   return { ok: true, msg: `🎲 Tocando ${code} · ${s0.title}` };
 }
@@ -1687,7 +1693,7 @@ const server = http.createServer(async (req, res) => {
         S.queue.splice(i, 1); broadcastState(); return json(res, { ok: true, msg: `Removida: ${label(q)}` });
       }
       if (p === '/api/reserve-yt') return json(res, await reserveYt(b));
-      if (p === '/api/rate') { if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403); return json(res, { ...rateCur(String(b.cur || ''), String(b.r || '')), now: curYtInfo() }); }
+      if (p === '/api/rate') { if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403); return json(res, { ...(b.r === 'skip' ? playRandomYt(!!b.onlyNew) : rateCur(String(b.cur || ''), String(b.r || ''), !!b.next, !!b.onlyNew)), now: curYtInfo() }); }
       if (p === '/api/rate-random') { if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403); return json(res, { ...playRandomYt(!!b.onlyNew), now: curYtInfo() }); }
       if (p === '/api/ch-vote') { if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403);
         const cid = String(b.id || ''), v = +b.vote; if (!CHR[cid]) return json(res, { ok: false, msg: 'Canal não encontrado' });
