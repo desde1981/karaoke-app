@@ -1133,9 +1133,16 @@ async function learn(manual) {
   const msReset = (() => { try { const la = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles' })), mid = new Date(la); mid.setHours(24, 0, 0, 0); return mid - la; } catch { return 864e5; } })();
   const nearReset = msReset <= 5 * 3600000, reserve = nearReset ? 0 : Math.max(0, +CFG.learnReserve || 0);
   const free = (+CFG.quotaPerDay || 100) - usedToday() - reserve;
-  const max = Math.min(nearReset ? (+CFG.quotaPerDay || 100) : Math.max(1, +CFG.learnMax || 90), free);
+  let max = Math.min(nearReset ? (+CFG.quotaPerDay || 100) : Math.max(1, +CFG.learnMax || 90), free);
   if (nearReset) log(`Aprender: faltam ${Math.round(msReset / 60000)} min para a cota do YouTube renovar — usando todas as ${Math.max(0, free)} buscas que sobraram.`);
   if (max <= 0) { LEARN = { ...LEARN, lastRun: Date.now(), lastDay: today(), msg: `Sem sobra de cota hoje (${usedToday()} buscas usadas; reserva de ${CFG.learnReserve}) — tenta de novo amanhã` }; saveLearn(); return { ok: true, msg: LEARN.msg }; }
+  // primeiro a varredura dos canais (rende muito mais por ponto da cota); com o que sobrar, as buscas por artista
+  if (CFG.learnChannels !== false && !CHS.running && max >= 3) {
+    const u0 = usedToday(); log('Aprender: primeiro a varredura dos canais de karaokê');
+    try { await channelScan({ budget: max * 100 }); } catch (e) { log('Aprender: varredura dos canais:', e.message); }
+    max = Math.min(max - (usedToday() - u0), (+CFG.quotaPerDay || 100) - usedToday() - reserve);
+    if (max <= 0 || STOP_YT) { LEARN = { ...LEARN, lastRun: Date.now(), lastDay: today(), learned: CHS.added + (CHS.extras || 0), msg: `Varredura dos canais: +${CHS.added} músicas${CHS.extras ? `, +${CHS.extras} fora do catálogo` : ''} (${CHS.msg || ''})` }; saveLearn(); return { ok: true, msg: LEARN.msg }; }
+  }
   LEARN.running = true; STOP_YT = false; let tried = 0, ok = 0, stop = '';
   const list = learnQueue(); log(`Aprender: ${list.length} músicas sem vídeo e sem versão guardada; buscando até ${max}.`);
   // artistas com várias músicas faltando: uma busca pelo artista (50 vídeos) resolve várias de uma vez
