@@ -980,7 +980,7 @@ async function chrPush() {
   if (!CFG.githubToken || !Object.keys(CHR_D).length || !/^[\w.-]+\/[\w.-]+$/.test(CFG.updateRepo || '')) return;
   for (let tries = 0; tries < 3; tries++) {
     let sha = null, rem = {};
-    try { const f = await ghApi('GET', CHR_URL() + '?ref=main'); sha = f.sha; rem = JSON.parse(Buffer.from(f.content || '', 'base64').toString('utf8') || '{}'); } catch (e) { if (e.status !== 404) throw e; }
+    try { const f = await ghFresh(CHR_URL()); sha = f.sha; rem = JSON.parse(f.text || '{}'); } catch (e) { if (e.status !== 404) throw e; }
     const send = CHR_D; const out = { ...rem }; for (const [id, d] of Object.entries(send)) out[id] = chrMerge1(rem[id], d);
     try { await ghApi('PUT', CHR_URL(), { message: `Ranking dos canais: ${Object.keys(send).length} canais com votos novos`, content: Buffer.from(JSON.stringify(out)).toString('base64'), branch: 'main', ...(sha ? { sha } : {}) });
       CHR_R = out; CHR_D = {}; try { fs.mkdirSync(path.dirname(CHR_R_FILE), { recursive: true }); fs.writeFileSync(CHR_R_FILE, JSON.stringify(CHR_R)); fs.writeFileSync(CHR_D_FILE, '{}'); } catch {}
@@ -1349,7 +1349,8 @@ async function syncExtraCatalog() {
   } catch (e) { if (!/404/.test(e.message)) log('YouTube compartilhado:', e.message); }
   try { await chrPull(); if (CFG.githubToken && Object.keys(CHR_D).length) chrPush().catch(e => log('Ranking dos canais:', e.message)); } catch (e) { if (!/404/.test(e.message)) log('Ranking dos canais:', e.message); }
   try { // músicas dos canais (6 dígitos)
-    if (CFG.githubToken) { const before = chxText(CHX); await chxPull(); if (chxText(CHX) !== before) changed = true; }
+    if (CFG.githubToken) { const before = chxText(CHX); const r = await chxPull(); if (chxText(CHX) !== before) changed = true;
+      if (r && Object.keys(CHX.songs).length > Object.keys(r.x.songs).length) { log(`Canais: ${Object.keys(CHX.songs).length - Object.keys(r.x.songs).length} músicas daqui não estão no GitHub, enviando`); chxPush().catch(e => log('Canais:', e.message)); } }
     else { const buf = await getBuf(`https://raw.githubusercontent.com/${CFG.updateRepo}/main/catalogo/canais.cat`); let old = null; try { old = fs.readFileSync(CHX_FILE); } catch {}
       if (buf.length > 20 && (!old || !old.equals(buf))) { fs.mkdirSync(EXTRA_DIR, { recursive: true }); fs.writeFileSync(CHX_FILE, buf); chxLoad(); changed = true; novasMus = true; log(`Músicas dos canais: ${Object.keys(CHX.songs).length}`); } }
   } catch (e) { if (!/404/.test(e.message)) log('Músicas dos canais:', e.message); }
@@ -1392,7 +1393,7 @@ function chxMerge(remote) { // junta a lista do GitHub com a daqui; código usad
 }
 const CHX_URL = () => `https://api.github.com/repos/${CFG.updateRepo}/contents/catalogo/canais.cat`;
 async function chxRemote() {
-  try { const f = await ghApi('GET', CHX_URL() + '?ref=main'); const txt = f.content ? Buffer.from(f.content, 'base64').toString('utf8') : f.download_url ? (await getBuf(f.download_url)).toString('utf8') : ''; return { sha: f.sha, x: chxParse(txt) }; }
+  try { const f = await ghFresh(CHX_URL()); return { sha: f.sha, x: chxParse(f.text) }; }
   catch (e) { if (e.status === 404) return { sha: null, x: chxParse('') }; throw e; }
 }
 async function chxPull() { if (!CFG.githubToken || !/^[\w.-]+\/[\w.-]+$/.test(CFG.updateRepo || '')) return; const r = await chxRemote(); CHX = chxMerge(r.x); chxSave(); return r; }
@@ -1461,7 +1462,7 @@ async function pushAnos() {
   if (!CFG.githubToken || !/^[\w.-]+\/[\w.-]+$/.test(CFG.updateRepo || '')) return;
   const url = `https://api.github.com/repos/${CFG.updateRepo}/contents/catalogo/anos-mb.json`;
   let sha, remote = {};
-  try { const f = await ghApi('GET', url + '?ref=main'); sha = f.sha; remote = JSON.parse(f.content ? Buffer.from(f.content, 'base64').toString('utf8') : (await getBuf(f.download_url)).toString('utf8')); } catch (e) { if (e.status !== 404) throw e; }
+  try { const f = await ghFresh(url); sha = f.sha; remote = JSON.parse(f.text || '{}'); } catch (e) { if (e.status !== 404) throw e; }
   const merged = { ...remote, ...MB }, sorted = {}; for (const k of Object.keys(merged).sort()) sorted[k] = merged[k];
   if (Object.keys(sorted).length === Object.keys(remote).length) return;
   await ghApi('PUT', url, { message: `Épocas: ${Object.keys(sorted).length} músicas consultadas`, content: Buffer.from(JSON.stringify(sorted)).toString('base64'), branch: 'main', ...(sha ? { sha } : {}) });
@@ -1490,13 +1491,20 @@ async function anosWorker() {
   }
 }
 
+// lê um arquivo do repositório sempre atualizado: arquivos acima de 1 MB vêm sem conteúdo na API de conteúdo e o link "raw"
+// pode estar com uma cópia velha de alguns minutos, o que fazia o envio seguinte apagar o que outro karaokê tinha acabado de enviar
+async function ghFresh(url) {
+  const f = await ghApi('GET', url + (url.includes('?') ? '' : '?ref=main'));
+  if (f.content && f.encoding === 'base64' && f.size < 900000) return { sha: f.sha, text: Buffer.from(f.content, 'base64').toString('utf8') };
+  const repo = (url.match(/repos\/([^/]+\/[^/]+)\//) || [])[1], b = await ghApi('GET', `https://api.github.com/repos/${repo}/git/blobs/${f.sha}`);
+  return { sha: f.sha, text: Buffer.from(b.content || '', 'base64').toString('utf8') };
+}
 async function shareYoutube() {
   if (!CFG.githubToken || !/^[\w.-]+\/[\w.-]+$/.test(CFG.updateRepo || '')) return { ok: false, msg: 'Sem token do GitHub' };
   const url = `https://api.github.com/repos/${CFG.updateRepo}/contents/catalogo/youtube.json`;
   try {
     let sha, remote = {};
-    try { const f = await ghApi('GET', url + '?ref=main'); sha = f.sha; if (f.content) remote = JSON.parse(Buffer.from(f.content, 'base64').toString('utf8'));
-      else if (f.download_url) remote = JSON.parse((await getBuf(f.download_url)).toString('utf8')); } catch (e) { if (e.status !== 404) throw e; }
+    try { const f = await ghFresh(url); sha = f.sha; remote = JSON.parse(f.text || '{}'); } catch (e) { if (e.status !== 404) throw e; }
     const merged = { ...remote }; let added = 0;
     for (const [code, h] of Object.entries(YTC)) {
       if (!h || !h.ids || !h.ids.length) continue;
