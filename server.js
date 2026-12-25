@@ -1707,7 +1707,10 @@ const server = http.createServer(async (req, res) => {
         S.queue.splice(i, 1); broadcastState(); return json(res, { ok: true, msg: `Removida: ${label(q)}` });
       }
       if (p === '/api/reserve-yt') return json(res, await reserveYt(b));
-      if (p === '/api/rate') { if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403); return json(res, { ...(b.r === 'skip' ? playRandomYt(!!b.onlyNew) : rateCur(String(b.cur || ''), String(b.r || ''), !!b.next, !!b.onlyNew)), now: curYtInfo() }); }
+      if (p === '/api/rate') { if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403); if (b.r === 'stop') { // sai do modo de conferir: tira as sorteadas da fila e encerra a atual
+          S.queue = S.queue.filter(x => !x.review); if (S.current && S.current.review) { S.current = null; S.paused = false; S.stopped = true; S.waitUntil = 0; saveState(); } broadcastState();
+          return json(res, { ok: true, msg: 'Conferir versões encerrado', now: null }); }
+        return json(res, { ...(b.r === 'skip' ? playRandomYt(!!b.onlyNew) : rateCur(String(b.cur || ''), String(b.r || ''), !!b.next, !!b.onlyNew)), now: curYtInfo() }); }
       if (p === '/api/rate-random') { if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403); return json(res, { ...playRandomYt(!!b.onlyNew), now: curYtInfo() }); }
       if (p === '/api/ch-vote') { if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403);
         const cid = String(b.id || ''), v = +b.vote; if (!CHR[cid]) return json(res, { ok: false, msg: 'Canal não encontrado' });

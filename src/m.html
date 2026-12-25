@@ -463,10 +463,6 @@ nav .live.hidden{display:none}
     <div class="learnBox" style="margin-top:10px"><b>🔭 Varrer canais de karaokê</b><br><small style="color:var(--muted)">Lê a lista inteira dos canais de karaokê do YouTube e completa as músicas que ainda não têm versão. Gasta bem menos cota que buscar música por música e usa toda a cota que sobrou no dia (para sozinho quando ela acaba). Não apaga nada do que já existe.</small></div>
     <button type="button" class="btn" id="mcChScan" style="width:100%">🔭 Varrer canais agora</button>
     <div class="learnBox" id="mcChSt" style="display:none"></div>
-    <div class="learnBox" style="margin-top:10px"><b>🎧 Conferir versões</b> <small>(só para avaliar, não para cantar)</small><br><small style="color:var(--muted)">Toca uma versão do YouTube sorteada, de preferência dos canais. Ao marcar 👍 boa, 👎 ruim mas serve ou 🗑 não serve, já pula para a próxima. Não serve apaga a versão. As notas também valem para o ranking do canal.</small></div>
-    <label class="chk"><input type="checkbox" id="mcRateNew" checked> Sortear só as que ainda não foram avaliadas</label>
-    <button type="button" class="btn" id="mcRateRnd" style="width:100%">▶ Começar a conferir</button>
-    <div class="learnBox" id="mcRateBox" style="display:none"></div>
     <div class="learnBox" style="margin-top:10px"><b>🏆 Ranking dos canais</b><br><small style="color:var(--muted)">A versão do canal mais bem colocado toca primeiro. Música trocada conta contra o canal; música cantada até o fim conta a favor. Marque 👍 nos canais bons e 👎 nos ruins.</small></div>
     <button type="button" class="btn sec" id="mcChRankBtn" style="width:100%">🏆 Ver ranking dos canais</button>
     <input id="mcChQ" type="search" placeholder="🔎 Procurar canal no ranking" autocomplete="off" style="display:none">
@@ -1197,30 +1193,6 @@ async function chLoad(){
   b.innerHTML = h; $('#mcChScan').disabled = !!r.running;
   clearTimeout(chT); if (r.running) chT = setTimeout(chLoad, 3000);
 }
-let rateT = 0, RNOW = null;
-function rateShow(n){
-  const b = $('#mcRateBox'); clearTimeout(rateT); RNOW = n;
-  if (!n) { b.style.display = 'none'; return; }
-  b.style.display = ''; const fc = n.code, fav = fc && isFav(fc);
-  b.innerHTML = `<b>${esc(n.code)} · ${esc(n.title)}</b><br><small>${esc(n.artist)}${n.channel ? ' · canal: ' + esc(n.channel) : ''}${n.versions > 1 ? ' · ' + n.versions + ' versões' : ''}${n.rate === 1 ? ' · já marcada 👍' : n.rate === -1 ? ' · já marcada 👎' : ''}</small>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px">
-      <button type="button" class="btn" data-rt="good" data-cur="${esc(n.cur)}">👍 Boa</button>
-      <button type="button" class="btn sec" data-rt="meh" data-cur="${esc(n.cur)}">👎 Ruim, serve</button>
-      <button type="button" class="btn sec" data-rt="bad" data-cur="${esc(n.cur)}">🗑 Não serve</button></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
-      <button type="button" class="btn sec" data-rt="fav">${fav ? '★ Nos favoritos' : '☆ Favoritar'}</button>
-      <button type="button" class="btn sec" data-rt="skip">⏭ Pular sem votar</button></div>`;
-  rateT = setTimeout(rateNow, 4000);
-}
-async function rateNow(){ if ($('#mcRateBox').closest('.hidden')) return; const r = await fetch('/api/rate-now').then(x => x.json()).catch(() => null); if (r) rateShow(r.now); }
-$('#mcRateRnd').addEventListener('click', async () => { vib(); const r = await admFetch('/api/rate-random', { onlyNew: $('#mcRateNew').checked }).catch(() => null); toast(r?.msg || 'Não deu', r?.ok ? 'ok' : 'err'); if (r?.now) rateShow(r.now); else setTimeout(rateNow, 1200); });
-$('#mcRateBox').addEventListener('click', async e => { const b = e.target.closest('[data-rt]'); if (!b || b.disabled) return; vib();
-  if (b.dataset.rt === 'fav') { if (RNOW?.code) { await toggleFav(RNOW.code, '', RNOW.title, RNOW.artist); rateShow(RNOW); } return; }
-  b.parentElement.parentElement.querySelectorAll('button').forEach(x => x.disabled = true);
-  // vota e já pula para a próxima sorteada (é só para conferir as versões, não para cantar)
-  const r = await admFetch('/api/rate', { cur: RNOW?.cur || b.dataset.cur, r: b.dataset.rt, next: true, onlyNew: $('#mcRateNew').checked }).catch(() => null);
-  if (!r?.ok) toast(r?.msg || 'Não deu', 'err'); else if (b.dataset.rt !== 'skip') toast(r.msg.split(' · ')[0], 'ok');
-  rateShow(r?.now || null); if (!r?.now) setTimeout(rateNow, 1200); });
 async function chRank(){
   const r = await fetch('/api/ch-rank').then(x => x.json()).catch(() => null), el = $('#mcChRank'); if (!r) return; el.style.display = ''; $('#mcChQ').style.display = '';
   const q = norm($('#mcChQ').value.trim()); if (q) r.list = r.list.map((c, i) => ({ ...c, pos: i })).filter(c => norm(c.title).includes(q)); else r.list = r.list.map((c, i) => ({ ...c, pos: i }));
@@ -1244,7 +1216,7 @@ $('#mcChRank').addEventListener('click', async e => {
 $('#mcChScan').addEventListener('click', async () => { vib(); const r = await admFetch('/api/ch-scan', {}).catch(() => null); toast(r?.msg || 'Não deu para começar', r?.ok ? 'ok' : 'err'); setTimeout(chLoad, 800); });
 $('#cfgTabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; vib();
   document.querySelectorAll('#cfgTabs button').forEach(x => x.classList.toggle('on', x === b));
-  document.querySelectorAll('.cfgPane').forEach(x => x.classList.toggle('on', x.dataset.p === b.dataset.t)); $('.cfgCard').scrollTop = 0; if (b.dataset.t === 'y') { chLoad(); rateNow(); } });
+  document.querySelectorAll('.cfgPane').forEach(x => x.classList.toggle('on', x.dataset.p === b.dataset.t)); $('.cfgCard').scrollTop = 0; if (b.dataset.t === 'y') chLoad(); });
 $('#mcShare').addEventListener('click', async () => { vib(); const st = $('#mcShareSt'); st.textContent = 'Enviando…';
   const r = await admFetch('/api/share', {}).catch(() => null); const sh = r?.learn?.share || r || {};
   st.textContent = r?.ok === false ? (r.msg || 'Não deu para enviar') : (sh.msg || r?.msg || 'Enviado'); });

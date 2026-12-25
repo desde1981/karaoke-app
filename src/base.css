@@ -654,4 +654,15 @@ html.lite .overlay,html.lite .modal,html.lite .panel{background-color:rgba(12,9,
 .ptE{color:var(--muted);padding:.5em}.ptBtns{display:flex;gap:calc(var(--u)*1);justify-content:flex-end}
 .st-q{color:#ffd36e}
 .ptTabs{display:flex;gap:calc(var(--u)*.6)}
+#revHud{position:absolute;left:50%;bottom:calc(var(--u)*7.5);transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*.8);pointer-events:auto}
+#revHud .rvInfo{background:rgba(10,8,30,.78);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:calc(var(--u)*.5) calc(var(--u)*1.2);text-align:center;max-width:80vw}
+#revHud .rvInfo b{display:block;font-size:calc(var(--u)*1.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#revHud .rvInfo span{font-size:calc(var(--u)*1);color:#b9b3e6}
+#revHud .rvBtns{display:flex;gap:calc(var(--u)*.8)}
+#revHud button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:calc(var(--u)*7.5);padding:calc(var(--u)*.6) calc(var(--u)*.8);border-radius:16px;background:rgba(10,8,30,.82);border:1px solid rgba(255,255,255,.16);color:#fff;transition:transform .15s,background .15s}
+#revHud button i{font-style:normal;font-size:calc(var(--u)*2.4);line-height:1}
+#revHud button b{font-size:calc(var(--u)*1)}
+#revHud button kbd{font:inherit;font-size:calc(var(--u)*1.1);font-weight:800;color:#3de0ff}
+#revHud button:hover,#revHud button.hit{transform:scale(1.08);background:rgba(61,224,255,.22)}
+#revHud button[data-rv=bad].hit{background:rgba(255,61,139,.35)}
 </style>
