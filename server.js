@@ -21,7 +21,7 @@ const RESTARTED = process.argv.includes('--restarted');
 const LEARN_MODE = process.argv.includes('--aprender');
 const IS_ANDROID = process.argv.includes('--android'); // app do celular (Node embutido)
 const ARG_IP = (process.argv.find(a => a.startsWith('--lan-ip=')) || '').slice(9); // chamado pela tarefa agendada do Windows
-const DEF_CFG = { scoreSkipped: false, port: 8080, title: 'Karaokê', videoDirs: [], catalogPath: '', youtubeApiKey: '', autoUpdate: true, updateRepo: 'desde1981/karaoke-app', pin: '', authSalt: '', gapSeconds: 30, fairQueue: true, applause: true, soundWhere: 'all', orient: 'h', screenOf: '', screenAsked: '', ytFallback: true, githubToken: '', tvName: 'TV', remoteServer: '', audioDelayMs: 0, learn: true, learnMax: 90, learnTime: '03:00', learnReserve: 20, quotaPerDay: 100, extraCatalog: true, screenFormat: 'auto', videoFit: 'contain',
+const DEF_CFG = { scoreSkipped: false, onlyMainLang: true, port: 8080, title: 'Karaokê', videoDirs: [], catalogPath: '', youtubeApiKey: '', autoUpdate: true, updateRepo: 'desde1981/karaoke-app', pin: '', authSalt: '', gapSeconds: 30, fairQueue: true, applause: true, soundWhere: 'all', orient: 'h', screenOf: '', screenAsked: '', ytFallback: true, githubToken: '', tvName: 'TV', remoteServer: '', audioDelayMs: 0, learn: true, learnMax: 90, learnTime: '03:00', learnReserve: 20, quotaPerDay: 100, extraCatalog: true, screenFormat: 'auto', videoFit: 'contain',
   openBrowser: true, kiosk: true, lanIp: '', volume: 80, resetTom: true };
 function readJSON(f, d) { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch { return d; } }
 let CFG = { ...DEF_CFG, ...readJSON(CFG_FILE, {}) };
@@ -120,6 +120,25 @@ const isExtra = f => path.resolve(f).toLowerCase().startsWith(path.resolve(EXTRA
 const OWN_INI = path.join(BASE, 'catalogo-proprio.ini');
 // músicas dos canais do YouTube que não estavam no catálogo: códigos de 6 dígitos, iguais em todos os karaokês (vêm do GitHub)
 const CHX_FILE = path.join(BASE, 'catalogo-extra', 'canais-youtube.cat'), CHX_GONE_FILE = path.join(BASE, 'karaoke-canais-removidas.json');
+/* músicas dos canais em outro idioma (japonês, coreano…): o padrão é só português, inglês e espanhol */
+// detecção simples de "outro idioma" (fora português, inglês e espanhol) pelo artista + título
+const deaccL = s => nrm(s);
+const FOREIGN_SCRIPT = /[\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F\u1100-\u11FF\u3040-\u30FF\u3130-\u318F\u3400-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF]/;
+const FOREIGN_WORDS = /\b(romanized|romaji|romanji|j-?pop|k-?pop|c-?pop|vocaloid|hatsune|bollywood|lagu|nhac|bisaya|tagalog)\b/i;
+const COMMON = new Set(('a o e de da do que se eu te me no na um uma os as em por pra para com nao meu minha voce amor vida la el los las y en mi tu yo es un una del con por te quiero corazon the you me my i love to of in on it is be and your all we this baby oh yeah no not don t s go get let girl boy man way night day time heart one two').split(' '));
+const JP_WORDS = new Set('no wa wo ga ni kimi boku watashi anata koi yume kokoro sayonara arigato aishiteru sakura hana sora'.split(' '));
+const ROMAJI = /^(?:(?:[kgsztdnhbpmr]y?|ch|sh|ts|f|j|w|y)?[aiueo]|n)+$/;
+function isForeign(artist, title) {
+  const raw = (artist || '') + ' ' + (title || '');
+  if (FOREIGN_SCRIPT.test(raw)) return 'escrita';
+  const t = deaccL(raw).toLowerCase();
+  if (FOREIGN_WORDS.test(t)) return 'palavra';
+  const all = t.replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean), w = all.filter(x => x.length > 1);
+  // japonês escrito com letras (romaji): todas as palavras com sílabas de japonês e algum pedaço bem típico
+  if (w.length >= 3 && !all.some(x => COMMON.has(x)) && w.every(x => ROMAJI.test(x)) && (w.some(x => JP_WORDS.has(x)) || (w.join(' ').match(/shi|chi|tsu|kyo|ryo|ryu|sho|kya|uu|ou/g) || []).length >= 2)) return 'romaji';
+  return '';
+}
+let CHX_HIDDEN = 0;
 let CHX = { next: 100001, songs: {}, fora: [] }, CHX_GONE = {}; // CHX.songs: código → { artist, title, id }; fora: vídeos que não voltam
 function chxParse(text) {
   const out = { next: 100001, songs: {}, fora: [] }; let cur = null;
@@ -193,6 +212,7 @@ function loadCatalog(force, pre) {
   { const ownCodes = new Set(); for (const x of info) if (!x.extra) for (const k of x.keys0) ownCodes.add(k); // complementar: conta só o que falta nos seus arquivos
     for (const x of info) { if (x.extra) x.added = x.keys0.filter(k => !ownCodes.has(k)).length; delete x.keys0; } }
   for (const c of Object.keys(CHX_GONE)) merged.delete(c);
+  CHX_HIDDEN = 0; if (CFG.onlyMainLang !== false) for (const [c, v] of merged) if (c.length === 6 && isForeign(v.artist, v.title)) { merged.delete(c); CHX_HIDDEN++; }
   CAT = merged; CAT_FILES = info;
   if (typeof fillAllDups === 'function') setTimeout(() => { try { chxReconcile(); fillAllDups(); } catch (e) { log('Repetidas:', e.message); } }, 3000);
   const src = !files.length ? '' : files.length === 1 ? files[0].f : `${files.length} arquivos de catálogo juntados`, mtime = 0;
@@ -1631,7 +1651,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === '/api/yt') return json(res, await ytSearch(String(u.searchParams.get('q') || '').slice(0, 120)));
       if ((p === '/api/config' || p === '/api/browse') && !isAdmin(req)) return json(res, NOADMIN(req), 403);
-      if (p === '/api/config') return json(res, { ...CFG, authSalt: undefined, youtubeApiKey: CFG.youtubeApiKey ? '••••' + CFG.youtubeApiKey.slice(-4) : '', githubToken: CFG.githubToken ? '••••' + CFG.githubToken.slice(-4) : '', catalogFound: catSource, catalogSize: CAT.size, catalogFiles: CAT_FILES, counts: counts(), android: IS_ANDROID, platform: process.platform, remote: { active: remoteActive(), base: REMOTE.base, msg: REMOTE.msg }, learn: learnStatus(), learnOn: CFG.learn !== false, bad: badCounts(), dirs: DIRSTAT, base: BASE, version: VERSION, update: UPD });
+      if (p === '/api/config') return json(res, { ...CFG, hiddenLang: CHX_HIDDEN, authSalt: undefined, youtubeApiKey: CFG.youtubeApiKey ? '••••' + CFG.youtubeApiKey.slice(-4) : '', githubToken: CFG.githubToken ? '••••' + CFG.githubToken.slice(-4) : '', catalogFound: catSource, catalogSize: CAT.size, catalogFiles: CAT_FILES, counts: counts(), android: IS_ANDROID, platform: process.platform, remote: { active: remoteActive(), base: REMOTE.base, msg: REMOTE.msg }, learn: learnStatus(), learnOn: CFG.learn !== false, bad: badCounts(), dirs: DIRSTAT, base: BASE, version: VERSION, update: UPD });
       if (p === '/api/browse') return json(res, await browse(u.searchParams.get('path') || '', u.searchParams.get('mode') || 'dir'));
       if (p.startsWith('/video/')) return serveVideo(req, res, p.slice(7, 12));
       if (p === '/api/events') {
@@ -1834,6 +1854,7 @@ const server = http.createServer(async (req, res) => {
         if (typeof b.pin === 'string') CFG.pin = b.pin.trim().slice(0, 20);
         if (typeof b.fairQueue === 'boolean') CFG.fairQueue = b.fairQueue;
         if (typeof b.scoreSkipped === 'boolean') CFG.scoreSkipped = b.scoreSkipped;
+        if (typeof b.onlyMainLang === 'boolean' && b.onlyMainLang !== (CFG.onlyMainLang !== false)) { CFG.onlyMainLang = b.onlyMainLang; setTimeout(() => loadCatalog(true), 300); }
         if (typeof b.applause === 'boolean') CFG.applause = b.applause;
         if (b.soundWhere === 'all' || b.soundWhere === 'local') CFG.soundWhere = b.soundWhere;
         if (typeof b.ytFallback === 'boolean') CFG.ytFallback = b.ytFallback;
