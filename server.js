@@ -1106,7 +1106,7 @@ async function channelScan(opts = {}) {
       c.read = read; if (!token) { CHS.done[c.id] = Date.now(); if (makeExtras) CHS.doneX[c.id] = Date.now(); }
       CHS.channels.push({ id: c.id, title: c.title, videos: c.videos, read, matched: c.matched, added: c.added, extras: c.extras, alts: c.alts || 0, hits: c.hits });
       if (c.added || c.alts) { saveYtc(); filesV++; }
-      if (c.extras) chxSave();
+      if (c.extras) { chxSave(); loadCatalog(true); } // as novas já aparecem na busca, sem esperar a varredura acabar
       saveChs();
     }
     CHS.msg = STOP_YT ? 'Parada pelo botão' : left() < 2 ? 'Parou: usou toda a cota do YouTube de hoje' : 'Varredura terminada';
