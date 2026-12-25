@@ -1934,7 +1934,7 @@ async function latestRelease() {
 }
 async function checkUpdate(manual) {
   if (checking || UPD.state === 'restart' || UPD.state === 'restarting') return; if (!manual && !CFG.autoUpdate) return;
-  if (IS_ANDROID) { UPD = { ...UPD, state: 'off', msg: 'No celular, o app avisa quando tem versão nova (baixar o .apk).' }; return; }
+  if (IS_ANDROID) { UPD = { ...UPD, state: 'off', msg: 'No celular: aperte Procurar atualização para ver se tem app novo (baixar o .apk).' }; return; }
   if (!process.pkg || !(process.platform === 'win32' || IS_LINUX)) { UPD = { ...UPD, state: 'off', msg: process.pkg ? `No Mac, baixe a versão nova em github.com/${CFG.updateRepo}/releases` : 'A atualização automática funciona só no Karaoke.exe do Windows.' }; return; }
   if (!/^[\w.-]+\/[\w.-]+$/.test(CFG.updateRepo || '')) { UPD = { ...UPD, state: 'off', msg: 'Repositório de atualização não configurado.' }; return; }
   checking = true;

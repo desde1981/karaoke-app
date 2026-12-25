@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
         startNodeOnce();
         waitServerThenLoad(0);
         ui.postDelayed(this::ipLoop, 5000);
-        new Thread(this::checkUpdate).start();
+        ui.postDelayed(() -> new Thread(() -> checkUpdate(false)).start(), 8000); // vê se tem versão nova no GitHub
     }
 
     private void hideBars() {
@@ -182,25 +182,29 @@ public class MainActivity extends Activity {
     }
 
     /* ---------- versão nova no GitHub ---------- */
-    private void checkUpdate() {
-        try {
+    private void checkUpdate(boolean manual) {
+        String latest = "", url = "https://github.com/desde1981/karaoke-app/releases/latest/download/Karaoke-Android.apk";
+        try { // pelo endereço da última versão (sem o limite de consultas da API do GitHub)
+            HttpURLConnection c = (HttpURLConnection) new URL("https://github.com/desde1981/karaoke-app/releases/latest").openConnection();
+            c.setInstanceFollowRedirects(false); c.setConnectTimeout(8000); c.setReadTimeout(8000);
+            String loc = c.getHeaderField("Location"); c.disconnect();
+            if (loc != null && loc.contains("/tag/")) latest = loc.substring(loc.lastIndexOf("/tag/") + 5).replaceFirst("^v", "");
+        } catch (Exception e) { Log.w(TAG, "Atualização: " + e); }
+        if (latest.isEmpty()) try {
             HttpURLConnection c = (HttpURLConnection) new URL("https://api.github.com/repos/desde1981/karaoke-app/releases/latest").openConnection();
             c.setRequestProperty("Accept", "application/vnd.github+json"); c.setConnectTimeout(8000); c.setReadTimeout(8000);
-            if (c.getResponseCode() != 200) return;
-            StringBuilder sb = new StringBuilder(); try (InputStream in = c.getInputStream()) { byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) sb.append(new String(buf, 0, n, "UTF-8")); }
-            JSONObject j = new JSONObject(sb.toString());
-            String latest = j.optString("tag_name", "").replaceFirst("^v", "");
-            String mine = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            if (cmp(latest, mine) <= 0) return;
-            JSONArray as = j.optJSONArray("assets"); String url = null;
-            for (int i = 0; as != null && i < as.length(); i++) { JSONObject a = as.getJSONObject(i); if (a.optString("name").toLowerCase().endsWith(".apk")) url = a.optString("browser_download_url"); }
-            if (url == null) return;
-            final String dl = url;
-            ui.post(() -> new AlertDialog.Builder(this).setTitle("Versão nova: " + latest)
-                .setMessage("Tem uma versão nova do Karaokê. Quer baixar agora? Depois é só abrir o arquivo baixado para instalar.")
-                .setPositiveButton("Baixar", (d, w) -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(dl))); } catch (Exception ignored) {} })
-                .setNegativeButton("Agora não", null).show());
+            if (c.getResponseCode() == 200) { StringBuilder sb = new StringBuilder(); try (InputStream in = c.getInputStream()) { byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) sb.append(new String(buf, 0, n, "UTF-8")); }
+                latest = new JSONObject(sb.toString()).optString("tag_name", "").replaceFirst("^v", ""); }
         } catch (Exception e) { Log.w(TAG, "Atualização: " + e); }
+        String mine = "";
+        try { mine = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) {}
+        final String lat = latest, me = mine, dl = url;
+        if (latest.isEmpty()) { if (manual) ui.post(() -> Toast.makeText(this, "Não consegui ver se tem versão nova (sem internet?)", Toast.LENGTH_LONG).show()); return; }
+        if (cmp(latest, mine) <= 0) { if (manual) ui.post(() -> Toast.makeText(this, "Você já está na versão mais nova (" + me + ")", Toast.LENGTH_LONG).show()); return; }
+        ui.post(() -> new AlertDialog.Builder(this).setTitle("Versão nova: " + lat)
+            .setMessage("Você está na " + me + ". Quer baixar a " + lat + " agora? Depois é só abrir o arquivo baixado para instalar por cima (os favoritos e as configurações continuam).")
+            .setPositiveButton("Baixar", (d, w) -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(dl))); } catch (Exception ignored) {} })
+            .setNegativeButton("Agora não", null).show());
     }
     private static int cmp(String a, String b) {
         String[] x = a.split("\\."), y = b.split("\\.");
@@ -243,6 +247,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void exit() { ui.post(MainActivity.this::exitApp); }
         @JavascriptInterface public String platform() { return "android"; }
+        @JavascriptInterface public void checkUpdate() { new Thread(() -> MainActivity.this.checkUpdate(true)).start(); } // botão "Procurar atualização"
         @JavascriptInterface public void goLocal() { ui.post(() -> web.loadUrl("http://127.0.0.1:" + PORT + "/?sozinho=1")); } // volta a usar o karaokê deste aparelho
     }
 }

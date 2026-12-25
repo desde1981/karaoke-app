@@ -1357,6 +1357,7 @@ $('#nsGo').onclick = async () => { $('#nsInfo').textContent = 'Conectando…';
 $('#btnAddDir').onclick = () => openBrowse('dir', '', p => { if (!draftDirs.includes(p)) draftDirs.push(p); renderDirs(); });
 $('#btnPickCat').onclick = () => { const cur = $('#cfCat').value.trim(); openBrowse('file', cur ? cur.replace(/[\\/][^\\/]*\.ini$/i, '') : (draftDirs[0] || ''), p => { $('#cfCat').value = p; saveSetup(); }); };
 $('#btnUpd').onclick = async () => {
+  if (window.KaraokeAndroid && KaraokeAndroid.checkUpdate) { try { KaraokeAndroid.checkUpdate(); toast('Procurando versão nova do app…'); } catch {} }
   const c0 = await api('/api/config');
   if (c0.update?.state === 'ready') { const r = await api('/api/update', {install:true}); toast(r.installing ? 'Instalando… o karaokê reinicia em segundos' : r.msg, r.installing ? 'ok' : 'err'); return; }
   $('#updInfo').textContent = 'Procurando atualização…'; const r = await api('/api/update', {}); renderUpd(await api('/api/config')); toast(r.update.msg || 'Pronto'); };
