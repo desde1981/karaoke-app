@@ -659,23 +659,29 @@ function loadYtApi(){
   return ytReady;
 }
 async function playYt(it){
+  ytEndHidden = false; $('#ytWrap').style.visibility = '';
   $('#ytWrap').classList.remove('hidden'); video.classList.add('hidden');
   try { await loadYtApi(); } catch (e) { toast('Não consegui carregar o YouTube (sem internet?)', 'err'); return ended('sem internet'); }
   if (current !== it) return;
   if (!yt) {
     await new Promise(res => { yt = new YT.Player('yt', {videoId:it.yt, playerVars:{autoplay:1, controls:0, rel:0, modestbranding:1, iv_load_policy:3, fs:0, disablekb:1, playsinline:1},
       events:{onReady:() => { yt.setVolume(ST.volume); if (!SOM()) yt.mute(); if (it.resumeAt > 5) yt.seekTo(it.resumeAt, true); yt.playVideo(); res(); },
-        onStateChange:e => { if (e.data === YT.PlayerState.ENDED && current?.type === 'yt') ended();
+        onStateChange:e => { if (e.data === YT.PlayerState.ENDED && current?.type === 'yt') { ytHideEnd(); ended(); }
           // conferindo versões: 1x normal, ou 2x se escolher (para passar rápido pelas introduções longas)
           if (e.data === YT.PlayerState.PLAYING) { try { const want = current?.review ? REV_SPEED : 1; if (yt.getPlaybackRate() !== want) yt.setPlaybackRate(want); } catch {} } },
         onError:e => { if (current?.type === 'yt') ended({2:'vídeo inválido', 5:'erro do player', 100:'vídeo não encontrado', 101:'o dono não permite tocar fora do YouTube', 150:'o dono não permite tocar fora do YouTube'}[e.data] || 'erro ' + e.data); }}}); });
   } else { yt.loadVideoById(it.resumeAt > 5 ? {videoId: it.yt, startSeconds: it.resumeAt} : it.yt); yt.setVolume(ST.volume); if (!SOM()) yt.mute(); else yt.unMute(); }
   clearInterval(ytTimer);
-  ytTimer = setInterval(() => { try { const d = yt.getDuration(), t = yt.getCurrentTime(); $('#progBar').style.width = d ? (t / d * 100) + '%' : 0; updatePrep(t, d); } catch {} }, 1000);
+  $('#ytWrap').style.visibility = '';
+  ytTimer = setInterval(() => { try { const d = yt.getDuration(), t = yt.getCurrentTime(); $('#progBar').style.width = d ? (t / d * 100) + '%' : 0; updatePrep(t, d);
+    // perto do fim: esconde o vídeo antes do YouTube mostrar a grade de "Mais vídeos" do canal
+    if (d > 5 && t >= d - 1.2 && current?.type === 'yt' && !ytEndHidden) { ytHideEnd(); try { yt.pauseVideo(); } catch {} ended(); } } catch {} }, 250);
 }
+let ytEndHidden = false;
+function ytHideEnd(){ if (ytEndHidden) return; ytEndHidden = true; $('#ytWrap').style.visibility = 'hidden'; }
 function restartLocal(){
   if (current.type === 'local') { video.currentTime = 0; video.play().catch(() => {}); }
-  else if (yt && yt.seekTo) { yt.seekTo(0, true); yt.playVideo(); }
+  else if (yt && yt.seekTo) { ytEndHidden = false; $('#ytWrap').style.visibility = ''; yt.seekTo(0, true); yt.playVideo(); }
   $('#prep').classList.remove('show'); showNowCard(current); osdBar('⏮', 0, 'Do começo');
 }
 function stopAll(){
