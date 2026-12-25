@@ -105,7 +105,8 @@ body.playing #toast{top:calc(var(--u)*26)}
 .qrMini{position:absolute;right:calc(var(--u)*2);top:calc(var(--u)*2);z-index:3;line-height:0}
 .qrMini img{width:calc(var(--u)*11);height:calc(var(--u)*11);border-radius:calc(var(--u)*1);background:#fff;padding:calc(var(--u)*.5);box-shadow:0 0 calc(var(--u)*2.5) rgba(0,0,0,.55)}
 #ytWrap{position:absolute;inset:0;background:#000}
-#ytWrap iframe{width:100%;height:100%;border:0}
+#ytWrap iframe{width:100%;height:100%;border:0;pointer-events:none}
+#ytCover{position:absolute;left:0;right:0;top:0;height:12%;background:linear-gradient(#000 70%,rgba(0,0,0,0));opacity:0;transition:opacity .4s;pointer-events:none}#ytCover.on{opacity:1} /* sem o mouse em cima, o YouTube não mostra o título, o canal e os botões dele */
 .by{color:var(--pink);font-weight:600}
 .ytTag{display:inline-block;font-size:.72em;font-weight:800;padding:0 .45em;border-radius:.3em;background:#ff2a2a;color:#fff;vertical-align:.12em;letter-spacing:.02em}
 .results img{width:calc(var(--u)*11);height:calc(var(--u)*6.2);object-fit:cover;border-radius:calc(var(--u)*.7)}
@@ -149,7 +150,7 @@ body.playing #toast{top:calc(var(--u)*26)}
 <div id="player" class="screen hidden">
   <div id="playerBg"></div>
   <video id="video" playsinline preload="auto"></video>
-  <div id="ytWrap" class="hidden"><div id="yt"></div></div>
+  <div id="ytWrap" class="hidden"><div id="yt"></div><div id="ytCover"></div></div>
   <div class="prog"><i id="progBar"></i></div>
   <div class="nextBar" id="nextBar"><div class="tomBadge hidden" id="tomBadge"></div><div class="nxLbl hidden" id="nxLbl">Próximas</div><div id="nxItems" style="display:contents"></div><div class="nxMore hidden" id="nxMore"></div></div>
   <div class="nowCard glass out" id="nowCard"></div>
@@ -669,6 +670,9 @@ async function playYt(it){
       events:{onReady:() => { yt.setVolume(ST.volume); if (!SOM()) yt.mute(); if (it.resumeAt > 5) yt.seekTo(it.resumeAt, true); yt.playVideo(); res(); },
         onStateChange:e => { if (e.data === YT.PlayerState.ENDED && current?.type === 'yt') { ytHideEnd(); ended(); }
           // conferindo versões: 1x normal, ou 2x se escolher (para passar rápido pelas introduções longas)
+          // o YouTube mostra o título e o canal no começo do vídeo e quando pausa: cobre essa faixa de cima nesses momentos
+          if (e.data === YT.PlayerState.PLAYING) { $('#ytCover').classList.add('on'); clearTimeout(ytCoverT); ytCoverT = setTimeout(() => $('#ytCover').classList.remove('on'), 4500); }
+          if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.BUFFERING) { clearTimeout(ytCoverT); $('#ytCover').classList.add('on'); }
           if (e.data === YT.PlayerState.PLAYING) { try { const want = current?.review ? REV_SPEED : 1; if (yt.getPlaybackRate() !== want) yt.setPlaybackRate(want); } catch {} } },
         onError:e => { if (current?.type === 'yt') ended({2:'vídeo inválido', 5:'erro do player', 100:'vídeo não encontrado', 101:'o dono não permite tocar fora do YouTube', 150:'o dono não permite tocar fora do YouTube'}[e.data] || 'erro ' + e.data); }}}); });
   } else { yt.loadVideoById(it.resumeAt > 5 ? {videoId: it.yt, startSeconds: it.resumeAt} : it.yt); yt.setVolume(ST.volume); if (!SOM()) yt.mute(); else yt.unMute(); }
@@ -677,7 +681,7 @@ async function playYt(it){
   ytTimer = setInterval(() => { try { const d = yt.getDuration(), t = yt.getCurrentTime(); $('#progBar').style.width = d ? (t / d * 100) + '%' : 0; updatePrep(t, d);
   } catch {} }, 1000);
 }
-let ytEndHidden = false;
+let ytEndHidden = false, ytCoverT = 0;
 function ytHideEnd(){ if (ytEndHidden) return; ytEndHidden = true; $('#ytWrap').style.visibility = 'hidden'; }
 function restartLocal(){
   if (current.type === 'local') { video.currentTime = 0; video.play().catch(() => {}); }
