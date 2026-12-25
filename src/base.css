@@ -665,4 +665,8 @@ html.lite .overlay,html.lite .modal,html.lite .panel{background-color:rgba(12,9,
 #revHud button kbd{font:inherit;font-size:calc(var(--u)*1.1);font-weight:800;color:#3de0ff}
 #revHud button:hover,#revHud button.hit{transform:scale(1.08);background:rgba(61,224,255,.22)}
 #revHud button[data-rv=bad].hit{background:rgba(255,61,139,.35)}
+#revHud button i#rvSpd{font-size:calc(var(--u)*1.9);font-weight:800}
+@media (orientation:portrait){#revHud{top:auto;bottom:0;left:0;right:0;transform:none;padding:calc(var(--u)*1) calc(var(--u)*.8) calc(var(--u)*1.4);background:rgba(8,6,24,.96);border-top:1px solid rgba(255,255,255,.14);gap:calc(var(--u)*.6)}
+#revHud .rvBtns{flex-wrap:nowrap;justify-content:center;gap:1vw}#revHud button{min-width:0;width:14.6vw;padding:1.6vw .3vw;box-sizing:border-box}#revHud button i{font-size:6.5vw}#revHud button i#rvSpd{font-size:5vw}#revHud button b{font-size:2.6vw}#revHud button kbd{font-size:3vw}
+#revHud .rvInfo{max-width:94vw}#revHud .rvInfo b{font-size:3.8vw}#revHud .rvInfo span{font-size:2.8vw}}
 </style>

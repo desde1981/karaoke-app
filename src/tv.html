@@ -154,12 +154,13 @@ body.playing #toast{top:calc(var(--u)*26)}
   <div class="nextBar" id="nextBar"><div class="tomBadge hidden" id="tomBadge"></div><div class="nxLbl hidden" id="nxLbl">Próximas</div><div id="nxItems" style="display:contents"></div><div class="nxMore hidden" id="nxMore"></div></div>
   <div class="nowCard glass out" id="nowCard"></div>
   <div id="revHud" class="hidden">
-    <div class="rvInfo"><b id="rvTitle"></b><span id="rvSub"></span><span style="display:block;color:#3de0ff">⏩ tocando em 2x</span></div>
+    <div class="rvInfo"><b id="rvTitle"></b><span id="rvSub"></span></div>
     <div class="rvBtns">
       <button type="button" data-rv="meh"><i>👎</i><b>Não gostei</b><kbd>←</kbd></button>
       <button type="button" data-rv="bad"><i>🗑</i><b>Não serve</b><kbd>↓</kbd></button>
       <button type="button" data-rv="fav"><i id="rvStar">☆</i><b>Favoritar</b><kbd>OK</kbd></button>
       <button type="button" data-rv="good"><i>👍</i><b>Gostei</b><kbd>→</kbd></button>
+      <button type="button" data-rv="speed"><i id="rvSpd">1x</i><b>Velocidade</b><kbd>2</kbd></button>
       <button type="button" data-rv="stop"><i>⏹</i><b>Parar</b><kbd>↑</kbd></button>
     </div>
   </div>
@@ -663,8 +664,8 @@ async function playYt(it){
     await new Promise(res => { yt = new YT.Player('yt', {videoId:it.yt, playerVars:{autoplay:1, controls:0, rel:0, modestbranding:1, iv_load_policy:3, fs:0, disablekb:1, playsinline:1},
       events:{onReady:() => { yt.setVolume(ST.volume); if (!SOM()) yt.mute(); if (it.resumeAt > 5) yt.seekTo(it.resumeAt, true); yt.playVideo(); res(); },
         onStateChange:e => { if (e.data === YT.PlayerState.ENDED && current?.type === 'yt') ended();
-          // conferindo versões: toca em 2x para passar rápido pelas introduções longas
-          if (e.data === YT.PlayerState.PLAYING) { try { const want = current?.review ? 2 : 1; if (yt.getPlaybackRate() !== want) yt.setPlaybackRate(want); } catch {} } },
+          // conferindo versões: 1x normal, ou 2x se escolher (para passar rápido pelas introduções longas)
+          if (e.data === YT.PlayerState.PLAYING) { try { const want = current?.review ? REV_SPEED : 1; if (yt.getPlaybackRate() !== want) yt.setPlaybackRate(want); } catch {} } },
         onError:e => { if (current?.type === 'yt') ended({2:'vídeo inválido', 5:'erro do player', 100:'vídeo não encontrado', 101:'o dono não permite tocar fora do YouTube', 150:'o dono não permite tocar fora do YouTube'}[e.data] || 'erro ' + e.data); }}}); });
   } else { yt.loadVideoById(it.resumeAt > 5 ? {videoId: it.yt, startSeconds: it.resumeAt} : it.yt); yt.setVolume(ST.volume); if (!SOM()) yt.mute(); else yt.unMute(); }
   clearInterval(ytTimer);
@@ -1305,7 +1306,7 @@ let learnPoll = null;
 async function ytStop(){ let r = await api('/api/yt-stop', {}).catch(() => null); if (r?.auth && await askTvPin()) r = await api('/api/yt-stop', {}).catch(() => null); toast(r?.msg || 'Não deu para parar', r?.ok ? 'ok' : 'err'); }
 $('#btnYtStop').onclick = ytStop;
 // ---------- Conferir versões (só aqui na TV/PC, o usuário comum não vê): toca versões sorteadas e marca gostei / não gostei / não serve ----------
-let REV_ON = false, REV_BUSY = false, REV_CUR = '';
+let REV_ON = false, REV_BUSY = false, REV_CUR = '', REV_SPEED = 1;
 async function revStart(){ let r = await api('/api/rate-random', { onlyNew: true }).catch(() => null); if (r?.auth && await askTvPin()) r = await api('/api/rate-random', { onlyNew: true }).catch(() => null);
   if (!r?.ok) { toast(r?.msg || 'Não deu para começar', 'err'); return; } closeOverlay(); toast('🎧 Conferindo versões: → gostei · ← não gostei · ↓ não serve · ↑ parar', 'ok'); }
 $('#btnReview').onclick = revStart;
@@ -1316,6 +1317,7 @@ function revSync(m){ const on = !!(m.current && m.current.review); if (on !== RE
   if (on && m.current.id !== REV_CUR) { REV_CUR = m.current.id; setTimeout(revStar, 50); $('#rvTitle').textContent = `${m.current.code || ''} · ${m.current.title || ''}`; $('#rvSub').textContent = m.current.artist || ''; revInfo(); } }
 function revStar(){ const c = ST?.current, el = $('#rvStar'); if (!el || !c) return; const on = isTvFav(c.code || '', ''); el.textContent = on ? '⭐' : '☆'; }
 async function revVote(r){
+  if (r === 'speed') { REV_SPEED = REV_SPEED === 1 ? 2 : 1; $('#rvSpd').textContent = REV_SPEED + 'x'; try { if (yt && current?.review) yt.setPlaybackRate(REV_SPEED); } catch {} toast(REV_SPEED === 2 ? '⏩ Velocidade 2x' : 'Velocidade normal (1x)', 'ok'); return; }
   if (r === 'fav') { const c = ST?.current; if (!c || !REV_ON) return; const b = document.querySelector('#revHud [data-rv="fav"]'); b?.classList.add('hit'); setTimeout(() => b?.classList.remove('hit'), 400);
     await toggleTvFav(c.code || '', c.code ? '' : c.yt, c.title || '', c.artist || ''); revStar(); return; } // favoritar não pula: dá para votar depois
   if (REV_BUSY || !REV_ON) return; REV_BUSY = true;
@@ -1447,7 +1449,7 @@ document.addEventListener('pointerdown', unlock);
 document.addEventListener('keydown', async e => {
   if (GATE || !$('#scrOv').classList.contains('hidden')) return; // tela trancada pela senha / pergunta da tela
   // conferindo versões: → gostei, ← não gostei, ↓ não serve, ↑ parar
-  if (REV_ON && !overlay && !HELP_OPEN) { const m = { ArrowRight: 'good', ArrowLeft: 'meh', ArrowDown: 'bad', ArrowUp: 'stop', Enter: 'fav', ' ': 'fav' }[e.key]; if (m) { e.preventDefault(); e.stopImmediatePropagation(); revVote(m); return; } }
+  if (REV_ON && !overlay && !HELP_OPEN) { const m = { ArrowRight: 'good', ArrowLeft: 'meh', ArrowDown: 'bad', ArrowUp: 'stop', Enter: 'fav', ' ': 'fav', '2': 'speed' }[e.key]; if (m) { e.preventDefault(); e.stopImmediatePropagation(); revVote(m); return; } }
   if (!$('#prepTv').classList.contains('hidden')) { if (e.key === 'Escape') { e.preventDefault(); $('#prepTv').classList.add('hidden'); } return; }
   const k = keyName(e), K = KEYS;
   if (e.altKey || e.metaKey) return; // Alt+F4, Alt+Tab… ficam com o sistema

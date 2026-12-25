@@ -435,7 +435,8 @@ function startNext() {
   S.current = S.queue.shift() || null; S.paused = false;
   VOTE = { id: S.current ? S.current.id : null, by: new Map(), re: new Map(), reN: 0, reE: {} };
   if (S.current && PARTY_ENDED) { PARTY_ENDED = false; broadcast({ type: 'podiumClose' }); } // voltou a cantar: a festa continua
-  if (S.current) {
+  if (S.current && S.current.review) S.current.startedAt = Date.now(); // conferindo versões: não conta como música cantada nem entra na festa
+  else if (S.current) {
     S.current.startedAt = Date.now(); STATS.total++; STATS.partial++;
     if (S.current.code) { STATS.plays = STATS.plays || {}; STATS.plays[S.current.code] = (STATS.plays[S.current.code] || 0) + 1; } // mais cantadas
     { const P = STATS.party = STATS.party || { start: Date.now(), list: [] }; // modo festa: quem cantou o quê nesta noite
