@@ -1784,7 +1784,7 @@ const server = http.createServer(async (req, res) => {
             S.current = { ...c, id: uid(), yt: c.swapFrom, alts: [c.swapFrom], swapFrom: '', startedAt: Date.now() }; S.paused = false; broadcastState(); return json(res, { ok: true });
           }
           if (b.error && c.type === 'yt') { BAD.yt[c.yt] = { code: c.code || '', title: c.title || '', at: Date.now(), why: String(b.error).slice(0, 60) }; saveBad(); }
-          if (b.error && c.type === 'yt' && c.code && CAT.has(c.code) && !c.retried && CFG.youtubeApiKey && (+CFG.quotaPerDay || 100) - usedToday() > 3) {
+          if (b.error && c.type === 'yt' && c.code && CAT.has(c.code) && !c.retried && !c.review && CFG.youtubeApiKey && (+CFG.quotaPerDay || 100) - usedToday() > 3) {
             // o dono do vídeo não deixa tocar fora do YouTube: procura outra versão e continua a mesma música
             { const o = ytInfoOf(c.code, c.yt); chrNote(cidOf(o), o && o.channel, 'swaps'); }
             // tira só o vídeo que falhou: se tiver outra versão guardada (de outro canal), usa ela sem gastar busca
@@ -1801,7 +1801,7 @@ const server = http.createServer(async (req, res) => {
           }
           if (b.error && c.type === 'yt' && c.code && YTC[c.code]) { delete YTC[c.code]; saveYtc(); } // todas falharam: busca de novo na próxima vez
           if (b.error && c.type === 'yt' && c.code && CHX.songs[c.code]) chxRemove(c.code); // música dos canais que não toca em lugar nenhum: sai do catálogo
-          if (b.error && c.review) { playRandomYt(true); return json(res, { ok: true }); } // conferindo versões: já vai para a próxima
+          if (b.error && c.review) { toastAll('🚫 Vídeo indisponível: descartado, indo para a próxima', 'ok'); playRandomYt(true); return json(res, { ok: true }); } // conferindo versões: descarta sem gastar busca e já vai para a próxima
           if (b.error) toastAll(`Não foi possível tocar ${label(S.current)}: ${b.error}`, 'err');
           nextAfterSong(!b.error && finishScore(c));
         }
