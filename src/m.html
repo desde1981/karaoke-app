@@ -460,6 +460,9 @@ nav .live.hidden{display:none}
     <label class="chk"><input type="checkbox" id="mcLearn"> Aprender sozinho: buscar músicas no YouTube todo dia</label>
     <div class="learnBox" id="mcLearnSt"></div>
     <button type="button" class="btn sec" id="mcYtStop" style="width:100%">⏹ Parar busca do YouTube</button>
+    <div class="learnBox" style="margin-top:10px"><b>🔭 Varrer canais de karaokê</b><br><small style="color:var(--muted)">Lê a lista inteira dos canais de karaokê do YouTube e completa as músicas que ainda não têm versão. Gasta bem menos cota que buscar música por música (até umas 30 buscas). Não mexe no que já existe.</small></div>
+    <button type="button" class="btn" id="mcChScan" style="width:100%">🔭 Varrer canais agora</button>
+    <div class="learnBox" id="mcChSt" style="display:none"></div><style>#mcChSt a{color:#ff8fc8}</style>
     <label>Horário do aprendizado do YouTube<input id="mcLearnTime" type="time"></label>
     <label>Token do GitHub <small>para compartilhar com todos as versões aprendidas aqui</small><input id="mcGh" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole o token aqui"></label>
     <button type="button" class="btn sec" id="mcShare" style="width:100%">☁️ Compartilhar agora no GitHub</button><small id="mcShareSt" style="display:block;color:var(--muted);font-size:12px;margin-top:4px"></small>
@@ -1172,9 +1175,23 @@ $('#prepGo').addEventListener('click', async () => {
 });
 async function ytStop(){ vib(); const r = await admFetch('/api/yt-stop', {}).catch(() => null); toast(r?.msg || 'Não deu para parar', r?.ok ? 'ok' : 'err'); }
 $('#prepStop').addEventListener('click', ytStop); $('#mcYtStop').addEventListener('click', ytStop);
+let chT = 0;
+async function chLoad(){
+  const r = await fetch('/api/ch-scan').then(x => x.json()).catch(() => null); if (!r) return; const b = $('#mcChSt');
+  if (!r.at && !r.running) { b.style.display = 'none'; return; }
+  b.style.display = ''; const n = v => (+v || 0).toLocaleString('pt-BR');
+  let h = r.running ? `<b>⏳ ${esc(r.phase || 'Varrendo…')}</b><br>` : `<b>${r.msg ? esc(r.msg) : 'Última varredura'}</b> · ${new Date(r.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}<br>`;
+  h += `<b>${n(r.added)}</b> músicas novas · ${n(r.rejected)} vídeos recusados (não tocam fora do YouTube) · ${n(r.units)} pontos da cota (≈ ${Math.ceil((r.units || 0) / 100)} buscas)`;
+  if (r.fromChannels) h += `<br><small>No total, ${n(r.fromChannels)} músicas vieram dos canais.</small>`;
+  if (r.channels?.length) h += '<details style="margin-top:6px"><summary>Canais lidos (' + r.channels.length + ')</summary>' + r.channels.map(c => `<div style="font-size:12px">${esc(c.title)} — ${n(c.read)} de ${n(c.videos)} vídeos · <b>+${n(c.added)}</b></div>`).join('') + '</details>';
+  if (r.sample?.length) h += '<details style="margin-top:6px"><summary>Conferir algumas (sorteadas)</summary>' + r.sample.map(x => `<div style="font-size:12px;margin:3px 0">${x.code} · ${esc(x.artist)} — ${esc(x.song)}<br><a href="https://www.youtube.com/watch?v=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">▶ ${esc(x.title)}</a> <small>(${esc(x.channel)})</small></div>`).join('') + '</details>';
+  b.innerHTML = h; $('#mcChScan').disabled = !!r.running;
+  clearTimeout(chT); if (r.running) chT = setTimeout(chLoad, 3000);
+}
+$('#mcChScan').addEventListener('click', async () => { vib(); const r = await admFetch('/api/ch-scan', {}).catch(() => null); toast(r?.msg || 'Não deu para começar', r?.ok ? 'ok' : 'err'); setTimeout(chLoad, 800); });
 $('#cfgTabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; vib();
   document.querySelectorAll('#cfgTabs button').forEach(x => x.classList.toggle('on', x === b));
-  document.querySelectorAll('.cfgPane').forEach(x => x.classList.toggle('on', x.dataset.p === b.dataset.t)); $('.cfgCard').scrollTop = 0; });
+  document.querySelectorAll('.cfgPane').forEach(x => x.classList.toggle('on', x.dataset.p === b.dataset.t)); $('.cfgCard').scrollTop = 0; if (b.dataset.t === 'y') chLoad(); });
 $('#mcShare').addEventListener('click', async () => { vib(); const st = $('#mcShareSt'); st.textContent = 'Enviando…';
   const r = await admFetch('/api/share', {}).catch(() => null); const sh = r?.learn?.share || r || {};
   st.textContent = r?.ok === false ? (r.msg || 'Não deu para enviar') : (sh.msg || r?.msg || 'Enviado'); });

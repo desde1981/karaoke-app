@@ -891,6 +891,110 @@ const keyFp = () => require('crypto').createHash('sha1').update(String(CFG.youtu
 function usedToday() { if (USAGE.day !== quotaDay() || (USAGE.k && USAGE.k !== keyFp())) USAGE = { day: quotaDay(), n: 0, k: keyFp() }; if (!USAGE.k) USAGE.k = keyFp(); return USAGE.n; }
 function countSearch() { usedToday(); USAGE.n++; try { fs.writeFileSync(USAGE_FILE, JSON.stringify(USAGE)); } catch {} }
 function quotaExhausted() { usedToday(); USAGE.n = Math.max(USAGE.n, +CFG.quotaPerDay || 100); try { fs.writeFileSync(USAGE_FILE, JSON.stringify(USAGE)); } catch {} }
+/* Varrer canais de karaokê: em vez de buscar música por música (100 pontos da cota cada busca), lê a lista inteira
+   de vídeos dos canais de karaokê (1 ponto para cada 50 vídeos) e cruza com o catálogo. Só preenche músicas que
+   ainda não têm versão; não mexe em nada que já existe. As versões vindas daqui ficam marcadas com ch: 1. */
+const CHS_FILE = path.join(BASE, 'karaoke-canais.json');
+let CHS = { running: false, phase: '', units: 0, added: 0, checked: 0, rejected: 0, channels: [], sample: [], msg: '', at: 0, done: {}, ...readJSON(CHS_FILE, {}), running: false };
+const saveChs = () => { try { fs.writeFileSync(CHS_FILE, JSON.stringify(CHS)); } catch {} };
+let CH_UNITS_ACC = 0;
+function chUnits(n) { CHS.units += n; CH_UNITS_ACC += n; while (CH_UNITS_ACC >= 100) { CH_UNITS_ACC -= 100; countSearch(); } }
+async function ytApi(endpoint, params, cost = 1) {
+  if (process.env.KARAOKE_YT_MOCK_CH) { // só para testes
+    chUnits(cost); const m = JSON.parse(fs.readFileSync(process.env.KARAOKE_YT_MOCK_CH, 'utf8'));
+    const k = endpoint + ':' + (params.id || params.playlistId || params.q || '') + ':' + (params.pageToken || '');
+    const hit = m[k] || m[endpoint + ':' + (params.playlistId || params.q || '') + ':' + (params.pageToken || '')];
+    if (hit) return hit;
+    if (endpoint === 'channels') return { items: String(params.id).split(',').map(id => m['channel:' + id]).filter(Boolean) };
+    if (endpoint === 'videos') return { items: String(params.id).split(',').map(id => (m['video:' + id] || { id, snippet: { channelId: 'UCx', channelTitle: 'x' }, status: { embeddable: true, privacyStatus: 'public' }, contentDetails: {} })) };
+    return { items: [] };
+  }
+  chUnits(cost);
+  const q = Object.entries({ ...params, key: CFG.youtubeApiKey }).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+  return getJSON(`https://www.googleapis.com/youtube/v3/${endpoint}?${q}`);
+}
+let CH_ART = null, CH_ART_SIG = 0;
+function chArtistIndex() { // primeira palavra do artista → artistas (para achar o artista no título do vídeo sem testar todos)
+  if (CH_ART && CH_ART_SIG === CAT.size) return CH_ART;
+  CH_ART = new Map(); CH_ART_SIG = CAT.size; const seen = new Set();
+  for (const s of CAT.values()) { const a = nrm(s.artist); if (a.length < 3 || seen.has(a)) continue; seen.add(a);
+    for (const v of new Set([a, dupArt(s.artist)])) { if (v.length < 3) continue; const w = v.split(' ')[0]; const l = CH_ART.get(w) || []; l.push({ v, a }); CH_ART.set(w, l); } }
+  return CH_ART;
+}
+// um vídeo do canal → códigos do catálogo que ele resolve (o artista inteiro tem que aparecer no título ou no nome do canal)
+function chMatch(it) {
+  const vt = ' ' + nrm(it.title) + ' '; if (!/karaok|videok|playback/.test(vt)) return null;
+  const all = vt + nrm(it.channel) + ' ', words = new Set(all.split(' ')), idx = chArtistIndex(); let best = null;
+  for (const w of words) for (const x of idx.get(w) || []) if (all.includes(' ' + x.v + ' ')) {
+    const songs = artistSongs(x.a).map(s => ({ s, t: nrm(s.title) })).filter(y => y.t.length >= 3 && y.t !== x.v).sort((p, q) => q.t.length - p.t.length);
+    const m = songs.find(y => vt.replace(' ' + x.v + ' ', ' | ').includes(' ' + y.t + ' '));
+    if (m && (!best || m.t.length + x.v.length > best.score)) best = { score: m.t.length + x.v.length, t: m.t, art: x.a, songs };
+  }
+  if (!best) return null;
+  return { codes: best.songs.filter(y => y.t === best.t).map(y => y.s.code) };
+}
+async function channelScan(opts = {}) {
+  if (CHS.running) return { ok: false, msg: 'A varredura já está rodando' };
+  if (!CFG.youtubeApiKey && !process.env.KARAOKE_YT_MOCK_CH) return { ok: false, msg: 'Precisa da chave do YouTube' };
+  if (!CAT.size) return { ok: false, msg: 'Catálogo ainda não carregou' };
+  const budget = Math.max(200, Math.min(9000, +opts.budget || 3000));
+  Object.assign(CHS, { running: true, phase: 'Descobrindo os canais de karaokê…', units: 0, added: 0, checked: 0, rejected: 0, channels: [], sample: [], msg: '', at: Date.now() }); STOP_YT = false; broadcastState();
+  const left = () => budget - CHS.units, stop = () => STOP_YT || left() < 2;
+  try {
+    // 1) de quais canais vêm as versões que já temos (videos.list: 1 ponto para cada 50 vídeos)
+    const known = new Set(); for (const h of Object.values(YTC)) for (const x of (h && h.ids) || []) known.add(x.id);
+    for (const v of Object.values(SHARED)) for (const id of String(v).split(',')) if (/^[\w-]{11}$/.test(id)) known.add(id);
+    const ids = [...known].sort(() => Math.random() - 0.5).slice(0, 1500), freq = new Map();
+    for (let i = 0; i < ids.length && !stop(); i += 50) {
+      const j = await ytApi('videos', { part: 'snippet', id: ids.slice(i, i + 50).join(','), maxResults: 50 });
+      for (const v of j.items || []) { const c = v.snippet?.channelId; if (!c) continue; const f = freq.get(c) || { id: c, title: decodeHtml(v.snippet.channelTitle || ''), hits: 0 }; f.hits++; freq.set(c, f); }
+    }
+    // 2) mais canais: uma busca por canais de karaokê brasileiros (100 pontos)
+    if (left() > 400 && !stop()) { try { const j = await ytApi('search', { part: 'snippet', type: 'channel', q: 'karaokê', regionCode: 'BR', relevanceLanguage: 'pt', maxResults: 50 }, 100);
+      for (const v of j.items || []) { const c = v.id?.channelId || v.snippet?.channelId; if (c && !freq.has(c)) freq.set(c, { id: c, title: decodeHtml(v.snippet?.channelTitle || v.snippet?.title || ''), hits: 0 }); } } catch (e) { log('Canais: busca de canais falhou:', e.message); } }
+    const cutoff = Date.now() - 20 * 86400e3;
+    let list = [...freq.values()].filter(c => !(CHS.done[c.id] > cutoff)).sort((a, b) => b.hits - a.hits).slice(0, 60);
+    // 3) tamanho e lista de envios de cada canal (channels.list: 1 ponto para até 50 canais)
+    for (let i = 0; i < list.length && !stop(); i += 50) {
+      const j = await ytApi('channels', { part: 'contentDetails,statistics', id: list.slice(i, i + 50).map(c => c.id).join(','), maxResults: 50 });
+      for (const v of j.items || []) { const c = list.find(x => x.id === v.id); if (c) { c.uploads = v.contentDetails?.relatedPlaylists?.uploads; c.videos = +(v.statistics?.videoCount || 0); } }
+    }
+    list = list.filter(c => c.uploads && c.videos > 0 && (c.hits > 0 || c.videos >= 100));
+    // 4) lê os vídeos de cada canal (playlistItems: 1 ponto para cada 50) e cruza com o catálogo
+    for (const c of list) {
+      if (stop()) break;
+      CHS.phase = `Lendo o canal ${c.title} (${c.videos.toLocaleString('pt-BR')} vídeos)…`; broadcastState();
+      let token = '', pend = [], read = 0; c.matched = 0; c.added = 0;
+      const flush = async () => { // confere se pode tocar fora do YouTube e no Brasil (videos.list: 1 ponto para cada 50)
+        while (pend.length) { const part = pend.splice(0, 50); if (stop()) return;
+          const j = await ytApi('videos', { part: 'status,contentDetails', id: part.map(x => x.it.id).join(','), maxResults: 50 }), ok = new Map((j.items || []).map(v => [v.id, v]));
+          for (const x of part) { CHS.checked++; const v = ok.get(x.it.id), rr = v?.contentDetails?.regionRestriction;
+            if (!v || v.status?.embeddable === false || v.status?.privacyStatus !== 'public' || (rr && ((rr.blocked || []).includes('BR') || (rr.allowed && !rr.allowed.includes('BR'))))) { CHS.rejected++; continue; }
+            let n = 0; for (const code of x.codes) if (needsYtAny(code)) { YTC[code] = { ids: [{ id: x.it.id, title: x.it.title.slice(0, 140), channel: c.title.slice(0, 80) }], at: Date.now(), ch: 1 }; n++; n += fillDups(code); }
+            if (n) { c.added += n; CHS.added += n; if (CHS.sample.length < 400) CHS.sample.push({ code: x.codes[0], id: x.it.id, title: x.it.title.slice(0, 140), channel: c.title }); } }
+        } };
+      do {
+        const j = await ytApi('playlistItems', { part: 'snippet', playlistId: c.uploads, maxResults: 50, ...(token ? { pageToken: token } : {}) });
+        for (const v of j.items || []) { read++; const id = v.snippet?.resourceId?.videoId; if (!id || BAD.yt[id]) continue;
+          const it = { id, title: decodeHtml(v.snippet.title || ''), channel: c.title }; const m = chMatch(it);
+          if (m && m.codes.some(needsYtAny)) { c.matched++; pend.push({ it, codes: m.codes }); } }
+        if (pend.length >= 50) await flush();
+        token = j.nextPageToken || '';
+      } while (token && !stop());
+      await flush();
+      c.read = read; if (!token) CHS.done[c.id] = Date.now();
+      CHS.channels.push({ id: c.id, title: c.title, videos: c.videos, read, matched: c.matched, added: c.added, hits: c.hits });
+      if (c.added) { saveYtc(); filesV++; }
+      saveChs();
+    }
+    CHS.msg = STOP_YT ? 'Parada pelo botão' : left() < 2 ? 'Parou no limite de pontos desta varredura' : 'Varredura terminada';
+    log(`Canais: ${CHS.msg} — ${CHS.channels.length} canais, ${CHS.added} músicas novas, ${CHS.rejected} vídeos recusados (não tocam fora do YouTube ou no Brasil), ${CHS.units} pontos da cota`);
+    if (CHS.added && CFG.githubToken) shareYoutube().catch(() => {});
+  } catch (e) { CHS.msg = 'Erro: ' + e.message; log('Canais: erro', e.message); }
+  CHS.running = false; CHS.phase = ''; saveChs(); filesV++; broadcastState();
+  return { ok: true };
+}
+function chsPublic() { return { running: CHS.running, phase: CHS.phase, units: CHS.units, added: CHS.added, checked: CHS.checked, rejected: CHS.rejected, msg: CHS.msg, at: CHS.at, channels: CHS.channels, sample: [...CHS.sample].sort(() => Math.random() - 0.5).slice(0, 30).map(x => ({ ...x, artist: (CAT.get(x.code) || {}).artist || '', song: (CAT.get(x.code) || {}).title || '' })), fromChannels: Object.values(YTC).filter(h => h && h.ch).length }; }
 /* Aprender sozinho: usa a cota que sobrou do dia para já deixar guardada a versão do YouTube das músicas sem vídeo na pasta.
    Roda no horário escolhido (padrão 23:30) pelo programa aberto ou pela tarefa agendada do Windows; sempre deixa uma reserva de buscas para o uso normal. */
 const LEARN_TASK = 'Karaoke - aprender YouTube';
@@ -1253,6 +1357,7 @@ const server = http.createServer(async (req, res) => {
         const favs = Object.entries(fc).sort((a, b) => b[1] - a[1]).slice(0, 150);
         return json(res, { ok: true, plays, favs });
       }
+      if (p === '/api/ch-scan') return json(res, { ok: true, ...chsPublic() });
       if (p === '/api/speedtest') { // teste de rede: manda N MB para a tela medir a velocidade até este computador
         const mb = Math.max(1, Math.min(32, +u.searchParams.get('mb') || 4)), chunk = Buffer.alloc(1 << 20);
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': mb << 20, 'Cache-Control': 'no-store' });
@@ -1389,6 +1494,9 @@ const server = http.createServer(async (req, res) => {
         S.queue.splice(i, 1); broadcastState(); return json(res, { ok: true, msg: `Removida: ${label(q)}` });
       }
       if (p === '/api/reserve-yt') return json(res, await reserveYt(b));
+      if (p === '/api/ch-scan') { if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403); if (CHS.running) return json(res, { ok: false, msg: 'A varredura já está rodando' });
+        if (!CFG.youtubeApiKey && !process.env.KARAOKE_YT_MOCK_CH) return json(res, { ok: false, msg: 'Precisa da chave do YouTube' });
+        channelScan({ budget: b.budget }).catch(e => log('Canais:', e.message)); return json(res, { ok: true, msg: 'Varredura dos canais começou' }); }
       if (p === '/api/yt-stop') { if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403); STOP_YT = true; ENSURE.length = 0; return json(res, { ok: true, msg: 'Parando as buscas…' }); }
       if (p === '/api/prepare') { // preparar festa: uma busca por artista, guarda as versões karaokê das músicas dele
         if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403);

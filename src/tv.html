@@ -289,8 +289,8 @@ body.playing #toast{top:calc(var(--u)*26)}
         <div class="cfChecks"><label class="chk"><input type="checkbox" id="cfLearn"> Ligado: todo dia, no horário abaixo, usar a sobra da cota do dia para deixar pronta a versão do YouTube das músicas sem vídeo na pasta. Sempre guarda 20 buscas de reserva.</label></div>
         <label>Horário<input type="time" id="cfLearnTime" style="font:inherit;font-size:calc(var(--u)*1.8);color:var(--ink);color-scheme:dark;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:calc(var(--u)*.9);padding:calc(var(--u)*.9) calc(var(--u)*1.2)"></label>
         <p class="cfNote">A cota do YouTube zera às 04h (mar–nov) ou 05h (nov–mar) de Brasília. Escolha um horário em que o computador esteja ligado — por exemplo 03:00 num servidor ou 23:30 num PC.</p>
-        <div class="row" style="grid-column:1/-1;flex-wrap:wrap"><span id="learnInfo" style="flex:1 1 100%;color:var(--muted)"></span>
-          <button class="btn sm" id="btnPrepTv">🎉 Preparar a festa</button><button class="btn sec sm" id="btnLearnNow">Aprender agora</button><button class="btn sec sm" id="btnYtStop">⏹ Parar busca</button><button class="btn sec sm" id="btnLearnTask">Agendar no Windows às 23:30 (mesmo com o programa fechado)</button></div>
+        <div class="row" style="grid-column:1/-1;flex-wrap:wrap"><span id="learnInfo" style="flex:1 1 100%;color:var(--muted)"></span><span id="chInfo" style="flex:1 1 100%;color:var(--muted)"></span>
+          <button class="btn sm" id="btnPrepTv">🎉 Preparar a festa</button><button class="btn sec sm" id="btnLearnNow">Aprender agora</button><button class="btn sec sm" id="btnYtStop">⏹ Parar busca</button><button class="btn sec sm" id="btnChScan">🔭 Varrer canais de karaokê</button><button class="btn sec sm" id="btnLearnTask">Agendar no Windows às 23:30 (mesmo com o programa fechado)</button></div>
         <h3>Compartilhar com todos</h3>
         <div style="grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:calc(var(--u)*1);align-items:end">
           <label>Token do GitHub — só no computador do dono, para compartilhar com todos as versões do YouTube aprendidas aqui<input type="text" id="cfGh" spellcheck="false" autocomplete="off" placeholder="github_pat_… (deixe vazio nos outros computadores)" style="font:inherit;font-size:calc(var(--u)*1.5);color:var(--ink);padding:calc(var(--u)*.7) calc(var(--u)*1);border-radius:calc(var(--u)*.9);border:1px solid var(--line);background:rgba(0,0,0,.3);width:100%"></label>
@@ -1280,6 +1280,7 @@ $('#btnRemote').onclick = async () => { toast('Procurando o computador da casa�
   await api('/api/config', {screenFormat:$('#cfScreen').value, videoFit:$('#cfFit').value, orient:$('#cfOrient').value});
   ORIENT = $('#cfOrient').value; SCREEN = $('#cfScreen').value; FIT = $('#cfFit').value; applyScreen(); applyFit(); toast('Formato aplicado e salvo', 'ok'); }));
 function renderLearn(L, bad){
+  if (!window.tvChOnce) { window.tvChOnce = 1; tvChLoad(); }
   if (L) { $('#learnInfo').textContent = `Buscas no YouTube hoje: ${L.used} de ~${L.quota} · ${L.cached.toLocaleString('pt-BR')} músicas já com versão guardada`
       + (L.running ? ' · aprendendo agora…' : L.lastRun ? ` · última vez ${new Date(L.lastRun).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'})}: ${L.msg}` : '');
     $('#shareInfo').textContent = `Versões do YouTube compartilhadas por todos: ${(L.shared || 0).toLocaleString('pt-BR')} músicas` + (L.share?.msg ? ` · ${L.share.msg}` : '');
@@ -1289,6 +1290,15 @@ function renderLearn(L, bad){
 let learnPoll = null;
 async function ytStop(){ let r = await api('/api/yt-stop', {}).catch(() => null); if (r?.auth && await askTvPin()) r = await api('/api/yt-stop', {}).catch(() => null); toast(r?.msg || 'Não deu para parar', r?.ok ? 'ok' : 'err'); }
 $('#btnYtStop').onclick = ytStop;
+let tvChT = 0;
+async function tvChLoad(){
+  const r = await api('/api/ch-scan').catch(() => null); const el = $('#chInfo'); if (!r || !el) return;
+  if (!r.at && !r.running) { el.textContent = 'Varrer canais: lê a lista inteira dos canais de karaokê e completa as músicas sem versão, gastando bem menos cota. Não mexe no que já existe.'; return; }
+  const n = v => (+v || 0).toLocaleString('pt-BR');
+  el.textContent = (r.running ? '⏳ ' + (r.phase || 'Varrendo…') + ' — ' : (r.msg || 'Última varredura') + ' — ') + `${n(r.added)} músicas novas de ${r.channels?.length || 0} canais · ${n(r.rejected)} recusadas · ${n(r.units)} pontos da cota (≈ ${Math.ceil((r.units || 0) / 100)} buscas)`;
+  clearTimeout(tvChT); if (r.running) tvChT = setTimeout(tvChLoad, 3000);
+}
+$('#btnChScan').onclick = async () => { let r = await api('/api/ch-scan', {}).catch(() => null); if (r?.auth && await askTvPin()) r = await api('/api/ch-scan', {}).catch(() => null); toast(r?.msg || 'Não deu para começar', r?.ok ? 'ok' : 'err'); setTimeout(tvChLoad, 800); };
 $('#btnLearnNow').onclick = async () => { const r = await api('/api/learn', {run:true}); toast(r.msg, r.ok ? 'ok' : 'err'); renderLearn(r.learn);
   clearInterval(learnPoll); learnPoll = setInterval(async () => { const x = await api('/api/learn', {}); renderLearn(x.learn); if (!x.learn.running) { clearInterval(learnPoll); toast(x.learn.msg, 'ok'); } }, 3000); };
 $('#btnLearnTask').onclick = async () => { const on = !$('#btnLearnTask').dataset.on; toast(on ? 'Criando a tarefa agendada…' : 'Removendo…'); const r = await api('/api/learn', {task:on}); toast(r.msg, r.ok ? 'ok' : 'err'); renderLearn(r.learn); };
