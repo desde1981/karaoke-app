@@ -78,7 +78,7 @@ function parseIni(t){
 function render(reset){
   if (reset) { SHOWN = 0; $('#tb').innerHTML = ''; }
   const part = VIEW.slice(SHOWN, SHOWN + 300); SHOWN += part.length;
-  $('#tb').insertAdjacentHTML('beforeend', part.map(r => `<tr><td class="c">${r.c}</td><td>${esc(r.a)}</td><td>${esc(r.s)}</td><td><a href="https://www.youtube.com/watch?v=${encodeURIComponent(r.id)}" target="_blank" rel="noopener">▶ abrir</a></td></tr>`).join(''));
+  $('#tb').insertAdjacentHTML('beforeend', part.map(r => `<tr><td class="c">${r.x ? '🆕 ' : ''}${r.c}</td><td>${esc(r.a)}</td><td>${esc(r.s)}</td><td><a href="https://www.youtube.com/watch?v=${encodeURIComponent(r.id)}" target="_blank" rel="noopener">▶ abrir</a></td></tr>`).join(''));
   if (!VIEW.length) $('#tb').innerHTML = '<tr><td colspan="4" class="msg">Nenhuma música encontrada.</td></tr>';
   $('#more').hidden = SHOWN >= VIEW.length;
   $('#more').textContent = `Mostrar mais (${(VIEW.length - SHOWN).toLocaleString('pt-BR')} restantes)`;
@@ -104,7 +104,13 @@ $('#csv').addEventListener('click', () => {
   try {
     const [yt, ini] = await Promise.all([fetch(RAW + 'youtube.json', { cache: 'no-store' }).then(r => r.json()), fetch(RAW + 'musicas.ini', { cache: 'no-store' }).then(r => r.text())]);
     const cat = parseIni(ini.replace(/^\ufeff/, ''));
-    ALL = Object.entries(yt).map(([c, id]) => { const x = cat.get(c) || { a: '', s: '' }; return { c, id, a: x.a, s: x.s, k: fold(c + ' ' + x.a + ' ' + x.s) }; });
+    ALL = Object.entries(yt).filter(([c]) => cat.has(c)).map(([c, id]) => { const x = cat.get(c); return { c, id: String(id).split(',')[0], a: x.a, s: x.s, k: fold(c + ' ' + x.a + ' ' + x.s) }; });
+    // músicas dos canais que não estavam no catálogo (códigos de 6 dígitos)
+    try { const t = await fetch(RAW + 'canais.cat', { cache: 'no-store' }).then(r => r.ok ? r.text() : '');
+      let c = null, a = '', m = '', id = ''; const put = () => { if (c && id) ALL.push({ c, id, a, s: m, x: 1, k: fold(c + ' ' + a + ' ' + m) }); };
+      for (const line of t.split(/\r?\n/)) { const h = line.match(/^\[(\d{6})\]/); if (h) { put(); c = h[1]; a = m = id = ''; continue; }
+        if (line.startsWith('Artista=')) a = line.slice(8).trim(); else if (line.startsWith('Musica=')) m = line.slice(7).trim(); else if (line.startsWith('Youtube=')) id = line.slice(8).trim(); }
+      put(); } catch (e) {}
     $('#nTot').textContent = ALL.length.toLocaleString('pt-BR');
     $('#nArt').textContent = new Set(ALL.map(r => fold(r.a))).size.toLocaleString('pt-BR');
     apply();

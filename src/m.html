@@ -636,7 +636,7 @@ async function openVers(){
   VCUR = ST.current.id; VITEMS = []; $('#versP').textContent = 'Procurando outras versões…'; $('#versList').innerHTML = ''; $('#versModal').classList.remove('hidden');
   const r = await api('/api/cmd', {cmd:'versions', token:TOKEN});
   if (r.auth) { setToken(''); $('#versModal').classList.add('hidden'); askPin(openVers); return; }
-  if (!r.ok) { $('#versP').textContent = r.msg || 'Não foi possível'; return; }
+  if (!r.ok) { $('#versP').textContent = r.msg || 'Não foi possível'; if (r.removed) { setTimeout(() => $('#versModal').classList.add('hidden'), 2500); } return; }
   VITEMS = r.items;
   $('#versP').textContent = r.items.length ? 'A música está pausada. Toque na versão que quer cantar:' : (r.msg || 'Não achei outras versões — talvez essa música não tenha karaokê bom no YouTube.');
   $('#versList').innerHTML = r.items.map((v, i) => `<li data-i="${i}" style="display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center;padding:6px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line)"><img src="${esc(v.thumb)}" alt="" style="width:96px;height:54px;object-fit:cover;border-radius:8px"><div style="min-width:0"><div style="font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(v.title || 'Versão ' + (i + 1))}</div><div style="font-size:12px;color:var(--muted)">${esc(v.channel)}</div>${pvHTML('', v.id, true)}</div></li>`).join('');
@@ -734,9 +734,10 @@ function go(v){ if (v === 'search' && SEARCHY.includes(view)) v = view; // tocar
 
 /* código */
 let buf = '';
-const full = b => b ? b.padStart(5, '0') : '';
-function renderDigits(){ let h = ''; const off = 5 - buf.length;
-  for (let i = 0; i < 5; i++) { const typed = i >= off; h += `<b class="${typed ? 'on' : buf ? 'z' : ''}${i === 4 && !buf ? ' cur' : ''}">${typed ? buf[i - off] : buf ? '0' : ''}</b>`; }
+// 5 dígitos; as músicas dos canais do YouTube têm 6 (100001 em diante)
+const full = b => { if (!b) return ''; const t = b.replace(/^0+/, ''); return t.length >= 6 ? t.slice(-6) : b.slice(-5).padStart(5, '0'); };
+function renderDigits(){ let h = ''; const N = buf.length > 5 ? 6 : 5, off = N - buf.length;
+  for (let i = 0; i < N; i++) { const typed = i >= off; h += `<b class="${typed ? 'on' : buf ? 'z' : ''}${i === N - 1 && !buf ? ' cur' : ''}">${typed ? buf[i - off] : buf ? '0' : ''}</b>`; }
   $('#digits').innerHTML = h; renderPrev(); }
 let YTSET = new Set();
 const viaYt = code => (!KIND.get(code) || KIND.get(code) === 'rps') && CAT.has(code) && (ST?.ytFallback || YTSET.has(code));
@@ -752,7 +753,7 @@ function renderPrev(){
 $('#pad').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; vib();
   if (b.dataset.k === 'del') buf = buf.slice(0, -1);
   else if (b.dataset.k === 'go') { if (!buf) return; if (buf === '99999' && !ST?.current && !ST?.queue?.length && !ST?.waiting) { buf = ''; renderDigits(); showCredits(); return; } if (!$('#meChk').checked && !$('#other').value.trim()) { toast('Digite o nome de quem vai cantar', 'err'); $('#other').focus(); return; } if (viaYt(full(buf))) toast('Procurando a versão karaokê no YouTube…'); const r = await api('/api/reserve', {code:buf, by:by(), cid:CID}); if (r.ok) addMine(r.id); toast(r.ok ? okMsg(r) : r.msg, r.ok ? 'ok' : 'err'); if (r.ok) buf = ''; }
-  else { if (buf.length >= 5) buf = ''; buf += b.textContent; }
+  else { if (buf.length >= 6 || (buf.length === 5 && buf[0] !== '1')) buf = ''; buf += b.textContent; }
   renderDigits(); });
 
 /* busca no catálogo */
@@ -1181,10 +1182,10 @@ async function chLoad(){
   if (!r.at && !r.running) { b.style.display = 'none'; return; }
   b.style.display = ''; const n = v => (+v || 0).toLocaleString('pt-BR');
   let h = r.running ? `<b>⏳ ${esc(r.phase || 'Varrendo…')}</b><br>` : `<b>${r.msg ? esc(r.msg) : 'Última varredura'}</b> · ${new Date(r.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}<br>`;
-  h += `<b>${n(r.added)}</b> músicas novas · ${n(r.rejected)} vídeos recusados (não tocam fora do YouTube) · ${n(r.units)} pontos da cota (≈ ${Math.ceil((r.units || 0) / 100)} buscas)`;
+  h += `<b>${n(r.added)}</b> músicas novas${r.extras ? ` · <b>${n(r.extras)}</b> fora do catálogo (códigos de 6 dígitos)` : ''} · ${n(r.rejected)} vídeos recusados (não tocam fora do YouTube) · ${n(r.units)} pontos da cota (≈ ${Math.ceil((r.units || 0) / 100)} buscas)`;
   if (r.fromChannels) h += `<br><small>No total, ${n(r.fromChannels)} músicas vieram dos canais.</small>`;
   if (r.channels?.length) h += '<details style="margin-top:6px"><summary>Canais lidos (' + r.channels.length + ')</summary>' + r.channels.map(c => `<div style="font-size:12px">${esc(c.title)} — ${n(c.read)} de ${n(c.videos)} vídeos · <b>+${n(c.added)}</b></div>`).join('') + '</details>';
-  if (r.sample?.length) h += '<details style="margin-top:6px"><summary>Conferir algumas (sorteadas)</summary>' + r.sample.map(x => `<div style="font-size:12px;margin:3px 0">${x.code} · ${esc(x.artist)} — ${esc(x.song)}<br><a href="https://www.youtube.com/watch?v=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">▶ ${esc(x.title)}</a> <small>(${esc(x.channel)})</small></div>`).join('') + '</details>';
+  if (r.sample?.length) h += '<details style="margin-top:6px"><summary>Conferir algumas (sorteadas)</summary>' + r.sample.map(x => `<div style="font-size:12px;margin:3px 0">${x.extra ? '🆕 ' : ''}${x.code} · ${esc(x.artist)} — ${esc(x.song)}<br><a href="https://www.youtube.com/watch?v=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">▶ ${esc(x.title)}</a> <small>(${esc(x.channel)})</small></div>`).join('') + '</details>';
   b.innerHTML = h; $('#mcChScan').disabled = !!r.running;
   clearTimeout(chT); if (r.running) chT = setTimeout(chLoad, 3000);
 }

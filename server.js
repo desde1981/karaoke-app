@@ -57,13 +57,15 @@ function decodeText(buf) {
   }
   return s;
 }
+// códigos: 5 dígitos (00001–99999) e, para as músicas vindas dos canais do YouTube, 6 dígitos (100001 em diante)
+const normCode = x => { const d = String(x == null ? '' : x).replace(/\D/g, '').replace(/^0+(?=\d{6})/, ''); if (!d) return ''; const t = d.replace(/^0+/, ''); return t.length >= 6 ? t.slice(-6) : d.slice(-5).padStart(5, '0'); };
 let CAT = new Map(), catJSON = null, catGz = null, catV = 0, catSource = '', catMtime = 0;
 function parseCatalog(text) {
   const m = new Map(); let cur = null;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim(); if (!line) continue;
     const h = /^\[(\d{1,6})\]$/.exec(line);
-    if (h) { const code = h[1].slice(-5).padStart(5, '0'); cur = m.get(code) || { code, artist: '', title: '', start: '', file: '' }; m.set(code, cur); continue; }
+    if (h) { const code = normCode(h[1]); cur = m.get(code) || { code, artist: '', title: '', start: '', file: '' }; m.set(code, cur); continue; }
     if (!cur) continue;
     const eq = line.indexOf('='); if (eq < 0) continue;
     const k = line.slice(0, eq).trim().toLowerCase(), v = line.slice(eq + 1).trim();
@@ -116,6 +118,29 @@ const isExtra = f => path.resolve(f).toLowerCase().startsWith(path.resolve(EXTRA
 /* Catálogo próprio: músicas que não existem no catálogo e foram tocadas pelo YouTube ganham um código
    (99001…99999; depois faixas de mil códigos totalmente vazias no catálogo: 96000…, 95000…) e passam a aparecer na busca */
 const OWN_INI = path.join(BASE, 'catalogo-proprio.ini');
+// músicas dos canais do YouTube que não estavam no catálogo: códigos de 6 dígitos, iguais em todos os karaokês (vêm do GitHub)
+const CHX_FILE = path.join(BASE, 'catalogo-extra', 'canais-youtube.cat'), CHX_GONE_FILE = path.join(BASE, 'karaoke-canais-removidas.json');
+let CHX = { next: 100001, songs: {}, fora: [] }, CHX_GONE = {}; // CHX.songs: código → { artist, title, id }; fora: vídeos que não voltam
+function chxParse(text) {
+  const out = { next: 100001, songs: {}, fora: [] }; let cur = null;
+  for (const raw of String(text || '').split(/\r?\n/)) { const line = raw.trim(); if (!line) continue;
+    let m = /^;\s*proximo=(\d+)/i.exec(line); if (m) { out.next = Math.max(out.next, +m[1]); continue; }
+    m = /^;\s*fora=(.*)$/i.exec(line); if (m) { out.fora.push(...m[1].split(',').filter(id => /^[\w-]{11}$/.test(id))); continue; }
+    m = /^\[(\d{6})\]$/.exec(line); if (m) { cur = out.songs[m[1]] = { artist: '', title: '', id: '' }; out.next = Math.max(out.next, +m[1] + 1); continue; }
+    if (!cur) continue; const eq = line.indexOf('='); if (eq < 0) continue; const k = line.slice(0, eq).trim().toLowerCase(), v = line.slice(eq + 1).trim();
+    if (k === 'artista') cur.artist = v; else if (k === 'musica') cur.title = v; else if (k === 'youtube') cur.id = v; }
+  for (const [c, x] of Object.entries(out.songs)) if (!x.id || !x.title) delete out.songs[c];
+  return out;
+}
+function chxText(x) {
+  let t = '\uFEFF; Músicas karaokê dos canais do YouTube que não estavam no catálogo (códigos de 6 dígitos)\r\n; proximo=' + x.next + '\r\n';
+  for (let i = 0; i < x.fora.length; i += 40) t += '; fora=' + x.fora.slice(i, i + 40).join(',') + '\r\n';
+  for (const c of Object.keys(x.songs).sort()) { const v = x.songs[c]; t += `[${c}]\r\nArtista=${v.artist}\r\nMusica=${v.title}\r\nYoutube=${v.id}\r\n`; }
+  return t;
+}
+function chxLoad() { try { CHX = chxParse(fs.readFileSync(CHX_FILE, 'utf8')); } catch { CHX = { next: 100001, songs: {}, fora: [] }; } try { CHX_GONE = JSON.parse(fs.readFileSync(CHX_GONE_FILE, 'utf8')) || {}; } catch { CHX_GONE = {}; } }
+function chxSave() { try { fs.mkdirSync(path.dirname(CHX_FILE), { recursive: true }); fs.writeFileSync(CHX_FILE, chxText(CHX)); } catch (e) { log('Canais: não salvou', e.message); } }
+chxLoad();
 let OWN = readJSON(path.join(BASE, 'karaoke-proprias.json'), { byYt: {} }); if (!OWN.byYt) OWN.byYt = {};
 const saveOwn = () => { try { fs.writeFileSync(path.join(BASE, 'karaoke-proprias.json'), JSON.stringify(OWN)); } catch {} };
 function refreshIniList() {
@@ -127,6 +152,7 @@ function refreshIniList() {
   if (!set.size) findIni(BASE, 2).forEach(f => set.add(f));
   for (const f of [...set]) if (isExtra(f) || path.resolve(f).toLowerCase().startsWith(path.resolve(BUNDLED_DIR).toLowerCase() + path.sep)) set.delete(f);
   try { if (fs.statSync(OWN_INI).isFile()) set.add(OWN_INI); } catch {}
+  try { if (CFG.extraCatalog !== false && fs.statSync(CHX_FILE).isFile()) set.add(CHX_FILE); } catch {}
   if (CFG.extraCatalog !== false) { try { for (const f of fs.readdirSync(EXTRA_DIR)) if (EXTRA_INI.test(f)) set.add(path.join(EXTRA_DIR, f)); } catch {} } // catálogo complementar baixado do GitHub
   INI_LIST = [...set].filter(f => { try { return fs.statSync(f).isFile(); } catch { return false; } });
 }
@@ -166,6 +192,7 @@ function loadCatalog(force, pre) {
   }
   { const ownCodes = new Set(); for (const x of info) if (!x.extra) for (const k of x.keys0) ownCodes.add(k); // complementar: conta só o que falta nos seus arquivos
     for (const x of info) { if (x.extra) x.added = x.keys0.filter(k => !ownCodes.has(k)).length; delete x.keys0; } }
+  for (const c of Object.keys(CHX_GONE)) merged.delete(c);
   CAT = merged; CAT_FILES = info;
   if (typeof fillAllDups === 'function') setTimeout(() => { try { fillAllDups(); } catch (e) { log('Repetidas:', e.message); } }, 3000);
   const src = !files.length ? '' : files.length === 1 ? files[0].f : `${files.length} arquivos de catálogo juntados`, mtime = 0;
@@ -266,7 +293,7 @@ async function scanVideos() {
       const kind = ext === 'rps' ? 'rps' : PLAY_EXT.has(ext) ? 'video' : OTHER_EXT.has(ext) ? 'other' : null;
       if (!kind) continue;
       cnt[kind]++;
-      const code = mm[1].slice(-5).padStart(5, '0'), prev = m.get(code);
+      const code = normCode(mm[1]), prev = m.get(code);
       if (!prev || RANK[kind] > RANK[prev.kind]) m.set(code, { path: p, kind, ext, name: e.name });
     }
   }
@@ -516,8 +543,8 @@ const SHARED_FILE = path.join(EXTRA_DIR, 'youtube.json');
 let SHARED = {};
 function loadShared() { SHARED = readJSON(SHARED_FILE, {}); filesV++; setTimeout(() => { try { if (CAT.size) fillAllDups(); } catch (e) { log('Repetidas:', e.message); } }, 2000); if (typeof broadcastState === 'function') try { broadcastState(); } catch {} return SHARED; }
 /* códigos que já têm versão do YouTube conhecida (aprendida aqui ou compartilhada): tocam mesmo sem chave */
-function ytKnownCodes() { const set = new Set(Object.keys(SHARED)); for (const [c, h] of Object.entries(YTC)) if (h && h.ids && h.ids.length) set.add(c); return [...set].join(','); }
-function sharedFor(code) { const v = SHARED[code]; if (!v) return null; const ids = String(v).split(',').filter(id => /^[\w-]{11}$/.test(id) && !BAD.yt[id]); return ids.length ? ids : null; }
+function ytKnownCodes() { const set = new Set(Object.keys(SHARED)); for (const c of Object.keys(CHX.songs)) if (!CHX_GONE[c] && CAT.has(c)) set.add(c); for (const [c, h] of Object.entries(YTC)) if (h && h.ids && h.ids.length) set.add(c); return [...set].join(','); }
+function sharedFor(code) { const v = SHARED[code] || (CHX.songs[code] && !CHX_GONE[code] ? CHX.songs[code].id : ''); if (!v) return null; const ids = String(v).split(',').filter(id => /^[\w-]{11}$/.test(id) && !BAD.yt[id]); return ids.length ? ids : null; }
 /* Colheita: uma busca no YouTube traz até 50 vídeos (pela mesma cota de 15); cada vídeo que for a versão karaokê
    de outra música do mesmo artista no catálogo já fica guardado — uma busca resolve várias músicas */
 const ACC2 = { 'á':'a','à':'a','â':'a','ã':'a','ä':'a','é':'e','è':'e','ê':'e','ë':'e','í':'i','ì':'i','î':'i','ï':'i','ó':'o','ò':'o','ô':'o','õ':'o','ö':'o','ú':'u','ù':'u','û':'u','ü':'u','ç':'c','ñ':'n' };
@@ -525,7 +552,7 @@ const deacc = t => { const x = String(t || '').toLowerCase(); let y = x; try { y
 const nrm = t => deacc(t).replace(/[^a-z0-9]+/g, ' ').trim();
 function needsYt(code) { const f = FILES.get(code); if (f && f.kind !== 'rps' && !BAD.local[code]) return false; const h = YTC[code]; if (h && h.ids && h.ids.length) return false; return !sharedFor(code) && CAT.has(code); }
 // sem versão do YouTube guardada, mesmo que tenha o vídeo na pasta: a colheita guarda essas também (para tocar em outro lugar, sem a pasta)
-const ownYt = code => !!((YTC[code] && YTC[code].ids && YTC[code].ids.length) || SHARED[code]);
+const ownYt = code => !!((YTC[code] && YTC[code].ids && YTC[code].ids.length) || SHARED[code] || (CHX.songs[code] && !CHX_GONE[code]));
 // Músicas repetidas: o mesmo artista e título com mais de um código. Uma busca serve para todos os códigos.
 let DUP_IDX = null, DUP_OF = null, DUP_SIG = 0;
 const dupArt = a => nrm(a).replace(/^(os|as|o|a|the|banda|grupo|conjunto) /, '');
@@ -552,7 +579,7 @@ function fillAllDups() {
 }
 function dupStats() { dupIndex(); let codes = 0; for (const l of DUP_IDX.values()) codes += l.length; return { groups: DUP_IDX.size, codes, extra: codes - DUP_IDX.size }; }
 const needsYtAny = code => CAT.has(code) && !hasYt(code);
-function ytKnownStats() { const set = new Set(Object.keys(SHARED)); for (const [c, h] of Object.entries(YTC)) if (h && h.ids && h.ids.length) set.add(c); let local = 0; for (const c of set) { const f = FILES.get(c); if (f && f.kind !== 'rps') local++; } return { known: set.size, knownLocal: local }; }
+function ytKnownStats() { const set = new Set(Object.keys(SHARED)); for (const c of Object.keys(CHX.songs)) if (!CHX_GONE[c] && CAT.has(c)) set.add(c); for (const [c, h] of Object.entries(YTC)) if (h && h.ids && h.ids.length) set.add(c); let local = 0; for (const c of set) { const f = FILES.get(c); if (f && f.kind !== 'rps') local++; } return { known: set.size, knownLocal: local }; }
 let ART_IDX = null, ART_SIG = 0;
 function artistSongs(artist) {
   if (!ART_IDX || ART_SIG !== CAT.size) { ART_IDX = new Map(); ART_SIG = CAT.size; for (const s of CAT.values()) { const k = nrm(s.artist); if (!k) continue; const l = ART_IDX.get(k) || []; l.push(s); ART_IDX.set(k, l); } }
@@ -665,7 +692,7 @@ function favOp(b) {
   const rec = FAV[k] || (FAV[k] = { name, items: [] }); rec.name = name;
   if (b.op === 'order' && Array.isArray(b.keys)) { // nova ordem da playlist de favoritos
     const pos = new Map(b.keys.map((k, i) => [String(k), i])); rec.items.sort((x, y) => (pos.has(x.key) ? pos.get(x.key) : 1e9) - (pos.has(y.key) ? pos.get(y.key) : 1e9)); saveFav(); return { ok: true, items: rec.items }; }
-  const code = b.code ? String(b.code).replace(/\D/g, '').slice(-5).padStart(5, '0') : '';
+  const code = b.code ? normCode(b.code) : '';
   const yt = b.yt ? ytIdFrom(b.yt) : '';
   const key = code ? code : yt ? 'yt:' + yt : '';
   if (!key) return { ok: false, msg: 'Música inválida' };
@@ -713,8 +740,8 @@ async function playFavs(b) {
   return { ok: true, n: ok, fail, msg: `${ok} música${ok === 1 ? '' : 's'} dos favoritos na fila${b.shuffle ? ' (aleatório)' : ''}${fail ? ` · ${fail} não deu` : ''}` };
 }
 async function reserveLocal(rawCode, by, cid) {
-  const code = String(rawCode || '').replace(/\D/g, '').slice(-5).padStart(5, '0');
-  if (!/^\d{5}$/.test(code) || code === '00000') return { ok: false, msg: 'Código inválido' };
+  const code = normCode(rawCode);
+  if (!/^\d{5,6}$/.test(code) || code === '00000') return { ok: false, msg: 'Código inválido' };
   const f = FILES.get(code), s = CAT.get(code);
   if ((!f || f.kind === 'rps' || BAD.local[code]) && s && (ytFallbackOn() || (CFG.ytFallback !== false && (sharedFor(code) || (YTC[code] && YTC[code].ids && YTC[code].ids.length))))) {
     const y = await ytForCode(code);
@@ -772,10 +799,14 @@ function nextOwnCode() {
   for (const r of ranges) for (let n = r === 99 ? 1 : 0; n < (r === 99 ? 999 : 1000); n++) { const c = String(r * 1000 + n).padStart(5, '0'); if (!used.has(c)) return c; }
   return null;
 }
-function parseYtTitle(t, ch) {
+function ytTitleParts(t) {
   let x = String(t || '').replace(/[\[(【{][^\])】}]*[\])】}]/g, ' ');
   x = x.replace(/(?<![A-Za-zÀ-ÿ0-9])(karaok[eê]s?|videok[eê]|playback|vers[aã]o|version|instrumental|com letra|letra|lyrics?|official|oficial|video|v[ií]deo|clipe|hd|4k|cover|ao vivo|live|original|tom (masculino|feminino)|sem voz|with|sing ?along|backing track|minus one)(?![A-Za-zÀ-ÿ0-9])/gi, ' ').replace(/[#|]+/g, ' - ').replace(/\s+/g, ' ').trim();
-  const parts = x.split(/\s+[-–—•:]\s+|\s*[–—]\s*/).map(v => v.trim()).filter(v => v.length > 1);
+  const parts = x.split(/\s+[-–—•:|]\s+|\s*[–—|]\s*/).map(v => v.replace(/^[\s\-–—•:|.]+|[\s\-–—•:|.]+$/g, '').trim()).filter(v => v.length > 1);
+  return parts;
+}
+function parseYtTitle(t, ch) {
+  const parts = ytTitleParts(t); let x = parts.join(' - ') || String(t || '');
   let artist = '', title = x;
   if (parts.length >= 2) { const [a, b] = parts; if (artistSongs(b).length > artistSongs(a).length) { artist = b; title = a; } else { artist = a; title = b; } }
   else if (ch && !/karaok|videok|playback|sing ?king|karafun|singstar|lugn|zoom|cantar|sing/i.test(ch)) artist = String(ch).replace(/\s*-\s*topic$/i, '').replace(/\s*vevo$/i, '');
@@ -841,6 +872,10 @@ async function versionsFor() {
     const r = await ytSearch(q || c.title || '');
     if (r.ok) for (const it of r.items) add(it.id, it.title, it.channel); else msg = r.msg;
   } else if (!out.length) msg = 'Para procurar outras versões, configure a chave do YouTube';
+  if (!out.length && c.code && CHX.songs[c.code] && chxRemove(c.code)) { // música dos canais sem nenhuma parecida: sai do catálogo e pula
+    toastAll('🗑 Versão ruim: a música saiu do catálogo', 'ok'); S.paused = false; nextAfterSong();
+    return { ok: false, removed: true, msg: '🗑 Não tinha outra versão: a música saiu do catálogo e pulamos para a próxima' };
+  }
   return { ok: true, current: { id: c.yt, title: c.title }, items: out.slice(0, 15), msg };
 }
 function swapVersion(curId, yt, info) {
@@ -928,10 +963,19 @@ function chMatch(it) {
   for (const w of words) for (const x of idx.get(w) || []) if (all.includes(' ' + x.v + ' ')) {
     const songs = artistSongs(x.a).map(s => ({ s, t: nrm(s.title) })).filter(y => y.t.length >= 3 && y.t !== x.v).sort((p, q) => q.t.length - p.t.length);
     const m = songs.find(y => vt.replace(' ' + x.v + ' ', ' | ').includes(' ' + y.t + ' '));
-    if (m && (!best || m.t.length + x.v.length > best.score)) best = { score: m.t.length + x.v.length, t: m.t, art: x.a, songs };
+    if (m && (!best || m.t.length + x.v.length > best.score)) best = { score: m.t.length + x.v.length, t: m.t, art: x.a, songs, af: vt.indexOf(' ' + x.v + ' ') < vt.indexOf(' ' + m.t + ' ') };
   }
   if (!best) return null;
-  return { codes: best.songs.filter(y => y.t === best.t).map(y => y.s.code) };
+  return { codes: best.songs.filter(y => y.t === best.t).map(y => y.s.code), artistFirst: best.af };
+}
+// vídeo de karaokê de uma música que não está no catálogo: separa artista e música pelo título
+function chxCandidate(it) {
+  if (!/karaok|videok/.test(nrm(it.title))) return null;
+  const parts = ytTitleParts(it.title).filter(v => !/^(pop|rock|mpb|sertanejo|samba|pagode|forr[oó]|funk|gospel|internacional|nacional|romantic[oa]s?|brega|ax[eé]|reggae|country|hd|4k)$/i.test(v));
+  if (parts.length < 2) return null;
+  const [a, b] = parts, ok = v => v.length >= 2 && v.length <= 70 && /[a-zA-ZÀ-ÿ]/.test(v) && !/karaok|videok|playback|cante|canal|inscreva|parte \d|medley|pot.?pourri|\bvol\.?\s*\d/i.test(v);
+  if (!ok(a) || !ok(b)) return null;
+  return { a, b };
 }
 async function channelScan(opts = {}) {
   if (CHS.running) return { ok: false, msg: 'A varredura já está rodando' };
@@ -940,6 +984,10 @@ async function channelScan(opts = {}) {
   const budget = Math.max(200, Math.min(9000, +opts.budget || 3000));
   Object.assign(CHS, { running: true, phase: 'Descobrindo os canais de karaokê…', units: 0, added: 0, checked: 0, rejected: 0, channels: [], sample: [], msg: '', at: Date.now() }); STOP_YT = false; broadcastState();
   const left = () => budget - CHS.units, stop = () => STOP_YT || left() < 2;
+  const makeExtras = !!CFG.githubToken && opts.extras !== false; CHS.extras = 0; let xNew = 0;
+  const catKeys = new Set(); if (makeExtras) { for (const s0 of CAT.values()) catKeys.add(dupArt(s0.artist) + '|' + nrm(s0.title)); }
+  const xIds = new Set([...Object.values(CHX.songs).map(v => v.id), ...CHX.fora]);
+  if (makeExtras) await chxPull().catch(e => log('Canais: não baixei a lista dos canais', e.message));
   try {
     // 1) de quais canais vêm as versões que já temos (videos.list: 1 ponto para cada 50 vídeos)
     const known = new Set(); for (const h of Object.values(YTC)) for (const x of (h && h.ids) || []) known.add(x.id);
@@ -953,7 +1001,8 @@ async function channelScan(opts = {}) {
     if (left() > 400 && !stop()) { try { const j = await ytApi('search', { part: 'snippet', type: 'channel', q: 'karaokê', regionCode: 'BR', relevanceLanguage: 'pt', maxResults: 50 }, 100);
       for (const v of j.items || []) { const c = v.id?.channelId || v.snippet?.channelId; if (c && !freq.has(c)) freq.set(c, { id: c, title: decodeHtml(v.snippet?.channelTitle || v.snippet?.title || ''), hits: 0 }); } } catch (e) { log('Canais: busca de canais falhou:', e.message); } }
     const cutoff = Date.now() - 20 * 86400e3;
-    let list = [...freq.values()].filter(c => !(CHS.done[c.id] > cutoff)).sort((a, b) => b.hits - a.hits).slice(0, 60);
+    CHS.doneX = CHS.doneX || {};
+    let list = [...freq.values()].filter(c => !((makeExtras ? CHS.doneX[c.id] : CHS.done[c.id]) > cutoff)).sort((a, b) => b.hits - a.hits).slice(0, 60);
     // 3) tamanho e lista de envios de cada canal (channels.list: 1 ponto para até 50 canais)
     for (let i = 0; i < list.length && !stop(); i += 50) {
       const j = await ytApi('channels', { part: 'contentDetails,statistics', id: list.slice(i, i + 50).map(c => c.id).join(','), maxResults: 50 });
@@ -964,37 +1013,48 @@ async function channelScan(opts = {}) {
     for (const c of list) {
       if (stop()) break;
       CHS.phase = `Lendo o canal ${c.title} (${c.videos.toLocaleString('pt-BR')} vídeos)…`; broadcastState();
-      let token = '', pend = [], read = 0; c.matched = 0; c.added = 0;
+      let token = '', pend = [], read = 0, xc = [], af = 0, tf = 0; c.matched = 0; c.added = 0; c.extras = 0;
       const flush = async () => { // confere se pode tocar fora do YouTube e no Brasil (videos.list: 1 ponto para cada 50)
         while (pend.length) { const part = pend.splice(0, 50); if (stop()) return;
           const j = await ytApi('videos', { part: 'status,contentDetails', id: part.map(x => x.it.id).join(','), maxResults: 50 }), ok = new Map((j.items || []).map(v => [v.id, v]));
           for (const x of part) { CHS.checked++; const v = ok.get(x.it.id), rr = v?.contentDetails?.regionRestriction;
             if (!v || v.status?.embeddable === false || v.status?.privacyStatus !== 'public' || (rr && ((rr.blocked || []).includes('BR') || (rr.allowed && !rr.allowed.includes('BR'))))) { CHS.rejected++; continue; }
             let n = 0; for (const code of x.codes) if (needsYtAny(code)) { YTC[code] = { ids: [{ id: x.it.id, title: x.it.title.slice(0, 140), channel: c.title.slice(0, 80) }], at: Date.now(), ch: 1 }; n++; n += fillDups(code); }
+            if (x.extra) { const k = dupArt(x.extra.artist) + '|' + nrm(x.extra.title); if (catKeys.has(k) || xIds.has(x.it.id)) continue;
+              const code = String(CHX.next++); CHX.songs[code] = { artist: x.extra.artist, title: x.extra.title, id: x.it.id, isNew: 1 }; catKeys.add(k); xIds.add(x.it.id); c.extras++; CHS.extras++; xNew++;
+              if (CHS.sample.length < 400 && Math.random() < 0.3) CHS.sample.push({ code, id: x.it.id, title: x.it.title.slice(0, 140), channel: c.title, artist: x.extra.artist, song: x.extra.title, extra: 1 }); continue; }
             if (n) { c.added += n; CHS.added += n; if (CHS.sample.length < 400) CHS.sample.push({ code: x.codes[0], id: x.it.id, title: x.it.title.slice(0, 140), channel: c.title }); } }
         } };
       do {
         const j = await ytApi('playlistItems', { part: 'snippet', playlistId: c.uploads, maxResults: 50, ...(token ? { pageToken: token } : {}) });
         for (const v of j.items || []) { read++; const id = v.snippet?.resourceId?.videoId; if (!id || BAD.yt[id]) continue;
           const it = { id, title: decodeHtml(v.snippet.title || ''), channel: c.title }; const m = chMatch(it);
-          if (m && m.codes.some(needsYtAny)) { c.matched++; pend.push({ it, codes: m.codes }); } }
+          if (m) { if (m.artistFirst) af++; else tf++; }
+          if (m && m.codes.some(needsYtAny)) { c.matched++; pend.push({ it, codes: m.codes }); }
+          else if (!m && makeExtras && !xIds.has(id)) { const x = chxCandidate(it); if (x) xc.push({ it, x }); } }
         if (pend.length >= 50) await flush();
         token = j.nextPageToken || '';
       } while (token && !stop());
+      // músicas fora do catálogo: a ordem (artista primeiro ou música primeiro) vem do que o canal faz nas que já conhecemos
+      if (xc.length && af + tf >= 5 && Math.max(af, tf) / (af + tf) >= 0.8) {
+        for (const { it, x } of xc.slice(0, 20000)) { const artist = af >= tf ? x.a : x.b, title = af >= tf ? x.b : x.a; pend.push({ it, codes: [], extra: { artist, title } }); }
+      }
       await flush();
-      c.read = read; if (!token) CHS.done[c.id] = Date.now();
-      CHS.channels.push({ id: c.id, title: c.title, videos: c.videos, read, matched: c.matched, added: c.added, hits: c.hits });
+      c.read = read; if (!token) { CHS.done[c.id] = Date.now(); if (makeExtras) CHS.doneX[c.id] = Date.now(); }
+      CHS.channels.push({ id: c.id, title: c.title, videos: c.videos, read, matched: c.matched, added: c.added, extras: c.extras, hits: c.hits });
       if (c.added) { saveYtc(); filesV++; }
+      if (c.extras) chxSave();
       saveChs();
     }
     CHS.msg = STOP_YT ? 'Parada pelo botão' : left() < 2 ? 'Parou no limite de pontos desta varredura' : 'Varredura terminada';
-    log(`Canais: ${CHS.msg} — ${CHS.channels.length} canais, ${CHS.added} músicas novas, ${CHS.rejected} vídeos recusados (não tocam fora do YouTube ou no Brasil), ${CHS.units} pontos da cota`);
+    log(`Canais: ${CHS.msg} — ${CHS.channels.length} canais, ${CHS.added} músicas novas, ${CHS.extras} fora do catálogo (códigos de 6 dígitos), ${CHS.rejected} vídeos recusados (não tocam fora do YouTube ou no Brasil), ${CHS.units} pontos da cota`);
+    if (xNew) { chxSave(); await chxPush().catch(e => log('Canais: não enviei as músicas novas', e.message)); loadCatalog(true); }
     if (CHS.added && CFG.githubToken) shareYoutube().catch(() => {});
   } catch (e) { CHS.msg = 'Erro: ' + e.message; log('Canais: erro', e.message); }
   CHS.running = false; CHS.phase = ''; saveChs(); filesV++; broadcastState();
   return { ok: true };
 }
-function chsPublic() { return { running: CHS.running, phase: CHS.phase, units: CHS.units, added: CHS.added, checked: CHS.checked, rejected: CHS.rejected, msg: CHS.msg, at: CHS.at, channels: CHS.channels, sample: [...CHS.sample].sort(() => Math.random() - 0.5).slice(0, 30).map(x => ({ ...x, artist: (CAT.get(x.code) || {}).artist || '', song: (CAT.get(x.code) || {}).title || '' })), fromChannels: Object.values(YTC).filter(h => h && h.ch).length }; }
+function chsPublic() { return { running: CHS.running, phase: CHS.phase, units: CHS.units, added: CHS.added, checked: CHS.checked, rejected: CHS.rejected, msg: CHS.msg, at: CHS.at, channels: CHS.channels, extras: CHS.extras || 0, extrasTotal: Object.keys(CHX.songs).length, sample: [...CHS.sample].sort(() => Math.random() - 0.5).slice(0, 30).map(x => ({ ...x, artist: x.artist || (CAT.get(x.code) || {}).artist || '', song: x.song || (CAT.get(x.code) || {}).title || '' })), fromChannels: Object.values(YTC).filter(h => h && h.ch).length }; }
 /* Aprender sozinho: usa a cota que sobrou do dia para já deixar guardada a versão do YouTube das músicas sem vídeo na pasta.
    Roda no horário escolhido (padrão 23:30) pelo programa aberto ou pela tarefa agendada do Windows; sempre deixa uma reserva de buscas para o uso normal. */
 const LEARN_TASK = 'Karaoke - aprender YouTube';
@@ -1139,6 +1199,11 @@ async function syncExtraCatalog() {
     if (j && typeof j === 'object') { let old = null; try { old = fs.readFileSync(SHARED_FILE); } catch {}
       if (!old || !old.equals(buf)) { fs.mkdirSync(EXTRA_DIR, { recursive: true }); fs.writeFileSync(SHARED_FILE, buf); loadShared(); log(`Versões do YouTube compartilhadas: ${Object.keys(SHARED).length}`); } }
   } catch (e) { if (!/404/.test(e.message)) log('YouTube compartilhado:', e.message); }
+  try { // músicas dos canais (6 dígitos)
+    if (CFG.githubToken) { const before = chxText(CHX); await chxPull(); if (chxText(CHX) !== before) changed = true; }
+    else { const buf = await getBuf(`https://raw.githubusercontent.com/${CFG.updateRepo}/main/catalogo/canais.cat`); let old = null; try { old = fs.readFileSync(CHX_FILE); } catch {}
+      if (buf.length > 20 && (!old || !old.equals(buf))) { fs.mkdirSync(EXTRA_DIR, { recursive: true }); fs.writeFileSync(CHX_FILE, buf); chxLoad(); changed = true; novasMus = true; log(`Músicas dos canais: ${Object.keys(CHX.songs).length}`); } }
+  } catch (e) { if (!/404/.test(e.message)) log('Músicas dos canais:', e.message); }
   try { // ritmos
     const buf = await getBuf(`https://raw.githubusercontent.com/${CFG.updateRepo}/main/catalogo/ritmos.json`); JSON.parse(buf.toString('utf8'));
     const dst = path.join(EXTRA_DIR, 'ritmos.json'); let old = null; try { old = fs.readFileSync(dst); } catch {}
@@ -1163,6 +1228,44 @@ function ghApi(method, url, body) {
     });
     rq.on('error', rej); rq.setTimeout(30000, () => rq.destroy(new Error('tempo esgotado'))); if (data) rq.write(data); rq.end();
   });
+}
+/* ---------- músicas dos canais (códigos de 6 dígitos): só o computador com o token cria e envia; os outros recebem ---------- */
+function chxMerge(remote) { // junta a lista do GitHub com a daqui; código usado lá por outro vídeo → a nossa ganha outro número
+  const out = { next: Math.max(remote.next, 100001), songs: { ...remote.songs }, fora: [...new Set([...remote.fora, ...CHX.fora])] };
+  const fora = new Set(out.fora), remoteIds = new Set(Object.values(remote.songs).map(v => v.id)); let moved = 0;
+  for (const c of Object.keys(out.songs)) if (fora.has(out.songs[c].id)) delete out.songs[c];
+  for (const [c, v] of Object.entries(CHX.songs)) { if (remoteIds.has(v.id) || fora.has(v.id)) continue;
+    let code = c; if (out.songs[code] && out.songs[code].id !== v.id) { while (out.songs[String(out.next)]) out.next++; code = String(out.next++); moved++; }
+    out.songs[code] = { artist: v.artist, title: v.title, id: v.id }; out.next = Math.max(out.next, +code + 1); }
+  out.next = Math.max(out.next, CHX.next); for (const c of Object.keys(out.songs)) out.next = Math.max(out.next, +c + 1);
+  if (moved) log(`Canais: ${moved} músicas ganharam outro número para não repetir código`);
+  return out;
+}
+const CHX_URL = () => `https://api.github.com/repos/${CFG.updateRepo}/contents/catalogo/canais.cat`;
+async function chxRemote() {
+  try { const f = await ghApi('GET', CHX_URL() + '?ref=main'); const txt = f.content ? Buffer.from(f.content, 'base64').toString('utf8') : f.download_url ? (await getBuf(f.download_url)).toString('utf8') : ''; return { sha: f.sha, x: chxParse(txt) }; }
+  catch (e) { if (e.status === 404) return { sha: null, x: chxParse('') }; throw e; }
+}
+async function chxPull() { if (!CFG.githubToken || !/^[\w.-]+\/[\w.-]+$/.test(CFG.updateRepo || '')) return; const r = await chxRemote(); CHX = chxMerge(r.x); chxSave(); return r; }
+async function chxPush() {
+  if (!CFG.githubToken || !/^[\w.-]+\/[\w.-]+$/.test(CFG.updateRepo || '')) return { ok: false };
+  for (let tries = 0; tries < 3; tries++) {
+    const r = await chxRemote(); CHX = chxMerge(r.x); chxSave(); const text = chxText(CHX);
+    if (r.sha && chxText(r.x) === text) return { ok: true, same: true };
+    try { await ghApi('PUT', CHX_URL(), { message: `Músicas dos canais: ${Object.keys(CHX.songs).length} (6 dígitos)`, content: Buffer.from(text).toString('base64'), branch: 'main', ...(r.sha ? { sha: r.sha } : {}) });
+      log(`Canais: enviadas ${Object.keys(CHX.songs).length.toLocaleString('pt-BR')} músicas de 6 dígitos para o GitHub`); return { ok: true }; }
+    catch (e) { if (e.status !== 409 && e.status !== 422) throw e; } // alguém mexeu ao mesmo tempo: baixa de novo e tenta outra vez
+  }
+  return { ok: false };
+}
+// música ruim vinda dos canais (sem outra versão para trocar): sai do catálogo e o vídeo não volta
+function chxRemove(code) {
+  const v = CHX.songs[code]; if (!v) return false;
+  BAD.yt[v.id] = { code, title: v.title, at: Date.now() }; saveBad(); delete YTC[code];
+  if (CFG.githubToken) { delete CHX.songs[code]; CHX.fora.push(v.id); chxSave(); chxPush().catch(e => log('Canais:', e.message)); }
+  else { CHX_GONE[code] = v.id; try { fs.writeFileSync(CHX_GONE_FILE, JSON.stringify(CHX_GONE)); } catch {} }
+  CAT.delete(code); log(`Canais: ${code} · ${v.artist} — ${v.title} saiu do catálogo (versão ruim, sem outra para trocar)`);
+  loadCatalog(true); return true;
 }
 /* ---------- épocas: o computador que aprende consulta, aos poucos, o ano de cada música no MusicBrainz e compartilha ---------- */
 const MBFILE = path.join(BASE, 'karaoke-anos-mb.json'); let MB = {}; try { MB = JSON.parse(fs.readFileSync(MBFILE, 'utf8')); } catch {}
@@ -1409,7 +1512,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, { ok: true, profile: { kind: 'karaoke-perfil', v: 2, label, name: (r && r.name) || name, tom: (r && r.tom) || 0, favs: favList(name, label), foto, at: Date.now() } });
       }
       if (p === '/api/preview') { // prévia no celular: vídeo da pasta ou versão do YouTube
-        const code = String(u.searchParams.get('code') || '').replace(/\D/g, '').slice(-5).padStart(5, '0'), f = FILES.get(code);
+        const code = normCode(u.searchParams.get('code')), f = FILES.get(code);
         if (f && f.kind === 'video' && !BAD.local[code]) return json(res, { ok: true, type: 'local', url: '/video/' + code });
         if (!CAT.get(code)) return json(res, { ok: false, msg: 'Código não encontrado' });
         if (!ytFallbackOn() && !sharedFor(code) && !(YTC[code] && YTC[code].ids && YTC[code].ids.length)) return json(res, { ok: false, msg: 'Sem prévia: não tem vídeo na pasta nem versão do YouTube' });

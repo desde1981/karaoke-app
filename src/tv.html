@@ -978,9 +978,10 @@ function hidePodium(fresh){
 let codeBuf = '', miniTimer = 0, lastLeft = 0;
 const isPlaying = () => !!(ST && (ST.current || ST.waiting));
 /* Os números entram pela direita (como calculadora): 1, 0, 0, 1 → 0 1 0 0 1. Zeros à esquerda aparecem apagados. */
-const full = b => b ? b.padStart(5, '0') : '';
-function digitsHTML(buf){ let h = ''; const off = 5 - buf.length;
-  for (let i = 0; i < 5; i++) { const typed = i >= off; h += `<b class="${typed ? 'on' : buf ? 'z' : ''}${i === 4 && !buf ? ' cur' : ''}">${typed ? buf[i - off] : buf ? '0' : ''}</b>`; }
+// 5 dígitos; as músicas dos canais do YouTube têm 6 (100001 em diante)
+const full = b => { if (!b) return ''; const t = b.replace(/^0+/, ''); return t.length >= 6 ? t.slice(-6) : b.slice(-5).padStart(5, '0'); };
+function digitsHTML(buf){ let h = ''; const N = buf.length > 5 ? 6 : 5, off = N - buf.length;
+  for (let i = 0; i < N; i++) { const typed = i >= off; h += `<b class="${typed ? 'on' : buf ? 'z' : ''}${i === N - 1 && !buf ? ' cur' : ''}">${typed ? buf[i - off] : buf ? '0' : ''}</b>`; }
   return h; }
 let YTSET = new Set();
 const viaYt = code => (!KIND.get(code) || KIND.get(code) === 'rps') && CAT.has(code) && (ST?.ytFallback || YTSET.has(code));
@@ -1026,7 +1027,7 @@ $('#kp').addEventListener('click', e => { const b = e.target.closest('button'); 
   renderKeypad(); });
 $('#kpClose').onclick = () => closeOverlay();
 $('#digits').addEventListener('click', () => { unlock(); openKeypad(); });
-function typeDigit(d){ if (codeBuf.length >= 5) codeBuf = ''; codeBuf += d; sfx('key'); renderCode(); }
+function typeDigit(d){ if (codeBuf.length >= 6 || (codeBuf.length === 5 && codeBuf[0] !== '1')) codeBuf = ''; codeBuf += d; sfx('key'); renderCode(); }
 function shakeDigits(){ for (const el of [$('#digits'), $('#miniDigits')]) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); } }
 /* música 8 bits original do segredo: gerada aqui mesmo (sem arquivo, sem direitos de ninguém) */
 function playChip(){
@@ -1295,7 +1296,7 @@ async function tvChLoad(){
   const r = await api('/api/ch-scan').catch(() => null); const el = $('#chInfo'); if (!r || !el) return;
   if (!r.at && !r.running) { el.textContent = 'Varrer canais: lê a lista inteira dos canais de karaokê e completa as músicas sem versão, gastando bem menos cota. Não mexe no que já existe.'; return; }
   const n = v => (+v || 0).toLocaleString('pt-BR');
-  el.textContent = (r.running ? '⏳ ' + (r.phase || 'Varrendo…') + ' — ' : (r.msg || 'Última varredura') + ' — ') + `${n(r.added)} músicas novas de ${r.channels?.length || 0} canais · ${n(r.rejected)} recusadas · ${n(r.units)} pontos da cota (≈ ${Math.ceil((r.units || 0) / 100)} buscas)`;
+  el.textContent = (r.running ? '⏳ ' + (r.phase || 'Varrendo…') + ' — ' : (r.msg || 'Última varredura') + ' — ') + `${n(r.added)} músicas novas de ${r.channels?.length || 0} canais${r.extras ? ` · ${n(r.extras)} fora do catálogo (códigos de 6 dígitos)` : ''} · ${n(r.rejected)} recusadas · ${n(r.units)} pontos da cota (≈ ${Math.ceil((r.units || 0) / 100)} buscas)`;
   clearTimeout(tvChT); if (r.running) tvChT = setTimeout(tvChLoad, 3000);
 }
 $('#btnChScan').onclick = async () => { let r = await api('/api/ch-scan', {}).catch(() => null); if (r?.auth && await askTvPin()) r = await api('/api/ch-scan', {}).catch(() => null); toast(r?.msg || 'Não deu para começar', r?.ok ? 'ok' : 'err'); setTimeout(tvChLoad, 800); };
@@ -1472,7 +1473,7 @@ async function openVersions(){
   openOverlay('vers'); $('#vCount').textContent = 'Procurando outras versões…'; $('#vNow').textContent = ST.current.title || ''; $('#vList').innerHTML = '';
   const r = await cmd('versions');
   if (!VERS || VERS.cur !== cur) return;
-  if (!r.ok) { $('#vCount').textContent = r.msg || 'Não foi possível'; return; }
+  if (!r.ok) { $('#vCount').textContent = r.msg || 'Não foi possível'; if (r.removed) setTimeout(() => { if (overlay === 'vers') closeOverlay(); }, 2500); return; }
   VERS.items = r.items; $('#vCount').textContent = r.items.length ? `${r.items.length} outras versões${r.msg ? ' · ' + r.msg : ''}` : (r.msg || 'Não achei outras versões — talvez essa música não tenha karaokê bom no YouTube'); renderVersions();
 }
 function renderVersions(){

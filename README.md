@@ -49,6 +49,7 @@ Com a **posição em pé**, o vídeo fica em cima e, embaixo, aparecem quem est�
 - Marque os artistas da festa e o karaokê já deixa prontas as versões karaokê do YouTube das músicas deles.
 - Duas abas: **Para preparar** (só os artistas que ainda faltam) e **Já preparados** (os que já estão prontos).
 - **🔭 Varrer canais de karaokê**: lê a lista inteira dos canais de karaokê (1 ponto da cota a cada 50 vídeos, contra 100 de cada busca) e completa as músicas que ainda não têm versão, conferindo antes se o vídeo toca fora do YouTube.
+- **Códigos de 6 dígitos (100001…)**: músicas karaokê dos canais que não estavam no catálogo entram com 6 dígitos, iguais em todos os karaokês. Se uma tocar ruim e não tiver outra versão, o **Trocar versão** tira ela do catálogo.
 - **Músicas repetidas** (mesma música com mais de um código) usam a mesma versão: uma busca serve para todos os códigos.
 - **Uma busca, várias músicas**: cada busca no YouTube traz o artista inteiro, então a cota rende centenas de músicas por dia.
 - Música que **não existe no catálogo** (banda pequena, lançamento) ganha um código próprio (a partir do 99001) e passa a aparecer na busca.
