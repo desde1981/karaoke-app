@@ -1513,6 +1513,10 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === '/api/ch-scan') return json(res, { ok: true, ...chsPublic() });
       if (p === '/api/ch-rank') return json(res, { ok: true, list: chrList().slice(0, 300) });
+      if (p === '/api/ch-samples') { // amostras sorteadas de um canal, para conferir se o canal é bom
+        const cid = String(u.searchParams.get('id') || ''), out = [], seenV = new Set();
+        for (const [code, h] of Object.entries(YTC)) for (const x of (h && h.ids) || []) if (cidOf(x) === cid && !BAD.yt[x.id] && CAT.has(code)) { if (seenV.has(x.id)) break; seenV.add(x.id); out.push({ code, id: x.id, video: x.title || '', artist: CAT.get(code).artist, song: CAT.get(code).title }); break; }
+        return json(res, { ok: true, total: out.length, list: out.sort(() => Math.random() - 0.5).slice(0, 12) }); }
       if (p === '/api/speedtest') { // teste de rede: manda N MB para a tela medir a velocidade até este computador
         const mb = Math.max(1, Math.min(32, +u.searchParams.get('mb') || 4)), chunk = Buffer.alloc(1 << 20);
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': mb << 20, 'Cache-Control': 'no-store' });

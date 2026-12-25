@@ -1197,11 +1197,17 @@ async function chRank(){
   const n = v => (+v || 0).toLocaleString('pt-BR'), big = v => v >= 1e9 ? (v / 1e9).toFixed(1).replace('.', ',') + ' bi' : v >= 1e6 ? (v / 1e6).toFixed(1).replace('.', ',') + ' mi' : v >= 1e3 ? Math.round(v / 1e3) + ' mil' : String(v || 0);
   el.innerHTML = !r.list.length ? '<div class="learnBox">Ainda não tem canais. Faça uma varredura dos canais primeiro.</div>' : r.list.map((c, i) => `<div class="learnBox" style="display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;margin:4px 0${c.bad ? ';opacity:.6' : ''}">
     <div><b>${i + 1}º ${esc(c.title)}</b>${c.vote === 1 ? ' 👍' : ''}${c.bad ? ' 👎' : ''}<br><small style="color:var(--muted)">${n(c.songs)} músicas · ${big(c.views)} views · ${n(c.plays)} cantadas · ${n(c.swaps)} trocadas</small>
-    <br><a href="https://www.youtube.com/channel/${encodeURIComponent(c.id)}" target="_blank" rel="noopener" style="color:#ff8fc8;font-size:12px">abrir o canal</a></div>
+    <br><a href="https://www.youtube.com/channel/${encodeURIComponent(c.id)}" target="_blank" rel="noopener" style="color:#ff8fc8;font-size:12px">abrir o canal</a> · <a href="#" data-smp="${esc(c.id)}" style="color:#ff8fc8;font-size:12px">🎧 ver amostras</a><div data-smpl="${esc(c.id)}" style="grid-column:1/-1"></div></div>
     <div style="display:flex;gap:4px"><button type="button" class="btn ${c.vote === 1 ? '' : 'sec'}" data-cv="1" data-cid="${esc(c.id)}" style="padding:6px 9px">👍</button><button type="button" class="btn ${c.vote === -1 ? '' : 'sec'}" data-cv="-1" data-cid="${esc(c.id)}" style="padding:6px 9px">👎</button></div></div>`).join('');
 }
 $('#mcChRankBtn').addEventListener('click', () => { vib(); const el = $('#mcChRank'); if (el.style.display === 'none') chRank(); else el.style.display = 'none'; });
-$('#mcChRank').addEventListener('click', async e => { const b = e.target.closest('[data-cv]'); if (!b) return; vib();
+$('#mcChRank').addEventListener('click', async e => {
+  const sm = e.target.closest('[data-smp]');
+  if (sm) { e.preventDefault(); vib(); const box = document.querySelector(`[data-smpl="${CSS.escape(sm.dataset.smp)}"]`); if (box.innerHTML && !sm.dataset.again) { box.innerHTML = ''; return; }
+    box.innerHTML = '<small>Sorteando…</small>'; const r = await fetch('/api/ch-samples?id=' + encodeURIComponent(sm.dataset.smp)).then(x => x.json()).catch(() => null);
+    box.innerHTML = !r || !r.list.length ? '<small>Ainda sem músicas guardadas deste canal.</small>' : `<small style="color:var(--muted)">${r.list.length} sorteadas de ${r.total.toLocaleString('pt-BR')} músicas deste canal. Toque para abrir no YouTube:</small>` + r.list.map(x => `<div style="font-size:12px;margin:4px 0"><a href="https://www.youtube.com/watch?v=${encodeURIComponent(x.id)}" target="_blank" rel="noopener" style="color:#ff8fc8">▶ ${x.extra ? '🆕 ' : ''}${x.code} · ${esc(x.artist)} — ${esc(x.song)}</a></div>`).join('') + `<a href="#" data-smp="${esc(sm.dataset.smp)}" data-again="1" style="font-size:12px;color:#ff8fc8">🔀 sortear outras</a>`;
+    return; }
+  const b = e.target.closest('[data-cv]'); if (!b) return; vib();
   const was = b.classList.contains('sec') ? 0 : 1, v = was ? 0 : +b.dataset.cv;
   const r = await admFetch('/api/ch-vote', { id: b.dataset.cid, vote: v }).catch(() => null); toast(r?.msg || 'Não deu', r?.ok ? 'ok' : 'err'); chRank(); });
 $('#mcChScan').addEventListener('click', async () => { vib(); const r = await admFetch('/api/ch-scan', {}).catch(() => null); toast(r?.msg || 'Não deu para começar', r?.ok ? 'ok' : 'err'); setTimeout(chLoad, 800); });
