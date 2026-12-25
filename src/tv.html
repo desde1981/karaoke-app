@@ -1477,9 +1477,10 @@ async function openVersions(){
   VERS.items = r.items; $('#vCount').textContent = r.items.length ? `${r.items.length} outras versões${r.msg ? ' · ' + r.msg : ''}` : (r.msg || 'Não achei outras versões — talvez essa música não tenha karaokê bom no YouTube'); renderVersions();
 }
 function renderVersions(){
-  const per = 5, it = VERS.items, start = clamp(VERS.sel - 2, 0, Math.max(0, it.length - per));
-  $('#vList').innerHTML = it.slice(start, start + per).map((v, k) => { const i = start + k;
-    return `<li class="${i === VERS.sel ? 'sel' : ''}" data-i="${i}"><img src="${esc(v.thumb)}" alt=""><div style="min-width:0"><div class="rt">${esc(v.title || 'Versão ' + (i + 1))}</div><div class="ra">${esc(v.channel)}</div></div><span class="rs st-ok">tocar</span></li>`; }).join('');
+  // todas na lista, com barra de rolagem (mouse, toque ou setas do controle)
+  const it = VERS.items, ul = $('#vList'); ul.style.overflowY = 'auto'; ul.style.maxHeight = '62vh'; ul.style.overscrollBehavior = 'contain';
+  ul.innerHTML = it.map((v, i) => `<li class="${i === VERS.sel ? 'sel' : ''}" data-i="${i}"><img src="${esc(v.thumb)}" alt=""><div style="min-width:0"><div class="rt">${esc(v.title || 'Versão ' + (i + 1))}</div><div class="ra">${esc(v.channel)}</div></div><span class="rs st-ok">tocar</span></li>`).join('');
+  const sel = ul.querySelector('li.sel'); if (sel) sel.scrollIntoView({ block: 'nearest' });
 }
 async function pickVersion(i){ const v = VERS?.items[i]; if (!v) return; const r = await cmd('swap', {cur:VERS.cur, yt:v.id, title:v.title, channel:v.channel}); VERS = null; closeOverlay(); if (!r.ok) toast(r.msg, 'err'); }
 function versBack(){ VERS = null; closeOverlay(); cmd('swapResume'); }
