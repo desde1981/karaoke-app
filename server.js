@@ -138,7 +138,8 @@ function isForeign(artist, title) {
   if (w.length >= 3 && !all.some(x => COMMON.has(x)) && w.every(x => ROMAJI.test(x)) && (w.some(x => JP_WORDS.has(x)) || (w.join(' ').match(/shi|chi|tsu|kyo|ryo|ryu|sho|kya|uu|ou/g) || []).length >= 2)) return 'romaji';
   return '';
 }
-let CHX_HIDDEN = 0;
+let CHX_HIDDEN = 0, CHX_FOREIGN = new Set();
+const noRandom = c => CFG.onlyMainLang !== false && CHX_FOREIGN.has(c);
 let CHX = { next: 100001, songs: {}, fora: [] }, CHX_GONE = {}; // CHX.songs: código → { artist, title, id }; fora: vídeos que não voltam
 function chxParse(text) {
   const out = { next: 100001, songs: {}, fora: [] }; let cur = null;
@@ -212,7 +213,10 @@ function loadCatalog(force, pre) {
   { const ownCodes = new Set(); for (const x of info) if (!x.extra) for (const k of x.keys0) ownCodes.add(k); // complementar: conta só o que falta nos seus arquivos
     for (const x of info) { if (x.extra) x.added = x.keys0.filter(k => !ownCodes.has(k)).length; delete x.keys0; } }
   for (const c of Object.keys(CHX_GONE)) merged.delete(c);
-  CHX_HIDDEN = 0; if (CFG.onlyMainLang !== false) for (const [c, v] of merged) if (c.length === 6 && isForeign(v.artist, v.title)) { merged.delete(c); CHX_HIDDEN++; }
+  // músicas dos canais em outro idioma: continuam na busca (no fim da lista), mas ficam fora da aleatória
+  CHX_FOREIGN = new Set(); for (const [c, v] of merged) if (c.length === 6 && isForeign(v.artist, v.title)) CHX_FOREIGN.add(c);
+  for (const c of CHX_FOREIGN) { const v = merged.get(c); merged.delete(c); merged.set(c, v); } // vão para o fim do catálogo
+  CHX_HIDDEN = CHX_FOREIGN.size;
   CAT = merged; CAT_FILES = info;
   if (typeof fillAllDups === 'function') setTimeout(() => { try { chxReconcile(); fillAllDups(); } catch (e) { log('Repetidas:', e.message); } }, 3000);
   const src = !files.length ? '' : files.length === 1 ? files[0].f : `${files.length} arquivos de catálogo juntados`, mtime = 0;
@@ -227,7 +231,7 @@ function loadCatalog(force, pre) {
   const gi = r => { const i = G.indexOf(r); return i < 0 ? Math.max(0, G.indexOf('Outros')) : i; };
   const g = artists.map(a => { const r = ritmoOf(a); return Array.isArray(r) ? r.map(gi) : gi(r); }); // um artista pode estar em mais de um ritmo
   const y = {}; for (const c of CAT.keys()) if (ANOS[c]) y[c] = ANOS[c]; // ano de cada música (épocas)
-  catJSON = Buffer.from(JSON.stringify({ v: catV, a: artists, s: rows, G, g, y }));
+  catJSON = Buffer.from(JSON.stringify({ v: catV, a: artists, s: rows, G, g, y, x: [...CHX_FOREIGN] }));
   catGz = zlib.gzipSync(catJSON, { level: 6 });
   if (src) { log(`Catálogo: ${CAT.size} músicas — ${src}`); for (const i of info) log(`  ${i.path}: ${i.songs} músicas (${i.added} novas)`); }
   else if (lastScan || !CFG.videoDirs.length) log('Catálogo de músicas não encontrado — informe nas configurações (tecla E)');
@@ -792,7 +796,8 @@ async function reserveRandom(by, cid) {
   const pool = [];
   for (const [c, f] of FILES) if (f.kind === 'video' && CAT.has(c) && !BAD.local[c] && !recent.has(c)) pool.push(c);
   if (CFG.ytFallback !== false) { const known = new Set(Object.keys(SHARED)); for (const [c, h] of Object.entries(YTC)) if (h && h.ids && h.ids.length) known.add(c);
-    for (const c of known) if (CAT.has(c) && !recent.has(c) && !(FILES.get(c)?.kind === 'video')) pool.push(c); }
+    for (const c of Object.keys(CHX.songs)) if (!CHX_GONE[c]) known.add(c);
+    for (const c of known) if (CAT.has(c) && !recent.has(c) && !noRandom(c) && !(FILES.get(c)?.kind === 'video')) pool.push(c); }
   if (!pool.length) return { ok: false, msg: 'Não há músicas disponíveis para sortear' };
   const code = pool[crypto.randomInt(pool.length)];
   const r = await reserveLocal(code, String(by || '').trim() || '🎲 Aleatória', cid);
@@ -996,7 +1001,7 @@ function rateCur0(curId, r, next) {
 }
 function playRandomYt(onlyNew) {
   const pool = [];
-  for (const s0 of CAT.values()) { if (!hasYt(s0.code)) continue; const h = YTC[s0.code]; if (onlyNew && h && h.ids && h.ids.some(x => x.rate)) continue; pool.push(s0.code); }
+  for (const s0 of CAT.values()) { if (!hasYt(s0.code) || noRandom(s0.code)) continue; const h = YTC[s0.code]; if (onlyNew && h && h.ids && h.ids.some(x => x.rate)) continue; pool.push(s0.code); }
   if (!pool.length) return { ok: false, msg: 'Nenhuma música do YouTube para sortear' };
   // de preferência as que sabem de qual canal vieram (assim a nota também vale para o ranking do canal)
   const withCh = pool.filter(c => (YTC[c]?.ids || []).some(x => cidOf(x))), from = withCh.length && Math.random() < 0.85 ? withCh : pool;

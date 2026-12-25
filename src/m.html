@@ -432,7 +432,7 @@ nav .live.hidden{display:none}
     <label class="chk"><input type="checkbox" id="mcAsk"> Perguntar quem vai cantar (reserva pela TV)</label>
     <label class="chk"><input type="checkbox" id="mcFair"> Fila justa: intercalar os cantores</label>
     <label class="chk"><input type="checkbox" id="mcSkipSc"> Música pulada também vale nota e conta na festa</label>
-    <label class="chk"><input type="checkbox" id="mcLang"> Músicas dos canais só em português, inglês e espanhol <small id="mcLangN"></small></label>
+    <label class="chk"><input type="checkbox" id="mcLang"> Aleatória só em português, inglês e espanhol (as de outro idioma ficam no fim da busca) <small id="mcLangN"></small></label>
     <label class="chk"><input type="checkbox" id="mcClap"> Aplausos no fim de cada música</label>
     <label class="chk"><input type="checkbox" id="mcReset"> Voltar o tom ao normal a cada música</label>
     <label>Senha dos comandos <small>(vazio = sem senha)</small><input id="mcPin" type="password" inputmode="numeric" maxlength="20" autocomplete="off"></label>
@@ -573,7 +573,8 @@ $('#recent').addEventListener('click', e => { const b = e.target.closest('button
 /* catálogo */
 let CAT = new Map(), NORM = null, KIND = new Map(), catV = -1, filesV = -1, ST = null;
 let GEN = [], AG = [];
-async function loadCatalog(){ const d = await (await fetch('/api/catalog')).json(); GEN = d.G || []; AG = d.g || []; YR = d.y || {}; CAT = new Map(); for (const r of d.s) CAT.set(r[0], {code:r[0], ai:r[1], artist:d.a[r[1]] || '', title:r[2] || '', start:r[3] || ''}); NORM = null; renderPrev(); if (view === 'search') doSearch(); }
+let FX = new Set(); // músicas em outro idioma: aparecem no fim da busca
+async function loadCatalog(){ const d = await (await fetch('/api/catalog')).json(); FX = new Set(d.x || []); GEN = d.G || []; AG = d.g || []; YR = d.y || {}; CAT = new Map(); for (const r of d.s) CAT.set(r[0], {code:r[0], ai:r[1], artist:d.a[r[1]] || '', title:r[2] || '', start:r[3] || ''}); NORM = null; renderPrev(); if (view === 'search') doSearch(); }
 async function loadFiles(){ const d = await (await fetch('/api/files')).json(); YTSET = new Set(d.yt ? d.yt.split(',') : []); KIND = new Map(); for (const [k, l] of [['video', d.video], ['rps', d.rps], ['other', d.other]]) for (const c of (l ? l.split(',') : [])) KIND.set(c, k); NORM = null; renderPrev(); }
 
 /* estado */
@@ -782,7 +783,7 @@ function doSearch(){
   for (const row of NORM) { const s = row[0]; if (onlyAvail && !playable(s.code)) continue; // com o YouTube automático ligado, todo o catálogo toca
     if (terms.every(t => row[1].includes(t) || s.code.startsWith(t))) { hits.push(row); if (hits.length >= LIM) break; } }
   const rank = r => (q && r[2].startsWith(q) ? 8 : 0) + (q && r[2].includes(q) ? 4 : 0) + (localOk(r[0].code) ? 2 : YTSET.has(r[0].code) ? 1 : 0); // na pasta, depois YouTube já conhecido
-  hits.sort((a, b) => rank(b) - rank(a));
+  hits.sort((a, b) => (FX.has(a[0].code) - FX.has(b[0].code)) || rank(b) - rank(a));
   const show = hits.slice(0, 120);
   let nLocal = 0, nYt = 0; for (const [s0] of hits) { if (localOk(s0.code)) nLocal++; else if (viaYt(s0.code)) nYt++; }
   const many = hits.length >= LIM;
@@ -1080,7 +1081,7 @@ async function openCfg(){
   const c = await admFetch('/api/config').catch(() => null);
   if (!c || c.ok === false) { if (c?.needPin) { askPin(openCfg); return; } toast(c?.msg || 'Não deu para abrir as configurações', 'err'); return; }
   MC = c; $('#mcParty').value = ST?.party?.name || ''; $('#mcTitle').value = c.title || ''; $('#mcGap').value = c.gapSeconds ?? 30; $('#mcOrient').value = c.orient || 'h';
-  $('#mcAsk').checked = c.askSinger !== false; $('#mcFair').checked = !!c.fairQueue; $('#mcSkipSc').checked = !!c.scoreSkipped; $('#mcLang').checked = c.onlyMainLang !== false; $('#mcLangN').textContent = c.hiddenLang ? `(${c.hiddenLang.toLocaleString('pt-BR')} escondidas: japonês, coreano…)` : ''; $('#mcClap').checked = c.applause !== false; $('#mcReset').checked = !!c.resetTom; $('#mcRemBox').classList.toggle('hidden', !(c.android || c.remoteServer)); $('#mcRemote').value = c.remoteServer || ''; $('#mcScreen').checked = !!c.screenOf; $('#mcRemSt').textContent = c.remote?.msg || ''; $('#mcYt').value = c.youtubeApiKey || ''; $('#mcGh').value = c.githubToken || ''; $('#mcLearn').checked = !!c.learnOn; $('#mcPin').value = c.pin || '';
+  $('#mcAsk').checked = c.askSinger !== false; $('#mcFair').checked = !!c.fairQueue; $('#mcSkipSc').checked = !!c.scoreSkipped; $('#mcLang').checked = c.onlyMainLang !== false; $('#mcLangN').textContent = c.hiddenLang ? `(${c.hiddenLang.toLocaleString('pt-BR')} em outro idioma: japonês, coreano…)` : ''; $('#mcClap').checked = c.applause !== false; $('#mcReset').checked = !!c.resetTom; $('#mcRemBox').classList.toggle('hidden', !(c.android || c.remoteServer)); $('#mcRemote').value = c.remoteServer || ''; $('#mcScreen').checked = !!c.screenOf; $('#mcRemSt').textContent = c.remote?.msg || ''; $('#mcYt').value = c.youtubeApiKey || ''; $('#mcGh').value = c.githubToken || ''; $('#mcLearn').checked = !!c.learnOn; $('#mcPin').value = c.pin || '';
   MCDIRS = [...(c.videoDirs || [])]; mcRenderDirs();
   $('#mcYtFb').checked = c.ytFallback !== false; $('#mcExtra').checked = c.extraCatalog !== false;
   $('#mcSomOnde').value = c.soundWhere || 'all'; $('#mcVol').value = c.volume ?? 100; $('#mcVolV').textContent = $('#mcVol').value + '%';
