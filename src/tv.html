@@ -1211,8 +1211,15 @@ async function ytSearch(){
   if ($('#searchInput').value.trim() !== q) return; // a pessoa já mudou o texto
   results = r.items.map(i => ({kind:'yt', ...i})); sel = 0; $('#sCount').textContent = `${results.length} vídeos no YouTube para “${q}” — apague ou digite para voltar ao catálogo`; renderResults();
 }
+// quantas linhas cabem: mede a linha de verdade (na tela em pé e no ultra-wide a conta pela altura da janela errava)
+function resultsPerPage(ul){
+  const li = ul.querySelector('li'), rowH = li ? li.offsetHeight + (parseFloat(getComputedStyle(ul).rowGap) || 6) : window.innerHeight * (src === 'youtube' ? .095 : .068);
+  const card = ul.closest('.glass') || ul.parentElement, bottom = card ? card.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(card).paddingBottom) || 16) - 4 : window.innerHeight * .92;
+  const avail = bottom - ul.getBoundingClientRect().top;
+  return clamp(Math.floor(avail / Math.max(20, rowH)), 3, 30);
+}
 function renderResults(){
-  const ul = $('#results'), per = TOUCH ? 300 : $('#searchOv').classList.contains('mini') ? 4 : clamp(Math.floor((ul.clientHeight || window.innerHeight * .6) / (window.innerHeight * (src === 'youtube' ? .095 : .068))), 3, 14);
+  const ul = $('#results'), per = TOUCH ? 300 : $('#searchOv').classList.contains('mini') ? 4 : resultsPerPage(ul);
   const start = clamp(sel - Math.floor(per / 2), 0, Math.max(0, results.length - per));
   ul.innerHTML = results.slice(start, start + per).map((s, k) => { const i = start + k;
     if (s.kind === 'ytq') return `<li class="${i === sel ? 'sel' : ''}" data-i="${i}"><span class="rc" style="color:#ff4d5e">▶</span><div style="min-width:0"><div class="rt">${s.link ? 'Tocar este link do YouTube' : `Procurar “${esc(s.q)}” no YouTube`}</div><div class="ra">${s.link || ST?.yt ? 'Enter ou clique' : 'Precisa da chave do YouTube (Configurações) — ou cole um link do YouTube'}</div></div><span class="rs st-ok">YouTube</span></li>`;

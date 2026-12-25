@@ -215,6 +215,12 @@ function loadCatalog(force, pre) {
   { const ownCodes = new Set(); for (const x of info) if (!x.extra) for (const k of x.keys0) ownCodes.add(k); // complementar: conta só o que falta nos seus arquivos
     for (const x of info) { if (x.extra) x.added = x.keys0.filter(k => !ownCodes.has(k)).length; delete x.keys0; } }
   for (const c of Object.keys(CHX_GONE)) merged.delete(c);
+  // músicas dos canais: tira enfeites (🎤 ♬) e desvira artista/música quando o canal escreve "Música - Artista"
+  { const known = new Set(); for (const [c, v] of merged) if (c.length === 5) known.add(dupArt(v.artist));
+    const clean = t => String(t || '').replace(/[\u2600-\u27BF\u2B00-\u2BFF\u3000-\u303F\uFE0F]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDD00-\uDFFF]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s,.\-–—|]+|[\s,.\-–—|]+$/g, '').trim();
+    for (const [c, v] of merged) { if (c.length !== 6) continue; let a = clean(v.artist), t = clean(v.title);
+      if (a && t && !known.has(dupArt(a)) && known.has(dupArt(t))) [a, t] = [t, a];
+      if (a !== v.artist || t !== v.title) { v.artist = a || v.artist; v.title = t || v.title; const x = CHX.songs[c]; if (x) { x.artist = v.artist; x.title = v.title; } } } }
   // músicas dos canais em outro idioma: continuam na busca (no fim da lista), mas ficam fora da aleatória
   CHX_FOREIGN = new Set(); for (const [c, v] of merged) if (c.length === 6 && isForeign(v.artist, v.title)) CHX_FOREIGN.add(c);
   for (const c of CHX_FOREIGN) { const v = merged.get(c); merged.delete(c); merged.set(c, v); } // vão para o fim do catálogo
@@ -1107,7 +1113,7 @@ function chMatch(it) {
 // vídeo de karaokê de uma música que não está no catálogo: separa artista e música pelo título
 function chxCandidate(it) {
   if (!/karaok|videok/.test(nrm(it.title))) return null;
-  const parts = ytTitleParts(it.title).filter(v => !/^(pop|rock|mpb|sertanejo|samba|pagode|forr[oó]|funk|gospel|internacional|nacional|romantic[oa]s?|brega|ax[eé]|reggae|country|hd|4k)$/i.test(v));
+  const parts = ytTitleParts(String(it.title).replace(/[\u2600-\u27BF\u2B00-\u2BFF\uFE0F]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDD00-\uDFFF]/g, ' ')).filter(v => !/^(pop|rock|mpb|sertanejo|samba|pagode|forr[oó]|funk|gospel|internacional|nacional|romantic[oa]s?|brega|ax[eé]|reggae|country|hd|4k)$/i.test(v));
   if (parts.length < 2) return null;
   const [a, b] = parts, ok = v => v.length >= 2 && v.length <= 70 && /[a-zA-ZÀ-ÿ]/.test(v) && !/karaok|videok|playback|cante|canal|inscreva|parte \d|medley|pot.?pourri|\bvol\.?\s*\d/i.test(v);
   if (!ok(a) || !ok(b)) return null;
@@ -1424,7 +1430,7 @@ function chxReconcile() {
   const ex = Object.entries(CHX.songs).filter(([c]) => !CHX_GONE[c]); if (!ex.length) return 0;
   const off = new Map(); for (const s0 of CAT.values()) if (s0.code.length === 5) { const k = dupArt(s0.artist) + '|' + nrm(s0.title); if (!off.has(k)) off.set(k, []); off.get(k).push(s0.code); }
   let n = 0;
-  for (const [c, v] of ex) { const codes = off.get(dupArt(v.artist) + '|' + nrm(v.title)) || codeInTitle(v.artist + ' - ' + v.title); if (!codes) continue;
+  for (const [c, v] of ex) { const codes = off.get(dupArt(v.artist) + '|' + nrm(v.title)) || off.get(dupArt(v.title) + '|' + nrm(v.artist)) || codeInTitle(v.artist + ' - ' + v.title); if (!codes) continue;
     for (const oc of codes) { const h = YTC[oc]; if (!h || !h.ids || !h.ids.length) { const sh = (SHARED[oc] && sharedFor(oc)) || []; YTC[oc] = { ids: [...sh.map(id => ({ id, title: '' })), { id: v.id, title: v.title, channel: '' }].filter((x, i, a) => a.findIndex(y => y.id === x.id) === i).slice(0, 5), at: Date.now(), ch: 1, from: c }; }
       else if (!h.ids.some(x => x.id === v.id) && h.ids.length < 5) h.ids.push({ id: v.id, title: v.title, channel: '' }); }
     delete YTC[c];
