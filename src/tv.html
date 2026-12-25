@@ -675,8 +675,7 @@ async function playYt(it){
   clearInterval(ytTimer);
   $('#ytWrap').style.visibility = '';
   ytTimer = setInterval(() => { try { const d = yt.getDuration(), t = yt.getCurrentTime(); $('#progBar').style.width = d ? (t / d * 100) + '%' : 0; updatePrep(t, d);
-    // perto do fim: esconde o vídeo antes do YouTube mostrar a grade de "Mais vídeos" do canal
-    if (d > 5 && t >= d - 1.2 && current?.type === 'yt' && !ytEndHidden) { ytHideEnd(); try { yt.pauseVideo(); } catch {} ended(); } } catch {} }, 250);
+  } catch {} }, 1000);
 }
 let ytEndHidden = false;
 function ytHideEnd(){ if (ytEndHidden) return; ytEndHidden = true; $('#ytWrap').style.visibility = 'hidden'; }
@@ -1591,7 +1590,7 @@ function renderHints(){
     [[[K.clear, 'clear']], 'Limpar código', 'clear'], [[[K.cancel, 'cancel']], 'Tirar última reserva', 'cancel']].filter(([keys]) => keys.every(([k]) => k));
   const item = ([keys, l, la]) => `<span class="hint"${la ? ` data-act="${la}"` : ''}>${keys.map(([k, a]) => `<kbd data-act="${a}">${keyLabel(k)}</kbd>`).join('')} ${l}</span>`;
   $('#hints').innerHTML = `<div class="hintFull"><div class="hintRow"><b>Teclas</b>${main.map(item).join('')}</div><div class="hintRow"><b>Na música</b>${play.map(item).join('')}</div></div>
-    <div class="hintRow hintMini"><span class="hint" data-act="help"><kbd data-act="help">${keyLabel(K.help)}</kbd> Ajuda</span><span class="hint" data-act="setup"><kbd data-act="setup">${keyLabel(K.setup)}</kbd> Configurações</span>${$('#cfAdv')?.checked ? `<span class="hint hMore">⌨️ mexa o mouse para ver todas as teclas</span>` : ''}</div>`;
+    <div class="hintRow hintMini"><span class="hint" data-act="help"><kbd data-act="help">${keyLabel(K.help)}</kbd> Ajuda</span><span class="hint" data-act="setup"><kbd data-act="setup">${keyLabel(K.setup)}</kbd> Configurações</span></div>`;
   $('#quick').innerHTML = [['🔍', 'Buscar', 'search'], ['🎲', 'Aleatória', 'random'], ['⭐', 'Favoritos', 'favs'], ['🎉', 'Festa', 'stats']]
     .map(([i, l, a]) => `<button class="qTile" data-act="${a}"><span class="qi">${i}</span><span class="ql">${l}</span></button>`).join('');
 }
@@ -1603,8 +1602,8 @@ function renderHomeStats(){
   $('#homeStats').innerHTML = CAT.size ? `<span><b>${n(CAT.size)}</b> músicas no catálogo</span>${vid ? `<span><b>${n(vid)}</b> com vídeo</span>` : ''}<span title="${n(yt)} delas não têm vídeo na pasta"><b>${n(YTSET.size)}</b> no YouTube${vid ? ` <small style="opacity:.7">(${n(yt)} além da pasta)</small>` : ''}</span>` : '';
 }
 let hintsT = 0; // teclas completas só quando o mouse mexe na tela inicial
-// todas as teclas ao mexer o mouse: só com as Opções avançadas ligadas
-document.addEventListener('mousemove', () => { if (TOUCH || !$('#cfAdv')?.checked) return; const h = $('#hints'); h.classList.add('full'); clearTimeout(hintsT); hintsT = setTimeout(() => h.classList.remove('full'), 7000); }, {passive:true});
+// a lista de todas as teclas não abre mais ao mexer o mouse (fica na Ajuda, F1)
+document.addEventListener('mousemove', () => { if (true) return; const h = $('#hints'); h.classList.add('full'); clearTimeout(hintsT); hintsT = setTimeout(() => h.classList.remove('full'), 7000); }, {passive:true});
 $('#quick').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { unlock(); doAction(b.dataset.act); } });
 $('#digits').addEventListener('click', () => { unlock(); openKeypad(); });
 $('#hints').addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) { unlock(); doAction(el.dataset.act); } });

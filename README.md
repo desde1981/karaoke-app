@@ -406,7 +406,7 @@ O programa recebe pelo GitHub uma lista de **versões karaokê do YouTube já en
 
 - Cada música pode ter **até 5 versões**, de canais diferentes. Toca primeiro a do **canal mais bem colocado no ranking** (veja abaixo).
 - Vídeo que **não toca** ("o dono não permite tocar fora do YouTube", vídeo indisponível) é descartado sozinho e o karaokê passa para a próxima versão guardada.
-- **Fim da música:** o vídeo some um pouco antes do fim, para não aparecer a grade de "Mais vídeos" do canal.
+- **Fim da música:** quando o vídeo termina, ele some na hora, para não ficar a grade de "Mais vídeos" do canal na tela.
 
 ### Músicas de 6 dígitos e outros idiomas
 
