@@ -573,6 +573,18 @@ $('#recent').addEventListener('click', e => { const b = e.target.closest('button
 /* catálogo */
 let CAT = new Map(), NORM = null, KIND = new Map(), catV = -1, filesV = -1, ST = null;
 let GEN = [], AG = [];
+// dentro do app Android: o controle pode girar à vontade
+try { window.KaraokeAndroid?.setFree?.(); } catch {}
+// no navegador do Android: oferece abrir no app Karaokê, se estiver instalado (se não estiver, continua aqui)
+(() => { try {
+  if (window.KaraokeAndroid || !/Android/i.test(navigator.userAgent) || localStorage.getItem('karaoke.noApp') === '1') return;
+  const url = `intent://${location.host}/m${location.search}#Intent;scheme=karaoke;package=com.karaoke.app;S.browser_fallback_url=${encodeURIComponent(location.href)};end`;
+  const b = document.createElement('div'); b.id = 'appBanner';
+  b.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(20,16,48,.97);border:1px solid rgba(255,255,255,.18);color:#fff;font:14px system-ui;box-shadow:0 8px 30px rgba(0,0,0,.5)';
+  b.innerHTML = '<span style="flex:1">📱 Tem o app <b>Karaokê</b>?</span><a href="' + url + '" style="background:linear-gradient(90deg,#ff4fa3,#8b5cf6);color:#fff;text-decoration:none;font-weight:700;padding:8px 12px;border-radius:10px">Abrir no app</a><button type="button" style="all:unset;cursor:pointer;padding:6px 8px;color:#a59fc9" aria-label="Fechar">✕</button>';
+  b.querySelector('button').onclick = () => { b.remove(); try { localStorage.setItem('karaoke.noApp', '1'); } catch {} };
+  document.addEventListener('DOMContentLoaded', () => document.body.appendChild(b)); if (document.body) document.body.appendChild(b);
+} catch {} })();
 let FX = new Set(); // músicas em outro idioma: aparecem no fim da busca
 async function loadCatalog(){ const d = await (await fetch('/api/catalog')).json(); FX = new Set(d.x || []); GEN = d.G || []; AG = d.g || []; YR = d.y || {}; CAT = new Map(); for (const r of d.s) CAT.set(r[0], {code:r[0], ai:r[1], artist:d.a[r[1]] || '', title:r[2] || '', start:r[3] || ''}); NORM = null; renderPrev(); if (view === 'search') doSearch(); }
 async function loadFiles(){ const d = await (await fetch('/api/files')).json(); YTSET = new Set(d.yt ? d.yt.split(',') : []); KIND = new Map(); for (const [k, l] of [['video', d.video], ['rps', d.rps], ['other', d.other]]) for (const c of (l ? l.split(',') : [])) KIND.set(c, k); NORM = null; renderPrev(); }

@@ -212,7 +212,7 @@ body.playing #toast{top:calc(var(--u)*26)}
 <div class="scrOv hidden" id="scrOv"><div class="gCard glass">
   <div class="gIco">📺</div><h2 id="scrH">Encontrei o karaokê da casa</h2>
   <p id="scrP"></p>
-  <div class="scrBtns"><button class="btn" id="scrYes">Usar esta TV como tela dele</button><button class="btn sec" id="scrNo">Usar este aparelho sozinho</button></div>
+  <div class="scrBtns"><button class="btn" id="scrYes">Usar esta TV como tela dele</button><button class="btn sec" id="scrNo">Usar este aparelho sozinho</button><button class="btn sec" id="scrCtl">📱 Usar como controle (celular)</button></div>
   <small class="scrNote" id="scrNote">Recomendado em TV box e Fire Stick: as músicas vêm direto do computador, sem travar.</small>
 </div></div>
 <div class="gate hidden" id="gate"><div class="gCard glass">
@@ -242,7 +242,7 @@ body.playing #toast{top:calc(var(--u)*26)}
   <div class="panel glass setupPanel">
     <h2>Configurações <button class="xHelp" data-help="" aria-label="Ajuda" title="Ajuda (F1)">?</button><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
     <div class="cfTabs" id="cfTabs">
-      <button data-tab="geral" class="on">⚙️ Geral</button><button data-tab="musicas">🎵 Músicas</button><button data-tab="tela">📺 Tela e som</button><button data-tab="youtube">▶️ YouTube</button><button data-tab="teclas" class="adv">⌨️ Teclas</button><button data-tab="sistema" class="adv">🔄 Sistema</button>
+      <button data-tab="geral" class="on">⚙️ Geral</button><button data-tab="musicas">🎵 Músicas</button><button data-tab="tela">📺 Tela e som</button><button data-tab="youtube" class="adv">▶️ YouTube</button><button data-tab="teclas" class="adv">⌨️ Teclas</button><button data-tab="sistema" class="adv">🔄 Sistema</button>
     </div>
     <div class="cfBody">
       <section class="form cfSec on" data-sec="geral">
@@ -275,7 +275,7 @@ body.playing #toast{top:calc(var(--u)*26)}
         <p class="cfNote" id="cfInfo"></p>
         <h3 class="adv">Catálogo</h3>
         <div class="cfChecks adv">
-          <label class="chk"><input type="checkbox" id="cfExtra"> Usar o catálogo do programa (mais de 37 mil músicas, atualizado sozinho)</label>
+          <label class="chk"><input type="checkbox" id="cfExtra"> Usar o catálogo do programa (mais de 85 mil músicas, atualizado sozinho)</label>
           <label class="chk"><input type="checkbox" id="cfYtFb"> Músicas do catálogo sem vídeo: tocar a versão karaokê do YouTube</label>
         </div>
         <label class="adv" style="grid-column:1/-1">Catálogo próprio (.ini) <small>— opcional; arquivo ou pasta, tem prioridade sobre o do programa</small><div class="pickRow"><input type="text" id="cfCat" spellcheck="false" placeholder="ex.: C:\Karaoke\Catalogo\catalogo.ini"><button class="btn sec sm" id="btnPickCat">Procurar…</button></div></label>
@@ -1705,7 +1705,8 @@ function checkScreenOf(m){
     $('#scrH').textContent = 'Encontrei o karaokê da casa'; $('#scrP').innerHTML = `Ele está em <b>${esc(m.remoteBase.replace(/^https?:\/\//, ''))}</b>. Quer usar esta TV só como a tela dele?`;
     $('#scrYes').textContent = 'Sim, usar como tela'; $('#scrOv').classList.remove('hidden'); setTimeout(() => $('#scrYes').focus(), 50);
     $('#scrYes').onclick = async () => { await api('/api/config', {screenOf: m.remoteBase}); goScreen(m.remoteBase); };
-    $('#scrNo').onclick = async () => { await api('/api/config', {screenAsked: m.remoteBase}); $('#scrOv').classList.add('hidden'); toast('Usando este aparelho sozinho'); }; }
+    $('#scrNo').onclick = async () => { await api('/api/config', {screenAsked: m.remoteBase}); $('#scrOv').classList.add('hidden'); toast('Usando este aparelho sozinho'); };
+    $('#scrCtl').onclick = () => goControl(m.remoteBase); }
 }
 function scrCountdown(base){
   let n = 4; const host = base.replace(/^https?:\/\//, '');
@@ -1713,15 +1714,18 @@ function scrCountdown(base){
   $('#scrOv').classList.remove('hidden'); setTimeout(() => $('#scrYes').focus(), 50);
   const tick = () => { $('#scrP').innerHTML = `Conectando em <b>${esc(host)}</b> em ${n} s…`; if (n-- <= 0) goScreen(base); else scrT = setTimeout(tick, 1000); }; tick();
   $('#scrYes').onclick = () => { clearTimeout(scrT); goScreen(base); };
+  $('#scrCtl').onclick = () => { clearTimeout(scrT); goControl(base); };
   $('#scrNo').onclick = async () => { clearTimeout(scrT); await api('/api/config', {screenOf: '', screenAsked: base}); $('#scrOv').classList.add('hidden'); toast('Usando este aparelho sozinho (para voltar a ser tela, use as configurações do celular)'); };
 }
+// abre o controle do karaokê da casa, como se tivesse lido o QR Code (este aparelho não vira tela)
+function goControl(base){ try { window.KaraokeAndroid?.setFree?.(); } catch {} location.href = base + '/m'; }
 async function goScreen(base){
   $('#scrP').innerHTML = 'Conectando…';
   const ok = await Promise.race([fetch(base + '/api/state-ping', {mode: 'no-cors', cache: 'no-store'}).then(() => true).catch(() => false), new Promise(r => setTimeout(() => r(false), 5000))]);
   if (!ok) { $('#scrP').innerHTML = `Não encontrei o karaokê em <b>${esc(base.replace(/^https?:\/\//, ''))}</b> agora. Usando este aparelho sozinho.`; setTimeout(() => $('#scrOv').classList.add('hidden'), 3500); return; }
   location.href = base + '/';
 }
-$('#scrOv').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'ArrowRight' || e.key === 'ArrowDown') $('#scrNo').focus(); if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') $('#scrYes').focus(); });
+$('#scrOv').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'ArrowRight' || e.key === 'ArrowDown') (document.activeElement === $('#scrNo') ? $('#scrCtl') : $('#scrNo')).focus(); if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') $('#scrYes').focus(); });
 
 /* ---------- nome da festa ---------- */
 function renderPartyName(){ const n = ST?.party?.name || ''; $('#partyTag').classList.toggle('hidden', !n); $('#partyTagT').textContent = n;

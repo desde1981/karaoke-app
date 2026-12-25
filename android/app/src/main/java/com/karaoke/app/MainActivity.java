@@ -53,6 +53,16 @@ public class MainActivity extends Activity {
     private long lastBack = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
+    private String openUrl = null; // controle (celular) de outro karaokê, aberto pelo QR Code
+    private static String remoteFrom(Intent it) {
+        Uri d = it == null ? null : it.getData();
+        if (d == null || !"karaoke".equals(d.getScheme()) || d.getHost() == null) return null;
+        String host = d.getHost(); if (!host.matches("^[\\w.-]+$")) return null;
+        int port = d.getPort() > 0 ? d.getPort() : 8080; String path = d.getPath() == null || d.getPath().isEmpty() ? "/m" : d.getPath();
+        if (!path.startsWith("/m")) path = "/m";
+        return "http://" + host + ":" + port + path + (d.getQuery() != null ? "?" + d.getQuery() : "");
+    }
+    @Override protected void onNewIntent(Intent it) { super.onNewIntent(it); String u = remoteFrom(it); if (u != null && web != null) { setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED); web.loadUrl(u); } }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -87,8 +97,10 @@ public class MainActivity extends Activity {
             }
         });
         web.loadData("<html><body style='background:#0b0820;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0'><div style='text-align:center'><div style='font-size:42px;font-weight:800'>🎤 Karaokê</div><div style='opacity:.7;margin-top:12px'>Iniciando…</div></div></body></html>", "text/html; charset=utf-8", "UTF-8");
+        openUrl = remoteFrom(getIntent());
+        if (openUrl != null) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         startNodeOnce();
-        waitServerThenLoad(0);
+        if (openUrl != null) web.loadUrl(openUrl); else waitServerThenLoad(0);
         ui.postDelayed(this::ipLoop, 5000);
         ui.postDelayed(() -> new Thread(() -> checkUpdate(false)).start(), 8000); // vê se tem versão nova no GitHub
     }
@@ -247,6 +259,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void exit() { ui.post(MainActivity.this::exitApp); }
         @JavascriptInterface public String platform() { return "android"; }
+        @JavascriptInterface public void setFree() { ui.post(() -> setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)); } // controle (celular): deixa girar à vontade
         @JavascriptInterface public void checkUpdate() { new Thread(() -> MainActivity.this.checkUpdate(true)).start(); } // botão "Procurar atualização"
         @JavascriptInterface public void goLocal() { ui.post(() -> web.loadUrl("http://127.0.0.1:" + PORT + "/?sozinho=1")); } // volta a usar o karaokê deste aparelho
     }

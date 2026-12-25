@@ -12,6 +12,13 @@ Funciona no **Windows, Mac, Linux e Android**, até na multimídia do carro. **G
 
 ## ✨ Principais recursos
 
+### ▶️ Mais de 85 mil músicas prontas, sem chave nenhuma
+- O catálogo já vem com **mais de 85 mil músicas** nacionais e internacionais, e quase todas **já têm a versão karaokê do YouTube** encontrada. É só digitar o código ou buscar o nome: toca na hora, **sem chave do YouTube e sem cadastro**.
+- A lista cresce sozinha: o que é encontrado num karaokê vai para todos.
+- As músicas novas que vieram dos canais de karaokê têm **código de 6 dígitos** (100001 em diante); as antigas continuam com 5.
+- **Várias versões por música**, de canais diferentes: a do **canal mais bem avaliado** toca primeiro, e o **🔁 Trocar versão** mostra as outras na hora.
+- A **🎲 Aleatória** sorteia só músicas em português, inglês, espanhol, italiano e francês. As de outro idioma (japonês, coreano…) ficam na busca, no fim da lista.
+
 ### 📱 O celular vira o controle
 Cada um aponta a câmera para o **QR Code** da TV e já pode **buscar** (por nome, código ou YouTube), **reservar**, **votar** e **reagir**. Não precisa instalar nada no celular, mas dá para pôr um **ícone na tela inicial** e abrir em **tela cheia**, como um app. Com a senha, o celular também abre as **configurações** principais. Na primeira vez aparecem umas boas-vindas rápidas, com nome e foto (tirada na hora pela câmera ou escolhida da galeria).
 
@@ -48,20 +55,16 @@ Com a **posição em pé**, o vídeo fica em cima e, embaixo, aparecem quem est�
 ### 🎉 Preparar a festa
 - Marque os artistas da festa e o karaokê já deixa prontas as versões karaokê do YouTube das músicas deles.
 - Duas abas: **Para preparar** (só os artistas que ainda faltam) e **Já preparados** (os que já estão prontos).
-- **🔭 Varrer canais de karaokê**: lê a lista inteira dos canais de karaokê (1 ponto da cota a cada 50 vídeos, contra 100 de cada busca) e completa as músicas que ainda não têm versão, conferindo antes se o vídeo toca fora do YouTube.
-- **🏆 Ranking dos canais**: até 5 versões por música, de canais diferentes; a do melhor canal toca primeiro (trocas contam contra, músicas cantadas até o fim e views contam a favor, e dá para marcar 👍/👎).
-- **Códigos de 6 dígitos (100001…)**: músicas karaokê dos canais que não estavam no catálogo entram com 6 dígitos, iguais em todos os karaokês. Se uma tocar ruim e não tiver outra versão, o **Trocar versão** tira ela do catálogo.
-- **Músicas repetidas** (mesma música com mais de um código) usam a mesma versão: uma busca serve para todos os códigos.
-- **Uma busca, várias músicas**: cada busca no YouTube traz o artista inteiro, então a cota rende centenas de músicas por dia.
+- Opcional e avançado: precisa da chave do YouTube. Veja a [seção 8](#8-youtube).
 - Música que **não existe no catálogo** (banda pequena, lançamento) ganha um código próprio (a partir do 99001) e passa a aparecer na busca.
 
 ### 🔁 Reabre de onde parou
 - Travou, fechou ou desligou o carro? Ao abrir, volta com a **fila**, a **música** e o **ponto** onde ela estava.
 
 ### E mais
-- 🎵 **Seus vídeos de karaokê** tocados pelo código (00001 a 99999), com o catálogo completo e busca por nome, artista ou trecho da letra.
+- 🎵 **Seus vídeos de karaokê** tocados pelo código (00001 a 99999, e 100001 em diante para as músicas dos canais), com o catálogo completo e busca por nome, artista ou trecho da letra.
 - 🎚️ **Muda o tom** (mais grave ou mais agudo) e o volume, pela TV ou pelo celular.
-- ▶️ **YouTube**: a música que não está na pasta pode tocar a versão karaokê do YouTube.
+- ▶️ **YouTube**: a música que não está na pasta toca a versão karaokê do YouTube, sem precisar de chave.
 - 🧭 **Explorar** por ritmo e por época (anos 60 a 2020), lançamentos e mais cantadas.
 - ⭐ **Favoritos** de cada pessoa, salvos pelo nome e pelo perfil.
 - 📺 **Fire Stick e TV box como tela** do computador da casa, com **efeitos leves** e **teste de rede** para não travar.
@@ -135,6 +138,9 @@ O app roda o karaokê inteiro no celular: a tela, a fila, o catálogo e o YouTub
 
 - **Fora de casa:** toca pelo **YouTube**. As versões que já são conhecidas tocam sem chave e sem gastar cota.
 - **Em casa:** se o karaokê estiver aberto no computador da mesma rede, o app **encontra o computador sozinho e toca os MP4 da pasta dele pela rede**, com mudança de tom. Para escolher o computador na mão, use Configurações → *Computador da casa*.
+- **Achou o karaokê da casa?** Ao abrir, o app pergunta como usar: **como tela dele** (TV box, Fire Stick), **sozinho** ou **📱 como controle (celular)**, que abre direto a tela de reservar, como se tivesse lido o QR Code.
+- **QR Code abre o app:** quem tem o app e lê o QR Code da TV pelo navegador vê o botão **📱 Abrir no app**. Quem não tem continua no navegador.
+- **Atualização:** o app avisa sozinho quando tem versão nova; também dá para ver em **Configurações → Sistema → Procurar atualização**.
 - **Para usar numa TV:** espelhe a tela do celular na TV (Smart View, Transmitir) e mande o som por Bluetooth para a caixa.
   - Se a letra e o som ficarem desencontrados, ajuste em Configurações → **Atraso do som**.
   - Esse ajuste vale para os vídeos da pasta. Nas versões do YouTube não dá para mudar.
@@ -197,13 +203,11 @@ Descompacte o `.tar.gz` numa pasta sua e rode `./Karaoke` no terminal. É precis
 
 ### Usar sem vídeos (só YouTube)
 
-O karaokê funciona **sem nenhum arquivo de vídeo**: digite o código ou busque pelo nome e ele toca a versão karaokê do YouTube. O catálogo de mais de 37 mil músicas já vem dentro do programa.
+O karaokê funciona **sem nenhum arquivo de vídeo e sem chave**: digite o código ou busque pelo nome e ele toca a versão karaokê do YouTube. O catálogo de **mais de 85 mil músicas**, quase todas com versão do YouTube já encontrada, vem com o programa e se atualiza sozinho.
 
-1. Crie a **chave do YouTube** (grátis, 5 minutos). O passo a passo está na [seção 8](#como-conseguir-a-chave-grátis).
-2. Cole a chave em **Configurações → Chave da API do YouTube** e clique em **Salvar**.
-3. Confira que a opção **"tocar a versão karaokê do YouTube"** está marcada. Ela vem marcada.
+Só confira que a opção **"tocar a versão karaokê do YouTube"** está marcada. Ela vem marcada.
 
-As músicas que já têm versão conhecida tocam até sem chave. A chave serve para buscar as outras. Veja a [seção 8](#8-youtube) sobre o limite diário de buscas.
+A **chave do YouTube** virou opcional: só serve para buscar no YouTube as poucas músicas que ainda não têm versão (veja a [seção 8](#8-youtube)).
 
 ---
 
@@ -227,7 +231,9 @@ O **número no nome do arquivo** é o código da música:
 
 É o arquivo que diz o **nome da música e o artista** de cada código, e às vezes o começo da letra.
 
-- **O programa já vem com um catálogo de mais de 37 mil músicas**, que é atualizado sozinho pelo GitHub. Não precisa ter nenhum arquivo para começar.
+- **O programa já vem com um catálogo de mais de 85 mil músicas**, que é atualizado sozinho pelo GitHub. Não precisa ter nenhum arquivo para começar.
+  - Os códigos de **5 dígitos** são o catálogo clássico. Os de **6 dígitos** (100001 em diante) são músicas karaokê encontradas nos canais do YouTube que não estavam no catálogo; são iguais em todos os karaokês.
+  - Se depois a mesma música entrar no catálogo clássico, o link passa sozinho para o código de 5 dígitos.
 - Se você tiver um catálogo próprio (arquivo `.ini` com `[código]`, `Artista=` e `Musica=`), escolha em Configurações: **o seu tem prioridade** sobre o do programa.
 
 - **Pode ter vários catálogos**, nas pastas das músicas e nas subpastas. O programa junta todos.
@@ -394,66 +400,68 @@ Tecla `F5`, botão 🎲 na barra do mouse ou botão "🎲 Aleatória" no celular
 
 ## 8. YouTube
 
-Com uma **chave da API do YouTube**, o karaokê consegue:
+### Funciona sem chave
 
-- **buscar** músicas no YouTube (TV e celular);
-- **tocar pelo YouTube** os códigos do catálogo que **não têm vídeo na pasta** (ou só têm `.rps`).
-  - Basta digitar o código normalmente: ele procura a versão karaokê sozinho;
-  - e **guarda** a versão encontrada, para não gastar a cota de novo na próxima vez.
+O programa recebe pelo GitHub uma lista de **versões karaokê do YouTube já encontradas**, que hoje cobre quase todo o catálogo e cresce sozinha. Essas músicas **tocam pelo YouTube sem chave nenhuma** e aparecem com a etiqueta **YouTube** na busca.
 
-### Versões compartilhadas (funcionam sem chave)
+- Cada música pode ter **até 5 versões**, de canais diferentes. Toca primeiro a do **canal mais bem colocado no ranking** (veja abaixo).
+- Vídeo que **não toca** ("o dono não permite tocar fora do YouTube", vídeo indisponível) é descartado sozinho e o karaokê passa para a próxima versão guardada.
+- **Fim da música:** o vídeo some um pouco antes do fim, para não aparecer a grade de "Mais vídeos" do canal.
 
-O programa já vem com uma lista de **versões do YouTube já encontradas**, que cresce com o tempo. As músicas dessa lista **tocam pelo YouTube mesmo sem chave** e sem gastar cota. Elas aparecem com a etiqueta **YouTube** na busca.
+### Músicas de 6 dígitos e outros idiomas
 
-A chave só é necessária para **buscar** no YouTube e para tocar músicas que ainda não estão na lista.
+- As músicas encontradas nos canais que **não estavam no catálogo** entram com código de **6 dígitos** (100001 em diante). Elas aparecem na busca e tocam como qualquer outra.
+- Vídeo com o **código do catálogo no título** (por exemplo "Cafajeste 15449 Thaeme & Thiago") vira mais uma versão da música 15449, e não um código novo.
+- A **🎲 Aleatória** sorteia só músicas em português, inglês, espanhol, italiano e francês. As de outro idioma (japonês, coreano, chinês, hindi…) continuam na busca, no fim da lista. Para sorteá-las também, marque **F2 → Músicas → Aleatória com outros idiomas**.
 
-### Como conseguir a chave (grátis)
+### 🏆 Ranking dos canais
 
-É uma "senha" que o Google dá de graça para o programa poder buscar no YouTube. Leva uns 5 minutos e não precisa de cartão de crédito.
+Cada versão sabe de qual canal veio, e os canais ganham pontos:
+
+- **a favor:** música cantada até o fim, 👍 *Gostei* no Conferir versões e as views do canal;
+- **contra:** música trocada, 👎 *Não gostei* e 🗑 *Não serve*;
+- dá para marcar o canal inteiro como **👍 bom** (vem sempre primeiro) ou **👎 ruim** (as outras versões vêm antes). Canal com muitas trocas vira ruim sozinho.
+
+Os votos de todos os karaokês com o token do GitHub são **somados num ranking só**, e todos os karaokês recebem o ranking somado. Veja o ranking de todos em **[desde1981.github.io/karaoke-app/canais.html](https://desde1981.github.io/karaoke-app/canais.html)**. No celular, com a senha: **⋮ → Configurações → YouTube → 🏆 Ver ranking dos canais** (com busca, 👍/👎 e 🎧 amostras de cada canal).
+
+### 🎧 Conferir versões (na TV ou no PC)
+
+Só para o dono avaliar, não para cantar: **F2 → YouTube → 🎧 Conferir versões** (com as Opções avançadas ligadas). Toca uma versão sorteada e mostra os botões na tela:
+
+| Tecla | Botão | O que faz |
+|---|---|---|
+| `→` | 👍 Gostei | essa versão passa a vir primeiro |
+| `←` | 👎 Não gostei | as outras versões vêm antes |
+| `↓` | 🗑 Não serve | apaga a versão (as de 6 dígitos sem outra versão saem do catálogo) |
+| `OK` / `Enter` | ⭐ Favoritar | guarda nos favoritos da TV, sem pular |
+| `2` | Velocidade | alterna entre 1x e 2x, para passar rápido pelas introduções |
+| `↑` | ⏹ Parar | sai do modo de conferir |
+
+Ao votar, já pula para a próxima. Essas músicas não dão nota de plateia nem contam na festa.
+
+### Chave do YouTube (opcional, avançado)
+
+Com a lista compartilhada, a chave quase não é mais necessária. Ela fica na aba **YouTube**, que só aparece com **Opções avançadas** ligadas, e serve para:
+
+- **buscar** no YouTube as músicas que ainda não têm versão;
+- **🔭 Varrer canais de karaokê**: lê a lista inteira dos canais de karaokê (1 ponto da cota a cada 50 vídeos, contra 100 de cada busca) e completa o que falta. Usa toda a cota que sobrou no dia e para sozinho quando ela acaba;
+- **aprender sozinho** de madrugada (primeiro a varredura dos canais, depois buscas por artista) e o **🎉 Preparar a festa**.
+
+**Como conseguir a chave (grátis):**
 
 1. Acesse **[console.cloud.google.com](https://console.cloud.google.com/)** com uma conta Google.
 2. Crie um **projeto** (qualquer nome, por exemplo "Karaoke").
-3. Abra o menu **APIs e serviços → Biblioteca**, procure **YouTube Data API v3** e clique em **Ativar**.
-4. Vá em **APIs e serviços → Credenciais → Criar credenciais → Chave de API**.
-   - Se pedir para "configurar a tela de consentimento" ou "tipo de credencial", escolha **Chave de API** e **Dados públicos**. Não precisa de OAuth.
-5. Copie a chave (começa com `AIza…`).
-6. No karaokê, aperte **`F2`**, cole a chave em **"Chave da API do YouTube"** e clique em **Salvar**.
+3. Abra **APIs e serviços → Biblioteca**, procure **YouTube Data API v3** e clique em **Ativar**.
+4. Vá em **APIs e serviços → Credenciais → Criar credenciais → Chave de API**. Se perguntar, escolha **Dados públicos**; não precisa de OAuth.
+5. Copie a chave (começa com `AIza…`), ligue as **Opções avançadas** em **F2** e cole em **YouTube → Chave da API do YouTube** → **Salvar**.
 
 > Recomendado: em "Restringir chave", limite a chave à **YouTube Data API v3**.
 
-### Cota (limite diário)
-
-- O Google libera cerca de **100 buscas por dia** em cada chave. O limite vale para **buscas**, não para músicas tocadas.
-  - Uma música que já foi encontrada uma vez **não gasta mais nada**.
-  - Um link colado também **não gasta**.
-- A cota **renova todo dia às 04h** (de março a novembro) **ou 05h** (de novembro a março), horário de Brasília.
-- **Cada pessoa deve usar a própria chave.** Se duas instalações usarem a mesma chave, elas dividem as 100 buscas.
-
-### Uma busca, várias músicas
-
-Cada busca no YouTube traz até **50 vídeos**. O karaokê procura pelo **artista** e guarda de uma vez a versão karaokê de todas as músicas dele que aparecem, **inclusive as que já estão na sua pasta** (para tocarem em qualquer lugar, mesmo sem os arquivos; na hora de tocar, o vídeo da pasta continua tendo prioridade). Assim, as 100 buscas do dia rendem centenas de músicas.
-
-- A busca só aceita vídeos que **podem tocar fora do YouTube**. Se mesmo assim algum der o erro "o dono não permite", o karaokê marca o vídeo, procura outra versão e **continua a mesma música**.
-- **Favoritos sempre prontos**: toda música favoritada ganha sozinha a versão do YouTube.
-- **Música fora do catálogo** tocada pelo YouTube ganha um código próprio (99001, 99002…, guardados em `catalogo-proprio.ini`) e passa a aparecer na busca.
-- **Acabaram as buscas do dia?** As músicas continuam aparecendo com **🔎 YouTube**. Ao tocar, o celular abre o YouTube já com a busca pronta; é só escolher um vídeo, **Compartilhar → Copiar link** e colar. O link fica guardado para todo mundo.
-
-### Aprender sozinho
-
-Em **Configurações → YouTube: aprender sozinho**, o karaokê usa a sobra da cota para já deixar prontas as versões do YouTube:
-
-- **Horário** (padrão **03:00**): nas horas antes de a cota renovar, ele usa **todas** as buscas que sobraram; em outros horários guarda 20 de reserva para quem ainda estiver cantando.
-- **Ordem**: artista por artista — primeiro os **nacionais**, depois os internacionais; em cada grupo os anos **80, 90, 2000, 2010**, os mais recentes e depois os mais antigos, começando pelos **mais populares**.
-- Deixe ligado em **um computador só** (o servidor da casa). No app Android ele vem desligado, para não gastar a cota.
-- **"Agendar no Windows"** roda mesmo com o programa fechado; **"Aprender agora"** roda na hora.
-
-### 🎉 Preparar a festa
-
-No celular (**⋮ → Preparar a festa**) ou na TV (**F2 → YouTube**): aparece a lista de todos os artistas com músicas sem versão do YouTube, na mesma ordem do aprendizado, com filtro. Marque os da festa: uma busca por artista, sempre sobrando 10 buscas para a festa. O topo mostra quantas músicas já têm versão do YouTube.
+**Cota:** cerca de **100 buscas por dia** por chave (10.000 pontos). A cota renova às **04h** (março a novembro) ou **05h** (novembro a março), horário de Brasília. Uma música já encontrada ou um link colado não gastam nada. Cada pessoa deve usar a própria chave.
 
 ### Compartilhar com todos
 
-Com o **token do GitHub** preenchido (só no computador do dono do projeto), o que é aprendido vai para a lista compartilhada: no fim do aprendizado, depois do Preparar a festa e de 2 em 2 horas (ou na hora, em **☁️ Compartilhar agora**). Os outros karaokês baixam a lista **ao abrir, de 3 em 3 horas** ou na hora, em **Atualizar o karaokê e as músicas** — sem precisar de versão nova do programa.
+Com o **token do GitHub** preenchido (só nos computadores do dono do projeto), o que é aprendido e os votos vão para a lista compartilhada: as versões de 2 em 2 horas (ou na hora, em **☁️ Compartilhar agora**), as músicas de 6 dígitos e os votos do ranking poucos minutos depois. Os outros karaokês baixam tudo **ao abrir, de 3 em 3 horas** ou na hora, em **Procurar atualização**, sem precisar de versão nova do programa.
 
 ### Versão ruim? Troque na hora
 
@@ -482,7 +490,7 @@ Para desfazer os descartes, use **Configurações → Desfazer "não gostei"**.
 | Volume inicial | Volume ao abrir o programa |
 | Pastas das músicas | Onde estão os vídeos (várias pastas; as subpastas também são lidas) |
 | Catálogo próprio | Arquivo `.ini` ou pasta com o seu catálogo (opcional) |
-| Chave da API do YouTube | Veja a [seção 8](#8-youtube) |
+| Chave da API do YouTube | Opcional, na aba YouTube (só com Opções avançadas). Veja a [seção 8](#8-youtube) |
 | Intervalo entre músicas | Segundos de "Prepare-se" entre uma música e outra (0 = sem intervalo) |
 | Senha dos comandos no celular | Veja a [seção 6](#6-usando-pelo-celular) |
 | Voltar o tom ao normal | Cada música começa no tom original |
@@ -492,7 +500,8 @@ Para desfazer os descartes, use **Configurações → Desfazer "não gostei"**.
 | **Formato da tela** | *Tela inteira* (padrão), *16:9* (TV Full HD/4K), *4:3* (TV antiga) ou *21:9* (ultra-wide). Útil para **simular a TV** num monitor diferente. Muda na hora. |
 | **Vídeos antigos (4:3)** | *Proporção original* (faixas pretas), *Esticar os antigos*, *Ampliar os antigos* (corta um pouco, sem distorcer) ou *Esticar todos*. Vale para os vídeos da pasta. |
 | Aprender sozinho | Veja a [seção 8](#8-youtube) |
-| Usar o catálogo do programa | Catálogo de mais de 37 mil músicas que vem com o programa e se atualiza sozinho |
+| Usar o catálogo do programa | Catálogo de mais de 85 mil músicas que vem com o programa e se atualiza sozinho |
+| Aleatória com outros idiomas | Desligada: a Aleatória sorteia só português, inglês, espanhol, italiano e francês |
 | Token do GitHub | Só no computador do dono: compartilha com todos as versões do YouTube aprendidas ali |
 | Atualizar automaticamente | Veja a [seção 10](#10-atualização-automática) |
 | Teclas desta TV | Clique na tecla e aperte a nova |
@@ -523,6 +532,10 @@ Ficam na mesma pasta do `.exe`. Se você copiar a pasta inteira para outro compu
 | `karaoke-estado.json` | Fila, música atual e o ponto dela, para reabrir de onde parou |
 | `catalogo-proprio.ini`, `karaoke-proprias.json` | Músicas fora do catálogo que ganharam código próprio (99001…) |
 | `karaoke-cantores.json`, `fotos\` | Cantores, tom preferido de cada um e fotos |
+| `catalogo-extra\canais-youtube.cat` | Músicas de 6 dígitos que vieram dos canais (baixadas do GitHub) |
+| `catalogo-extra\canais-ranking.json`, `karaoke-canais-ranking-pendente.json` | Ranking dos canais somado de todos e os votos daqui ainda não enviados |
+| `karaoke-canais.json` | Resultado da última varredura dos canais |
+| `karaoke-canais-removidas.json` | Músicas de 6 dígitos tiradas deste karaokê |
 | `karaoke-log.txt` | Registro do que aconteceu, útil quando algo dá errado |
 
 ---

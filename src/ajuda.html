@@ -219,6 +219,7 @@ mark{background:rgba(255,61,139,.35);color:inherit;border-radius:3px}
 <li><b>🔭 Varrer canais de karaokê</b> (Configurações → YouTube, no celular ou na TV): em vez de buscar música por música, lê a lista inteira dos canais de karaokê do YouTube e completa as músicas que ainda não têm versão. Cada 50 vídeos lidos custam 1 ponto da cota, contra 100 pontos de cada busca, e a varredura usa toda a cota que sobrou no dia (para sozinha quando ela acaba). Também guarda até 5 versões de cada música, de canais diferentes. Antes de guardar, confere se o vídeo toca fora do YouTube e no Brasil. Não mexe no que já existe. O aprendizado da madrugada também faz a varredura primeiro e, com a cota que sobrar, as buscas por artista. Basta rodar no computador que compartilha a lista (com o token do GitHub) para todos receberem.</li>
 <li><b>Aleatória com outros idiomas</b> (F2 → Músicas, desligado de fábrica): a Aleatória sorteia só músicas em português, inglês, espanhol, italiano e francês. As de outro idioma (japonês, coreano, chinês, hindi…) continuam na busca, no fim da lista. Marque a opção para elas também entrarem no sorteio.</li>
 <li><b>Códigos de 6 dígitos (100001 em diante):</b> são músicas karaokê achadas nos canais do YouTube que não estavam no catálogo. Os códigos antigos continuam iguais (o 0 da frente continua opcional). Vídeo com o código do catálogo no título (por exemplo "Cafajeste 15449 Thaeme & Thiago") vira mais uma versão da música 15449, e não um código novo. Se depois a mesma música entrar no catálogo oficial, o link do YouTube passa sozinho para o código oficial e o de 6 dígitos sai. Se uma dessas tocar ruim, aperte <b>Trocar versão</b>: se não houver outra versão parecida, ela sai do catálogo e o karaokê pula para a próxima.</li>
+<li><b>App Android e o karaokê da casa:</b> ao abrir, se achar o karaokê de outro aparelho na rede, o app pergunta se quer usar como <b>tela</b> dele, <b>sozinho</b> ou <b>📱 como controle (celular)</b>. No navegador do Android, quem tem o app vê <b>📱 Abrir no app</b> ao ler o QR Code.</li>
 <li><b>🎧 Conferir versões</b> (só na TV ou no PC: F2 → YouTube → 🎧 Conferir versões): é só para avaliar, não para cantar. Toca uma versão do YouTube sorteada (de preferência dos canais) e mostra na tela: <b>→ Gostei</b> (essa versão vem primeiro), <b>← Não gostei</b> (as outras versões vêm antes), <b>↓ Não serve</b> (a versão é apagada; as de 6 dígitos sem outra versão saem do catálogo) <b>OK/Enter ⭐ Favoritar</b> (guarda nos favoritos da TV sem pular) e <b>↑ Parar</b>. As músicas tocam em 1x; o botão <b>Velocidade</b> (tecla 2) passa para 2x e volta, para pular rápido as introduções longas. Ao votar, já pula para a próxima. Também dá para clicar nos botões com o mouse. As notas contam para o ranking do canal, e essas músicas não dão nota de plateia.</li>
 <li><b>Ranking compartilhado:</b> os votos de todos os karaokês com o token do GitHub são somados num ranking só (enviados uns 2 minutos depois do último voto). Os outros karaokês recebem o ranking somado na atualização das listas. Dá para ver o ranking de todos em desde1981.github.io/karaoke-app/canais.html.</li>
 <li><b>🏆 Ranking dos canais</b> (celular → Configurações → YouTube): cada versão guarda de qual canal veio. Música trocada conta contra o canal; música cantada até o fim conta a favor; as views do canal também contam. Marque 👍 nos canais bons (vêm primeiro) e 👎 nos ruins (as versões de outros canais vêm antes). Canal com muitas trocas vira ruim sozinho. Ao apertar Trocar versão, as versões guardadas de outros canais aparecem primeiro, sem gastar busca.</li>
@@ -389,8 +390,8 @@ mark{background:rgba(255,61,139,.35);color:inherit;border-radius:3px}
 <p>No Windows, instale o <b>Google Drive para computador</b> e escolha a pasta em <code>G:\Meu Drive</code> com <b>+ Pasta deste computador</b> — os vídeos são baixados só na hora de tocar. Para uma pasta compartilhada com você: no site do Drive, botão direito → <b>Organizar → Adicionar atalho ao Drive</b>. No Linux, use o <b>rclone</b> para montar o Drive como pasta.</p>
 <h3>Catálogo</h3>
 <ul>
-<li><b>Catálogo do programa:</b> mais de 37 mil músicas, atualizado sozinho. Deixe ligado.</li>
-<li><b>Tocar a versão karaokê do YouTube</b> para as músicas sem vídeo na pasta (precisa da chave do YouTube).</li>
+<li><b>Catálogo do programa:</b> mais de 85 mil músicas (as de 6 dígitos vieram dos canais do YouTube), atualizado sozinho. Deixe ligado.</li>
+<li><b>Tocar a versão karaokê do YouTube</b> para as músicas sem vídeo na pasta. Quase todas já têm versão encontrada e tocam sem chave.</li>
 <li><b>Catálogo próprio (.ini):</b> opcional; se você tiver um catálogo seu, ele tem prioridade.</li>
 </ul>
 </section>
@@ -412,15 +413,16 @@ mark{background:rgba(255,61,139,.35);color:inherit;border-radius:3px}
 
 <section id="config-youtube" data-g="Configurações (F2)" data-t="YouTube">
 <h2>Configurações — YouTube</h2>
-<h3>Chave da API do YouTube (gratuita)</h3>
-<p>Necessária para buscar no YouTube e tocar músicas que não estão na sua pasta. As versões que outros já encontraram tocam mesmo sem chave.</p>
+<p class="lead">Esta aba só aparece com <b>Opções avançadas</b> ligadas (embaixo das Configurações). Para cantar, ninguém precisa dela: quase todo o catálogo já tem a versão do YouTube e toca sem chave.</p>
+<h3>Chave da API do YouTube (gratuita, opcional)</h3>
+<p>Serve só para buscar no YouTube as músicas que ainda não têm versão, varrer canais, aprender sozinho e preparar a festa. As versões que já foram encontradas tocam sem chave.</p>
 <ol>
 <li>Entre em <code>console.cloud.google.com</code> com uma conta Google.</li>
 <li>No topo, <b>Selecionar projeto → Novo projeto</b>, dê um nome (ex.: Karaoke) e crie.</li>
 <li>Menu ☰ → <b>APIs e serviços → Biblioteca</b> → procure <b>YouTube Data API v3</b> → <b>Ativar</b>.</li>
 <li><b>APIs e serviços → Credenciais → Criar credenciais → Chave de API</b>.</li>
 <li>Recomendado: clique na chave criada → <b>Restrições de API → Restringir chave</b> → marque só <b>YouTube Data API v3</b> → <b>Salvar</b>.</li>
-<li>Copie a chave (começa com <code>AIza</code>) e cole em <span class="path">F2 → YouTube → Chave da API</span> (ou no celular: ⋮ → Configurações → aba YouTube) → <b>Salvar</b>.</li>
+<li>Copie a chave (começa com <code>AIza</code>) e cole em <span class="path">F2 → Opções avançadas → YouTube → Chave da API</span> (ou no celular: ⋮ → Configurações → aba YouTube) → <b>Salvar</b>.</li>
 </ol>
 <p>A cota gratuita dá cerca de <b>100 buscas por dia</b> e zera às 04h (março–novembro) ou 05h (novembro–março), horário de Brasília. Tocar uma versão já conhecida não gasta cota.</p>
 <h3>Aprender sozinho</h3>
