@@ -958,8 +958,40 @@ function quotaExhausted() { usedToday(); USAGE.n = Math.max(USAGE.n, +CFG.quotaP
 /* Ranking dos canais: cada versão do YouTube guarda de qual canal veio. Música trocada conta contra o canal,
    música cantada até o fim conta a favor; o dono pode marcar 👍/👎. Na hora de tocar, vai primeiro a versão do melhor canal. */
 const CHR_FILE = path.join(BASE, 'karaoke-canais-ranking.json');
-let CHR = readJSON(CHR_FILE, {}); let chrT = 0;
-const saveChr = () => { clearTimeout(chrT); chrT = setTimeout(() => { try { fs.writeFileSync(CHR_FILE, JSON.stringify(CHR)); } catch {} }, 1500); };
+// ranking compartilhado: CHR_R = o que está no GitHub (soma de todos os karaokês), CHR_D = votos daqui ainda não enviados; CHR = a soma dos dois
+const CHR_R_FILE = path.join(BASE, 'catalogo-extra', 'canais-ranking.json'), CHR_D_FILE = path.join(BASE, 'karaoke-canais-ranking-pendente.json');
+const CHR_SUM = ['good', 'meh', 'nope', 'plays', 'swaps'], CHR_MAX = ['views', 'subs', 'videos'];
+let CHR_R = readJSON(CHR_R_FILE, {}), CHR_D = readJSON(CHR_D_FILE, null), CHR = {}, chrT = 0, chrPushT = 0;
+if (!CHR_D) { CHR_D = readJSON(CHR_FILE, {}); for (const r of Object.values(CHR_D)) if (r.vote) r.voteAt = Date.now(); } // primeira vez: os votos antigos daqui viram envio
+function chrMerge1(r = {}, d = {}) {
+  const o = { t: d.t || r.t || '' };
+  for (const k of CHR_SUM) { const v = (+r[k] || 0) + (+d[k] || 0); if (v) o[k] = v; }
+  for (const k of CHR_MAX) { const v = Math.max(+r[k] || 0, +d[k] || 0); if (v) o[k] = v; }
+  const dv = (d.voteAt || 0) > (r.voteAt || 0); o.vote = dv ? (d.vote || 0) : (r.vote || 0); o.voteAt = dv ? d.voteAt : (r.voteAt || 0);
+  return o;
+}
+function chrRebuild(only) { for (const id of only ? [only] : new Set([...Object.keys(CHR_R), ...Object.keys(CHR_D)])) CHR[id] = chrMerge1(CHR_R[id], CHR_D[id]); }
+chrRebuild();
+const saveChr = () => { clearTimeout(chrT); chrT = setTimeout(() => { try { fs.writeFileSync(CHR_D_FILE, JSON.stringify(CHR_D)); } catch {} }, 1500);
+  if (CFG.githubToken) { clearTimeout(chrPushT); chrPushT = setTimeout(() => chrPush().catch(e => log('Ranking dos canais:', e.message)), 120000); } }; // envia 2 min depois do último voto
+function chrSet(cid, f) { if (!cid) return; const d = CHR_D[cid] || (CHR_D[cid] = {}); f(d); chrRebuild(cid); saveChr(); }
+const CHR_URL = () => `https://api.github.com/repos/${CFG.updateRepo}/contents/catalogo/canais-ranking.json`;
+async function chrPush() {
+  if (!CFG.githubToken || !Object.keys(CHR_D).length || !/^[\w.-]+\/[\w.-]+$/.test(CFG.updateRepo || '')) return;
+  for (let tries = 0; tries < 3; tries++) {
+    let sha = null, rem = {};
+    try { const f = await ghApi('GET', CHR_URL() + '?ref=main'); sha = f.sha; rem = JSON.parse(Buffer.from(f.content || '', 'base64').toString('utf8') || '{}'); } catch (e) { if (e.status !== 404) throw e; }
+    const send = CHR_D; const out = { ...rem }; for (const [id, d] of Object.entries(send)) out[id] = chrMerge1(rem[id], d);
+    try { await ghApi('PUT', CHR_URL(), { message: `Ranking dos canais: ${Object.keys(send).length} canais com votos novos`, content: Buffer.from(JSON.stringify(out)).toString('base64'), branch: 'main', ...(sha ? { sha } : {}) });
+      CHR_R = out; CHR_D = {}; try { fs.mkdirSync(path.dirname(CHR_R_FILE), { recursive: true }); fs.writeFileSync(CHR_R_FILE, JSON.stringify(CHR_R)); fs.writeFileSync(CHR_D_FILE, '{}'); } catch {}
+      chrRebuild(); log(`Ranking dos canais: votos enviados para o GitHub (${Object.keys(send).length} canais)`); return; }
+    catch (e) { if (e.status !== 409 && e.status !== 422) throw e; }
+  }
+}
+async function chrPull() { // todos os karaokês baixam o ranking somado
+  const buf = await getBuf(`https://raw.githubusercontent.com/${CFG.updateRepo}/main/catalogo/canais-ranking.json`); const j = JSON.parse(buf.toString('utf8') || '{}');
+  if (j && typeof j === 'object') { CHR_R = j; try { fs.mkdirSync(path.dirname(CHR_R_FILE), { recursive: true }); fs.writeFileSync(CHR_R_FILE, JSON.stringify(j)); } catch {} CHR = {}; chrRebuild(); }
+}
 function chrByTitle(t) { const k = nrm(t); if (!k) return ''; for (const [id, r] of Object.entries(CHR)) if (nrm(r.t) === k) return id; return ''; }
 const cidOf = x => (x && (x.cid || chrByTitle(x.channel))) || '';
 function chrBad(r) { const b = (r.swaps || 0) + 2 * (r.nope || 0), g = (r.plays || 0) + 2 * (r.good || 0); return r.vote === -1 || (b >= 5 && b / (g + b) > 0.4); }
@@ -970,7 +1002,7 @@ function chScore(cid) {
   return q + pop + (r.vote === 1 ? 2 : 0) + (chrBad(r) ? -1.5 : 0); // 👍 do dono: o canal fica sempre na frente
 }
 function rankIds(ids) { if (!ids || ids.length < 2) return ids; return ids.map((x, i) => ({ x, i, s: chScore(cidOf(x)) + (x.rate === 1 ? 3 : x.rate === -1 ? -0.7 : 0) })).sort((a, b) => b.s - a.s || a.i - b.i).map(o => o.x); }
-function chrNote(cid, title, k) { if (!cid) return; const r = CHR[cid] || (CHR[cid] = { t: title || '' }); if (title) r.t = title; r[k] = (r[k] || 0) + 1; saveChr(); }
+function chrNote(cid, title, k) { chrSet(cid, d => { if (title) d.t = title; d[k] = (d[k] || 0) + 1; }); }
 function ytInfoOf(code, id) { const h = code && YTC[code]; return (h && h.ids || []).find(x => x.id === id) || null; }
 function chrList() {
   const songs = {}; for (const h of Object.values(YTC)) for (const x of (h && h.ids) || []) { const c = cidOf(x); if (c) songs[c] = (songs[c] || 0) + 1; }
@@ -1110,7 +1142,7 @@ async function channelScan(opts = {}) {
     // 3) tamanho e lista de envios de cada canal (channels.list: 1 ponto para até 50 canais)
     for (let i = 0; i < list.length && !stop(); i += 50) {
       const j = await ytApi('channels', { part: 'contentDetails,statistics', id: list.slice(i, i + 50).map(c => c.id).join(','), maxResults: 50 });
-      for (const v of j.items || []) { const c = list.find(x => x.id === v.id); if (c) { c.uploads = v.contentDetails?.relatedPlaylists?.uploads; c.videos = +(v.statistics?.videoCount || 0); const r = CHR[c.id] || (CHR[c.id] = {}); r.t = c.title || r.t; r.views = +(v.statistics?.viewCount || 0); r.subs = +(v.statistics?.subscriberCount || 0); r.videos = c.videos; saveChr(); } }
+      for (const v of j.items || []) { const c = list.find(x => x.id === v.id); if (c) { c.uploads = v.contentDetails?.relatedPlaylists?.uploads; c.videos = +(v.statistics?.videoCount || 0); chrSet(c.id, d => { d.t = c.title || d.t; d.views = +(v.statistics?.viewCount || 0); d.subs = +(v.statistics?.subscriberCount || 0); d.videos = c.videos; }); } }
     }
     list = list.filter(c => c.uploads && c.videos > 0 && (c.hits > 0 || c.videos >= 100));
     // 4) lê os vídeos de cada canal (playlistItems: 1 ponto para cada 50) e cruza com o catálogo
@@ -1315,6 +1347,7 @@ async function syncExtraCatalog() {
     if (j && typeof j === 'object') { let old = null; try { old = fs.readFileSync(SHARED_FILE); } catch {}
       if (!old || !old.equals(buf)) { fs.mkdirSync(EXTRA_DIR, { recursive: true }); fs.writeFileSync(SHARED_FILE, buf); loadShared(); log(`Versões do YouTube compartilhadas: ${Object.keys(SHARED).length}`); } }
   } catch (e) { if (!/404/.test(e.message)) log('YouTube compartilhado:', e.message); }
+  try { await chrPull(); if (CFG.githubToken && Object.keys(CHR_D).length) chrPush().catch(e => log('Ranking dos canais:', e.message)); } catch (e) { if (!/404/.test(e.message)) log('Ranking dos canais:', e.message); }
   try { // músicas dos canais (6 dígitos)
     if (CFG.githubToken) { const before = chxText(CHX); await chxPull(); if (chxText(CHX) !== before) changed = true; }
     else { const buf = await getBuf(`https://raw.githubusercontent.com/${CFG.updateRepo}/main/catalogo/canais.cat`); let old = null; try { old = fs.readFileSync(CHX_FILE); } catch {}
@@ -1740,7 +1773,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/rate-random') { if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403); return json(res, { ...playRandomYt(!!b.onlyNew), now: curYtInfo() }); }
       if (p === '/api/ch-vote') { if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403);
         const cid = String(b.id || ''), v = +b.vote; if (!CHR[cid]) return json(res, { ok: false, msg: 'Canal não encontrado' });
-        CHR[cid].vote = v === 1 ? 1 : v === -1 ? -1 : 0; saveChr(); YTC_DIRTY = true; log(`Canais: ${CHR[cid].t} marcado como ${v === 1 ? 'bom 👍' : v === -1 ? 'ruim 👎' : 'normal'}`);
+        chrSet(cid, d => { d.vote = v === 1 ? 1 : v === -1 ? -1 : 0; d.voteAt = Date.now(); }); YTC_DIRTY = true; log(`Canais: ${CHR[cid].t} marcado como ${v === 1 ? 'bom 👍' : v === -1 ? 'ruim 👎' : 'normal'}`);
         return json(res, { ok: true, msg: v === 1 ? '👍 Canal com prioridade' : v === -1 ? '👎 Canal ruim: as outras versões vêm antes' : 'Canal normal' }); }
       if (p === '/api/ch-scan') { if (!canControl(req, b)) return json(res, { ok: false, auth: true, msg: 'Precisa da senha' }, 403); if (CHS.running) return json(res, { ok: false, msg: 'A varredura já está rodando' });
         if (!CFG.youtubeApiKey && !process.env.KARAOKE_YT_MOCK_CH) return json(res, { ok: false, msg: 'Precisa da chave do YouTube' });

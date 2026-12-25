@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ranking dos canais de karaokê — Karaokê</title>
+<meta name="description" content="Ranking dos canais de karaokê do YouTube, somando os votos de todos os karaokês.">
+<style>
+:root{--bg:#0b0820;--card:#171233;--line:#2c2556;--ink:#f3f0ff;--mut:#a59fc9;--a:#ff4fa3;--b:#8b5cf6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+a{color:#ff8fc8}
+h1{font-size:26px;margin:6px 0 4px}
+.sub{color:var(--mut);margin:0 0 16px}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px}
+.st{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;min-width:150px}
+.st b{display:block;font-size:22px}
+.st span{color:var(--mut);font-size:13px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+input{flex:1;min-width:220px}
+button{cursor:pointer;font-weight:700;background:linear-gradient(90deg,var(--a),var(--b));border:0}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-size:13px;font-weight:600}
+td.c{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.more{display:block;margin:12px auto 0}
+.hist{margin:22px 0 0;color:var(--mut);font-size:14px}
+.hist li{margin:2px 0}
+.msg{color:var(--mut);padding:20px;text-align:center}
+@media (max-width:600px){td.c,th.c{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p><a href="musicas.html">← Músicas com versão do YouTube</a></p>
+  <h1>🏆 Ranking dos canais</h1>
+  <p class="sub">Soma dos votos de todos os karaokês: 👍 gostei, 👎 não gostei, 🗑 não serve, músicas cantadas até o fim e músicas trocadas. A versão do canal mais bem colocado toca primeiro. Atualiza sozinho.</p>
+  <div class="stats">
+    <div class="st"><b id="nC">…</b><span>canais</span></div>
+    <div class="st"><b id="nV">…</b><span>votos</span></div>
+    <div class="st"><b id="nB">…</b><span>marcados como bons 👍</span></div>
+    <div class="st"><b id="nR">…</b><span>ruins 👎</span></div>
+  </div>
+  <div class="bar"><input id="q" type="search" placeholder="🔎 Procurar canal" autocomplete="off"></div>
+  <table>
+    <thead><tr><th>#</th><th>Canal</th><th>Votos</th><th class="c">Cantadas / trocadas</th><th class="c">Views</th></tr></thead>
+    <tbody id="tb"><tr><td colspan="5" class="msg">Carregando…</td></tr></tbody>
+  </table>
+</div>
+<script>
+const URL_R = 'https://raw.githubusercontent.com/desde1981/karaoke-app/main/catalogo/canais-ranking.json';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const n = v => (+v || 0).toLocaleString('pt-BR');
+const big = v => v >= 1e9 ? (v / 1e9).toFixed(1).replace('.', ',') + ' bi' : v >= 1e6 ? (v / 1e6).toFixed(1).replace('.', ',') + ' mi' : v >= 1e3 ? Math.round(v / 1e3) + ' mil' : String(v || 0);
+// a mesma conta do karaokê
+const bad = r => { const b = (r.swaps || 0) + 2 * (r.nope || 0), g = (r.plays || 0) + 2 * (r.good || 0); return r.vote === -1 || (b >= 5 && b / (g + b) > 0.4); };
+const score = r => { const good = (r.plays || 0) + 3 * (r.good || 0), badv = (r.swaps || 0) + (r.meh || 0) + 3 * (r.nope || 0);
+  return (good + 1) / (good + badv + 2) + Math.min(1, Math.log10((r.views || 0) + 1) / 10) * 0.3 + (r.vote === 1 ? 2 : 0) + (bad(r) ? -1.5 : 0); };
+let L = [];
+function render(){
+  const q = $('#q').value.trim().toLowerCase();
+  const rows = L.filter(c => !q || (c.t || '').toLowerCase().includes(q));
+  $('#tb').innerHTML = rows.map(c => `<tr style="${c.bad ? 'opacity:.55' : ''}"><td class="c">${c.pos}º</td><td><a href="https://www.youtube.com/channel/${encodeURIComponent(c.id)}" target="_blank" rel="noopener">${esc(c.t || c.id)}</a>${c.vote === 1 ? ' 👍' : ''}${c.bad ? ' 👎' : ''}</td><td>${n(c.good)} 👍 · ${n(c.meh)} 👎 · ${n(c.nope)} 🗑</td><td class="c">${n(c.plays)} / ${n(c.swaps)}</td><td class="c">${big(c.views)}</td></tr>`).join('') || '<tr><td colspan="5" class="msg">Nenhum canal.</td></tr>';
+}
+$('#q').addEventListener('input', render);
+fetch(URL_R, { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).then(j => {
+  L = Object.entries(j || {}).map(([id, r]) => ({ id, ...r, bad: bad(r), s: score(r) })).filter(c => c.good || c.meh || c.nope || c.plays || c.swaps || c.vote || c.views)
+    .sort((a, b) => b.s - a.s || (b.views || 0) - (a.views || 0)).map((c, i) => ({ ...c, pos: i + 1 }));
+  $('#nC').textContent = n(L.length); $('#nV').textContent = n(L.reduce((t, c) => t + (c.good || 0) + (c.meh || 0) + (c.nope || 0), 0));
+  $('#nB').textContent = n(L.filter(c => c.vote === 1).length); $('#nR').textContent = n(L.filter(c => c.bad).length);
+  if (!L.length) $('#tb').innerHTML = '<tr><td colspan="5" class="msg">Ainda sem votos. O ranking aparece aqui quando o primeiro karaokê com token enviar os votos.</td></tr>'; else render();
+}).catch(() => { $('#tb').innerHTML = '<tr><td colspan="5" class="msg">Não consegui carregar agora.</td></tr>'; });
+</script>
+</body>
+</html>
