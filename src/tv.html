@@ -154,7 +154,7 @@ body.playing #toast{top:calc(var(--u)*26)}
   <div class="nextBar" id="nextBar"><div class="tomBadge hidden" id="tomBadge"></div><div class="nxLbl hidden" id="nxLbl">Próximas</div><div id="nxItems" style="display:contents"></div><div class="nxMore hidden" id="nxMore"></div></div>
   <div class="nowCard glass out" id="nowCard"></div>
   <div id="revHud" class="hidden">
-    <div class="rvInfo"><b id="rvTitle"></b><span id="rvSub"></span></div>
+    <div class="rvInfo"><b id="rvTitle"></b><span id="rvSub"></span><span style="display:block;color:#3de0ff">⏩ tocando em 2x</span></div>
     <div class="rvBtns">
       <button type="button" data-rv="meh"><i>👎</i><b>Não gostei</b><kbd>←</kbd></button>
       <button type="button" data-rv="bad"><i>🗑</i><b>Não serve</b><kbd>↓</kbd></button>
@@ -662,7 +662,9 @@ async function playYt(it){
   if (!yt) {
     await new Promise(res => { yt = new YT.Player('yt', {videoId:it.yt, playerVars:{autoplay:1, controls:0, rel:0, modestbranding:1, iv_load_policy:3, fs:0, disablekb:1, playsinline:1},
       events:{onReady:() => { yt.setVolume(ST.volume); if (!SOM()) yt.mute(); if (it.resumeAt > 5) yt.seekTo(it.resumeAt, true); yt.playVideo(); res(); },
-        onStateChange:e => { if (e.data === YT.PlayerState.ENDED && current?.type === 'yt') ended(); },
+        onStateChange:e => { if (e.data === YT.PlayerState.ENDED && current?.type === 'yt') ended();
+          // conferindo versões: toca em 2x para passar rápido pelas introduções longas
+          if (e.data === YT.PlayerState.PLAYING) { try { const want = current?.review ? 2 : 1; if (yt.getPlaybackRate() !== want) yt.setPlaybackRate(want); } catch {} } },
         onError:e => { if (current?.type === 'yt') ended({2:'vídeo inválido', 5:'erro do player', 100:'vídeo não encontrado', 101:'o dono não permite tocar fora do YouTube', 150:'o dono não permite tocar fora do YouTube'}[e.data] || 'erro ' + e.data); }}}); });
   } else { yt.loadVideoById(it.resumeAt > 5 ? {videoId: it.yt, startSeconds: it.resumeAt} : it.yt); yt.setVolume(ST.volume); if (!SOM()) yt.mute(); else yt.unMute(); }
   clearInterval(ytTimer);
