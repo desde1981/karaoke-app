@@ -194,7 +194,7 @@ function loadCatalog(force, pre) {
     for (const x of info) { if (x.extra) x.added = x.keys0.filter(k => !ownCodes.has(k)).length; delete x.keys0; } }
   for (const c of Object.keys(CHX_GONE)) merged.delete(c);
   CAT = merged; CAT_FILES = info;
-  if (typeof fillAllDups === 'function') setTimeout(() => { try { fillAllDups(); } catch (e) { log('Repetidas:', e.message); } }, 3000);
+  if (typeof fillAllDups === 'function') setTimeout(() => { try { chxReconcile(); fillAllDups(); } catch (e) { log('Repetidas:', e.message); } }, 3000);
   const src = !files.length ? '' : files.length === 1 ? files[0].f : `${files.length} arquivos de catálogo juntados`, mtime = 0;
   catSig = sig;
   const artists = [], aIdx = new Map(), rows = [];
@@ -560,7 +560,7 @@ const dupArt = a => nrm(a).replace(/^(os|as|o|a|the|banda|grupo|conjunto) /, '')
 function dupIndex() {
   if (DUP_IDX && DUP_SIG === CAT.size) return;
   DUP_IDX = new Map(); DUP_OF = new Map(); DUP_SIG = CAT.size;
-  for (const s of CAT.values()) { const t = nrm(s.title), a = dupArt(s.artist); if (!t || !a) continue; const k = a + '|' + t; const l = DUP_IDX.get(k) || []; l.push(s.code); DUP_IDX.set(k, l); }
+  for (const s of CAT.values()) { if (s.code.length === 6) continue; const t = nrm(s.title), a = dupArt(s.artist); if (!t || !a) continue; const k = a + '|' + t; const l = DUP_IDX.get(k) || []; l.push(s.code); DUP_IDX.set(k, l); }
   for (const [k, l] of DUP_IDX) { if (l.length < 2) { DUP_IDX.delete(k); continue; } for (const c of l) DUP_OF.set(c, l); }
 }
 const dupCodes = code => { dupIndex(); return DUP_OF.get(code) || null; };
@@ -1303,6 +1303,20 @@ function chxRemove(code) {
   else { CHX_GONE[code] = v.id; try { fs.writeFileSync(CHX_GONE_FILE, JSON.stringify(CHX_GONE)); } catch {} }
   CAT.delete(code); log(`Canais: ${code} · ${v.artist} — ${v.title} saiu do catálogo (versão ruim, sem outra para trocar)`);
   loadCatalog(true); return true;
+}
+// a música entrou no catálogo oficial (código de 5 dígitos): o link do YouTube passa para o código oficial e o de 6 dígitos sai
+function chxReconcile() {
+  const ex = Object.entries(CHX.songs).filter(([c]) => !CHX_GONE[c]); if (!ex.length) return 0;
+  const off = new Map(); for (const s0 of CAT.values()) if (s0.code.length === 5) { const k = dupArt(s0.artist) + '|' + nrm(s0.title); if (!off.has(k)) off.set(k, []); off.get(k).push(s0.code); }
+  let n = 0;
+  for (const [c, v] of ex) { const codes = off.get(dupArt(v.artist) + '|' + nrm(v.title)); if (!codes) continue;
+    for (const oc of codes) { const h = YTC[oc]; if (!h || !h.ids || !h.ids.length) { if (!SHARED[oc]) YTC[oc] = { ids: [{ id: v.id, title: v.title, channel: '' }], at: Date.now(), ch: 1, from: c }; }
+      else if (!h.ids.some(x => x.id === v.id) && h.ids.length < 5) h.ids.push({ id: v.id, title: v.title, channel: '' }); }
+    delete YTC[c];
+    if (CFG.githubToken) { delete CHX.songs[c]; CHX.fora.push(v.id); } else CHX_GONE[c] = 'oficial';
+    log(`Canais: ${v.artist} — ${v.title} entrou no catálogo oficial (${codes.join(', ')}); o código ${c} saiu e o link foi junto`); n++; }
+  if (n) { saveYtc(); filesV++; if (CFG.githubToken) { chxSave(); chxPush().catch(e => log('Canais:', e.message)); } else { try { fs.writeFileSync(CHX_GONE_FILE, JSON.stringify(CHX_GONE)); } catch {} } setTimeout(() => loadCatalog(true), 500); }
+  return n;
 }
 /* ---------- épocas: o computador que aprende consulta, aos poucos, o ano de cada música no MusicBrainz e compartilha ---------- */
 const MBFILE = path.join(BASE, 'karaoke-anos-mb.json'); let MB = {}; try { MB = JSON.parse(fs.readFileSync(MBFILE, 'utf8')); } catch {}
