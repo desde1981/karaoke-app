@@ -498,7 +498,7 @@ Para desfazer os descartes, use **Configurações → Desfazer "não gostei"**.
 | Fila justa | Intercala os cantores |
 | Tocar pelo YouTube | Códigos sem vídeo (ou só `.rps`) tocam pela versão do YouTube |
 | **Formato da tela** | *Tela inteira* (padrão), *16:9* (TV Full HD/4K), *4:3* (TV antiga) ou *21:9* (ultra-wide). Útil para **simular a TV** num monitor diferente. Muda na hora. |
-| **Vídeos antigos (4:3)** | *Proporção original* (faixas pretas), *Esticar os antigos*, *Ampliar os antigos* (corta um pouco, sem distorcer) ou *Esticar todos*. Vale para os vídeos da pasta. |
+| **Ajuste do vídeo na tela** | *Proporção original* (faixas pretas), *Esticar os antigos*, *Ampliar os antigos* (corta um pouco, sem distorcer), *Esticar todos* ou *Ampliar todos*. Vale para todas as telas ligadas, para os vídeos da pasta e para os do YouTube. |
 | Aprender sozinho | Veja a [seção 8](#8-youtube) |
 | Usar o catálogo do programa | Catálogo de mais de 85 mil músicas que vem com o programa e se atualiza sozinho |
 | Aleatória com outros idiomas | Desligada: a Aleatória sorteia só português, inglês, espanhol, italiano e francês |

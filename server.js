@@ -5,6 +5,7 @@ process.env.UV_THREADPOOL_SIZE = process.env.UV_THREADPOOL_SIZE || "16"; // past
  *  - Lê os vídeos da pasta (nome do arquivo = código) e o catálogo Dados_Ct.Ini
  *  - Mantém a fila compartilhada e avisa todas as telas em tempo real (SSE)
  */
+const YTAR = new Map();
 const http = require('http'), https = require('https'), fs = require('fs'), fsp = fs.promises;
 const path = require('path'), os = require('os'), zlib = require('zlib'), crypto = require('crypto');
 const { spawn } = require('child_process');
@@ -1688,6 +1689,18 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === '/api/files') { if (Date.now() - lastScan > 120000) scanVideos(); res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); const o = JSON.parse(filesJSON); o.v = filesV; o.yt = ytKnownCodes(); return res.end(JSON.stringify(o)); }
       if (p === '/api/state') return json(res, publicState());
+      if (p === '/api/yt-ar') {
+        // proporção do vídeo do YouTube (largura/altura), para o ajuste de tela valer também nos vídeos do YouTube
+        const id = String(u.searchParams.get('id') || '').replace(/[^\w-]/g, '').slice(0, 20);
+        if (!id) return json(res, {ar: 16 / 9});
+        if (!YTAR.has(id)) {
+          let ar = 0;
+          try { const o = await getJSON('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id)); if (o && o.width > 0 && o.height > 0) ar = o.width / o.height; } catch {}
+          if (!ar) return json(res, {ar: 16 / 9, guess: 1});
+          YTAR.set(id, ar); if (YTAR.size > 3000) YTAR.delete(YTAR.keys().next().value);
+        }
+        return json(res, {ar: YTAR.get(id)});
+      }
       if (p === '/api/qr.svg') { res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' }); return res.end(qrSvg(phoneUrl())); }
       if (p === '/api/fav') return json(res, { ok: true, items: favList(u.searchParams.get('name'), u.searchParams.get('list')) });
       if (p === '/api/profile') { // perfil para levar a outro karaokê: nome, tom preferido, favoritos e foto
@@ -1924,7 +1937,7 @@ const server = http.createServer(async (req, res) => {
         if (typeof b.askSinger === 'boolean') CFG.askSinger = b.askSinger;
         if (typeof b.screenOf === 'string') CFG.screenOf = /^https?:\/\/[\w.:-]+$/.test(b.screenOf.trim()) ? b.screenOf.trim() : ''; // este aparelho é só a tela de outro karaokê da rede
         if (typeof b.screenAsked === 'string') CFG.screenAsked = b.screenAsked.trim().slice(0, 80);
-        if (['contain', 'stretchOld', 'zoomOld', 'fill'].includes(b.videoFit)) CFG.videoFit = b.videoFit;
+        if (['contain', 'stretchOld', 'zoomOld', 'fill', 'zoom'].includes(b.videoFit)) CFG.videoFit = b.videoFit;
         if (typeof b.extraCatalog === 'boolean') { CFG.extraCatalog = b.extraCatalog; if (b.extraCatalog) setTimeout(syncExtraCatalog, 500); }
         if (b.gapSeconds != null) CFG.gapSeconds = Math.max(0, Math.min(300, Math.round(+b.gapSeconds || 0)));
         if (b.volume != null) CFG.volume = Math.max(0, Math.min(100, +b.volume || 0));
