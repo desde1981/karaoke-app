@@ -1,11 +1,12 @@
 # 📊 Estatísticas do Karaokê
 
-Atualizado em 2026-12-25. Só contagens — nada pessoal.
+Atualizado em 2026-12-26. Só contagens — nada pessoal.
 
 ## Visitas (últimos 30 dias guardados)
 
 | Dia | Visitas | Pessoas | Clones |
 |---|---|---|---|
+| 2026-12-25 | 4 | 1 | 570 |
 | 2026-12-24 | 25 | 23 | 296 |
 | 2026-12-23 | 28 | 5 | 385 |
 | 2026-12-22 | 10 | 2 | 197 |
@@ -27,11 +28,11 @@ Atualizado em 2026-12-25. Só contagens — nada pessoal.
 
 | Origem | Visitas | Pessoas |
 |---|---|---|
-| github.com | 9 | 3 |
+| github.com | 11 | 3 |
 | desde1981.github.io | 1 | 1 |
 
 ## Downloads acumulados (inclui as atualizações automáticas)
 
 | Windows | Android | Mac | Linux | Total | Últimos 7 dias |
 |---|---|---|---|---|---|
-| 100 | 143 | 85 | 128 | 456 | +89 |
+| 127 | 183 | 104 | 159 | 573 | +206 |
