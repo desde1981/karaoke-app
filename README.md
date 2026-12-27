@@ -444,7 +444,7 @@ Ao votar, já pula para a próxima. Essas músicas não dão nota de plateia nem
 Com a lista compartilhada, a chave quase não é mais necessária. Ela fica na aba **YouTube**, que só aparece com **Opções avançadas** ligadas, e serve para:
 
 - **buscar** no YouTube as músicas que ainda não têm versão;
-- **🔭 Varrer canais de karaokê**: lê a lista inteira dos canais de karaokê (1 ponto da cota a cada 50 vídeos, contra 100 de cada busca) e completa o que falta. Usa toda a cota que sobrou no dia e para sozinho quando ela acaba;
+- **🔭 Varrer canais de karaokê**: lê a lista inteira dos canais de karaokê (1 ponto da cota a cada 50 vídeos, contra 100 de cada busca) e completa o que falta. Vai de canal em canal, procurando outros sozinho, até acabar a cota do dia ou não achar mais canais novos;
 - **aprender sozinho** de madrugada (primeiro a varredura dos canais, depois buscas por artista) e o **🎉 Preparar a festa**.
 
 **Como conseguir a chave (grátis):**
