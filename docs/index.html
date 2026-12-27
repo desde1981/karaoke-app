@@ -42,6 +42,7 @@ h2{font-size:28px;margin:56px 0 18px}
 .f h3{margin:0 0 6px;font-size:18px}
 .f p{margin:0;color:var(--muted);font-size:15px}
 .pics{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.vid{display:block;width:100%;aspect-ratio:16/9;border-radius:18px;border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.5);background:#07051a}
 .pics figure{margin:0}
 .pics img{width:100%;border-radius:14px;border:1px solid var(--line)}
 .pics figcaption{color:var(--muted);font-size:14px;margin-top:6px}
@@ -74,6 +75,13 @@ footer{padding:48px 0 40px;color:var(--muted);font-size:14px;text-align:center}
   </div>
   <img class="shot" src="https://raw.githubusercontent.com/desde1981/karaoke-app/main/docs/img/tv-tocando.jpg" alt="Música tocando na TV, com a fila, o QR Code para reservar e as reações da plateia subindo">
 </section>
+
+<h2 id="tutorial">Veja como funciona em menos de 2 minutos</h2>
+<video class="vid" controls playsinline preload="none" poster="video/capa.jpg" aria-label="Tutorial em vídeo do karaokê">
+  <source src="video/tutorial.mp4" type="video/mp4">
+  <track kind="subtitles" src="video/legendas.vtt" srclang="pt-BR" label="Português">
+  Seu navegador não toca o vídeo aqui. <a href="video/tutorial.mp4">Abrir o tutorial</a>
+</video>
 
 <h2>Tudo o que uma festa de karaokê precisa</h2>
 <div class="grid">
