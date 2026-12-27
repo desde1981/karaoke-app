@@ -155,12 +155,13 @@ body.playing #toast{top:calc(var(--u)*26)}
   <div class="nextBar" id="nextBar"><div class="tomBadge hidden" id="tomBadge"></div><div class="nxLbl hidden" id="nxLbl">Próximas</div><div id="nxItems" style="display:contents"></div><div class="nxMore hidden" id="nxMore"></div></div>
   <div class="nowCard glass out" id="nowCard"></div>
   <div id="revHud" class="hidden">
-    <div class="rvInfo"><b id="rvTitle"></b><span id="rvSub"></span></div>
+    <div class="rvInfo"><b id="rvTitle"></b><span id="rvSub"></span><em id="rvWarn" class="hidden"></em><small id="rvStep" class="hidden"></small></div>
     <div class="rvBtns">
       <button type="button" data-rv="meh"><i>👎</i><b>Não gostei</b><kbd>←</kbd></button>
       <button type="button" data-rv="bad"><i>🗑</i><b>Não serve</b><kbd>↓</kbd></button>
       <button type="button" data-rv="fav"><i id="rvStar">☆</i><b>Favoritar</b><kbd>OK</kbd></button>
       <button type="button" data-rv="good"><i>👍</i><b>Gostei</b><kbd>→</kbd></button>
+      <button type="button" data-rv="auto"><i>⚡</i><b id="rvAuto">Rápida</b><kbd>1</kbd></button>
       <button type="button" data-rv="speed"><i id="rvSpd">1x</i><b>Velocidade</b><kbd>2</kbd></button>
       <button type="button" data-rv="stop"><i>⏹</i><b>Parar</b><kbd>↑</kbd></button>
     </div>
@@ -276,7 +277,7 @@ body.playing #toast{top:calc(var(--u)*26)}
         <p class="cfNote" id="cfInfo"></p>
         <h3 class="adv">Catálogo</h3>
         <div class="cfChecks adv">
-          <label class="chk"><input type="checkbox" id="cfExtra"> Usar o catálogo do programa (mais de 85 mil músicas, atualizado sozinho)</label>
+          <label class="chk"><input type="checkbox" id="cfExtra"> Usar o catálogo do programa (mais de 100 mil músicas, atualizado sozinho)</label>
           <label class="chk"><input type="checkbox" id="cfYtFb"> Músicas do catálogo sem vídeo: tocar a versão karaokê do YouTube</label>
         </div>
         <label class="adv" style="grid-column:1/-1">Catálogo próprio (.ini) <small>— opcional; arquivo ou pasta, tem prioridade sobre o do programa</small><div class="pickRow"><input type="text" id="cfCat" spellcheck="false" placeholder="ex.: C:\Karaoke\Catalogo\catalogo.ini"><button class="btn sec sm" id="btnPickCat">Procurar…</button></div></label>
@@ -302,8 +303,8 @@ body.playing #toast{top:calc(var(--u)*26)}
         <div class="cfChecks"><label class="chk"><input type="checkbox" id="cfLearn"> Ligado: todo dia, no horário abaixo, usar a sobra da cota do dia para deixar pronta a versão do YouTube das músicas sem vídeo na pasta. Sempre guarda 20 buscas de reserva.</label></div>
         <label>Horário<input type="time" id="cfLearnTime" style="font:inherit;font-size:calc(var(--u)*1.8);color:var(--ink);color-scheme:dark;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:calc(var(--u)*.9);padding:calc(var(--u)*.9) calc(var(--u)*1.2)"></label>
         <p class="cfNote">A cota do YouTube zera às 04h (mar–nov) ou 05h (nov–mar) de Brasília. Escolha um horário em que o computador esteja ligado — por exemplo 03:00 num servidor ou 23:30 num PC.</p>
-        <div class="row" style="grid-column:1/-1;flex-wrap:wrap"><span id="learnInfo" style="flex:1 1 100%;color:var(--muted)"></span><span id="chInfo" style="flex:1 1 100%;color:var(--muted)"></span>
-          <button class="btn sm" id="btnPrepTv">🎉 Preparar a festa</button><button class="btn sec sm" id="btnLearnNow">Aprender agora</button><button class="btn sec sm" id="btnYtStop">⏹ Parar busca</button><button class="btn sec sm" id="btnChScan">🔭 Varrer canais de karaokê</button><button class="btn sec sm" id="btnReview">🎧 Conferir versões</button><button class="btn sec sm" id="btnLearnTask">Agendar no Windows às 23:30 (mesmo com o programa fechado)</button></div>
+        <div class="row" style="grid-column:1/-1;flex-wrap:wrap"><span id="learnInfo" style="flex:1 1 100%;color:var(--muted)"></span><span id="chInfo" style="flex:1 1 100%;color:var(--muted)"></span><span id="preInfo" style="flex:1 1 100%;color:var(--muted)"></span>
+          <button class="btn sm" id="btnPrepTv">🎉 Preparar a festa</button><button class="btn sec sm" id="btnLearnNow">Aprender agora</button><button class="btn sec sm" id="btnYtStop">⏹ Parar busca</button><button class="btn sec sm" id="btnChScan">🔭 Varrer canais de karaokê</button><button class="btn sec sm" id="btnPre">🧹 Pré-seleção automática</button><button class="btn sec sm" id="btnReview">🎧 Conferir versões</button><button class="btn sec sm" id="btnReviewFast">⚡ Conferência rápida</button><button class="btn sec sm" id="btnLearnTask">Agendar no Windows às 23:30 (mesmo com o programa fechado)</button></div>
         <h3>Compartilhar com todos</h3>
         <div style="grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:calc(var(--u)*1);align-items:end">
           <label>Token do GitHub — só no computador do dono, para compartilhar com todos as versões do YouTube aprendidas aqui<input type="text" id="cfGh" spellcheck="false" autocomplete="off" placeholder="github_pat_… (deixe vazio nos outros computadores)" style="font:inherit;font-size:calc(var(--u)*1.5);color:var(--ink);padding:calc(var(--u)*.7) calc(var(--u)*1);border-radius:calc(var(--u)*.9);border:1px solid var(--line);background:rgba(0,0,0,.3);width:100%"></label>
@@ -1337,7 +1338,7 @@ $('#btnRemote').onclick = async () => { toast('Procurando o computador da casa�
   await api('/api/config', {screenFormat:$('#cfScreen').value, videoFit:$('#cfFit').value, orient:$('#cfOrient').value});
   ORIENT = $('#cfOrient').value; SCREEN = $('#cfScreen').value; FIT = $('#cfFit').value; applyScreen(); applyFit(); toast('Formato aplicado e salvo', 'ok'); }));
 function renderLearn(L, bad){
-  if (!window.tvChOnce) { window.tvChOnce = 1; tvChLoad(); }
+  if (!window.tvChOnce) { window.tvChOnce = 1; tvChLoad(); preLoad(); }
   if (L) { $('#learnInfo').textContent = `Buscas no YouTube hoje: ${L.used} de ~${L.quota} · ${L.cached.toLocaleString('pt-BR')} músicas já com versão guardada`
       + (L.running ? ' · aprendendo agora…' : L.lastRun ? ` · última vez ${new Date(L.lastRun).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'})}: ${L.msg}` : '');
     $('#shareInfo').textContent = `Versões do YouTube compartilhadas por todos: ${(L.shared || 0).toLocaleString('pt-BR')} músicas` + (L.share?.msg ? ` · ${L.share.msg}` : '');
@@ -1351,14 +1352,60 @@ $('#btnYtStop').onclick = ytStop;
 let REV_ON = false, REV_BUSY = false, REV_CUR = '', REV_SPEED = 1;
 async function revStart(){ let r = await api('/api/rate-random', { onlyNew: true }).catch(() => null); if (r?.auth && await askTvPin()) r = await api('/api/rate-random', { onlyNew: true }).catch(() => null);
   if (!r?.ok) { toast(r?.msg || 'Não deu para começar', 'err'); return; } closeOverlay(); toast('🎧 Conferindo versões: → gostei · ← não gostei · ↓ não serve · ↑ parar', 'ok'); }
-$('#btnReview').onclick = revStart;
-async function revInfo(){ const r = await api('/api/rate-now').catch(() => null), n = r?.now; if (!n || !REV_ON) return;
+$('#btnReview').onclick = () => { revSetAuto(false); revStart(); };
+$('#btnReviewFast').onclick = () => { revSetAuto(true); revStart(); };
+/* Conferência rápida: em vez da música inteira, mostra 3 trechos (começo, meio e fim) e passa sozinha para a próxima.
+   Sem voto, a versão fica sem marca (volta a ser sorteada outro dia). Só anda na tela em que foi ligada. */
+const REV_PARTS = [0.22, 0.52, 0.82], REV_PART_S = 7, REV_IDLE_MAX = 5;
+let REV_AUTO = false, REV_IDLE = 0, REV_RUN = null, REV_INFO = null;
+function revSetAuto(on){ REV_AUTO = on; REV_IDLE = 0; REV_RUN = null; document.querySelector('#revHud [data-rv="auto"]').classList.toggle('on', on); $('#rvStep').classList.add('hidden'); }
+const revTime = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+// pistas de que a versão não serve: só avisa, quem decide é o dono
+function revWarn(d){
+  const t = ' ' + String(REV_INFO?.ytTitle || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ') + ' ', w = [];
+  if (d > 0 && d < 100) w.push(`só ${revTime(d)}: pode não ser a música completa`);
+  if (d > 600) w.push(`${revTime(d)}: pode ter várias músicas`);
+  if (/ (com voz|with vocals?|voz guia|com guia|guide vocals?) /.test(t)) w.push('o título fala em voz');
+  if (/ (playback|instrumental) /.test(t) && !/ (karaok\w*|videok\w*|letras?|lyrics?|legendado) /.test(t)) w.push('o título só fala em playback/instrumental: pode não ter letra');
+  $('#rvWarn').textContent = w.length ? '⚠️ ' + w.join(' · ') : ''; $('#rvWarn').classList.toggle('hidden', !w.length);
+}
+function revStep(txt){ $('#rvStep').textContent = txt; $('#rvStep').classList.toggle('hidden', !txt); }
+async function revTick(){
+  if (!REV_ON || !yt || !yt.getDuration || current?.type !== 'yt' || current.id !== REV_CUR) return;
+  let d = 0, t = 0, st = -1, url = '';
+  try { d = yt.getDuration() || 0; t = yt.getCurrentTime() || 0; st = yt.getPlayerState(); url = yt.getVideoUrl() || ''; } catch { return; }
+  // logo depois de trocar de música, o player ainda responde pelo vídeo anterior
+  const mine = url.includes(current.yt); revWarn(mine ? d : 0);
+  if (!REV_AUTO || REV_BUSY || ST?.paused || overlay) { if (REV_RUN) REV_RUN.moved = Date.now(); return; }
+  if (!REV_RUN || REV_RUN.id !== REV_CUR) REV_RUN = { id: REV_CUR, part: -1, from: 0, last: -1, moved: Date.now(), wait: false };
+  const R = REV_RUN; if (R.wait) return;
+  if (R.hold) { // esperando o voto: repete do meio para o fim, para a música não acabar e sair da conferência
+    if (REV_IDLE) { if (mine && d > 5 && t > d * 0.9) yt.seekTo(d * REV_PARTS[1], true); return; }
+    R.hold = false; }
+  if (t !== R.last) { R.last = t; R.moved = Date.now(); }
+  const stuck = Date.now() - R.moved > 40000;
+  if (!stuck && (!mine || d < 5 || st !== YT.PlayerState.PLAYING)) return;
+  const len = Math.min(REV_PART_S, d * 0.15);
+  // trecho em andamento: conta pelo tempo do vídeo, assim propaganda e carregamento não gastam o trecho
+  if (!stuck && R.part >= 0 && t < R.from + len) return;
+  if (!stuck && R.part < REV_PARTS.length - 1) { R.part++; R.from = d * REV_PARTS[R.part]; R.moved = Date.now();
+    revStep(`⚡ Trecho ${R.part + 1} de ${REV_PARTS.length} · música de ${revTime(d)}`); yt.seekTo(R.from, true); return; }
+  if (REV_IDLE >= REV_IDLE_MAX - 1) { R.hold = true; revStep(`⏳ ${REV_IDLE_MAX} músicas sem voto: vote nesta para continuar`); return; }
+  REV_IDLE++; REV_BUSY = true; R.wait = true;
+  const res = await api('/api/rate', { cur: REV_CUR, r: 'skip', onlyNew: true }).catch(() => null);
+  if (!res?.ok) R.wait = false;
+  setTimeout(() => { REV_BUSY = false; }, 700);
+}
+setInterval(revTick, 250);
+async function revInfo(){ const r = await api('/api/rate-now').catch(() => null), n = r?.now; if (!n || !REV_ON) return; REV_INFO = n;
   $('#rvTitle').textContent = `${n.code} · ${n.title}`;
   $('#rvSub').textContent = [n.artist, n.channel ? 'canal: ' + n.channel : '', n.versions > 1 ? n.versions + ' versões' : '', n.rate === 1 ? 'já marcada 👍' : n.rate === -1 ? 'já marcada 👎' : ''].filter(Boolean).join(' · '); }
 function revSync(m){ const on = !!(m.current && m.current.review); if (on !== REV_ON) { REV_ON = on; $('#revHud').classList.toggle('hidden', !on); }
-  if (on && m.current.id !== REV_CUR) { REV_CUR = m.current.id; setTimeout(revStar, 50); $('#rvTitle').textContent = `${m.current.code || ''} · ${m.current.title || ''}`; $('#rvSub').textContent = m.current.artist || ''; revInfo(); } }
+  if (on && m.current.id !== REV_CUR) { REV_CUR = m.current.id; REV_INFO = null; revStep(''); setTimeout(revStar, 50); $('#rvTitle').textContent = `${m.current.code || ''} · ${m.current.title || ''}`; $('#rvSub').textContent = m.current.artist || ''; revInfo(); } }
 function revStar(){ const c = ST?.current, el = $('#rvStar'); if (!el || !c) return; const on = isTvFav(c.code || '', ''); el.textContent = on ? '⭐' : '☆'; }
 async function revVote(r){
+  REV_IDLE = 0;
+  if (r === 'auto') { revSetAuto(!REV_AUTO); toast(REV_AUTO ? '⚡ Rápida: mostra 3 trechos e passa sozinha' : 'Rápida desligada: toca a música inteira', 'ok'); return; }
   if (r === 'speed') { REV_SPEED = REV_SPEED === 1 ? 2 : 1; $('#rvSpd').textContent = REV_SPEED + 'x'; try { if (yt && current?.review) yt.setPlaybackRate(REV_SPEED); } catch {} toast(REV_SPEED === 2 ? '⏩ Velocidade 2x' : 'Velocidade normal (1x)', 'ok'); return; }
   if (r === 'fav') { const c = ST?.current; if (!c || !REV_ON) return; const b = document.querySelector('#revHud [data-rv="fav"]'); b?.classList.add('hit'); setTimeout(() => b?.classList.remove('hit'), 400);
     await toggleTvFav(c.code || '', c.code ? '' : c.yt, c.title || '', c.artist || ''); revStar(); return; } // favoritar não pula: dá para votar depois
@@ -1376,6 +1423,13 @@ async function tvChLoad(){
   el.textContent = (r.running ? '⏳ ' + (r.phase || 'Varrendo…') + ' — ' : (r.msg || 'Última varredura') + ' — ') + `${n(r.added)} músicas novas de ${r.channels?.length || 0} canais${r.extras ? ` · ${n(r.extras)} fora do catálogo (códigos de 6 dígitos)` : ''} · ${n(r.rejected)} recusadas · ${n(r.units)} pontos da cota (≈ ${Math.ceil((r.units || 0) / 100)} buscas)`;
   clearTimeout(tvChT); if (r.running) tvChT = setTimeout(tvChLoad, 3000);
 }
+let preT = 0;
+const preText = r => { const n = v => (+v || 0).toLocaleString('pt-BR'), w = Object.entries(r.why || {}).map(([k, v]) => `${n(v)} ${k}`).join(', ');
+  return r.running ? `⏳ Pré-seleção: ${n(r.done)} de ${n(r.total)} versões conferidas · ${n(r.removed)} que não servem`
+    : r.at ? `🧹 ${r.msg}: ${n(r.done)} conferidas · ${n(r.removed)} descartadas${w ? ` (${w})` : ''} · ${n(r.songs)} músicas ficaram sem versão · ${n(r.doubts)} em dúvida, para conferir`
+    : 'Pré-seleção automática: confere todas as versões e descarta sozinha as que não abrem ou têm menos de 1 minuto. O que gera dúvida fica.'; };
+async function preLoad(){ const r = await api('/api/pre-check').catch(() => null); if (!r) return; $('#preInfo').textContent = preText(r); clearTimeout(preT); if (r.running) preT = setTimeout(preLoad, 2000); }
+$('#btnPre').onclick = async () => { let r = await api('/api/pre-check', {}).catch(() => null); if (r?.auth && await askTvPin()) r = await api('/api/pre-check', {}).catch(() => null); toast(r?.msg || 'Não deu para começar', r?.ok ? 'ok' : 'err'); setTimeout(preLoad, 500); };
 $('#btnChScan').onclick = async () => { let r = await api('/api/ch-scan', {}).catch(() => null); if (r?.auth && await askTvPin()) r = await api('/api/ch-scan', {}).catch(() => null); toast(r?.msg || 'Não deu para começar', r?.ok ? 'ok' : 'err'); setTimeout(tvChLoad, 800); };
 $('#btnLearnNow').onclick = async () => { const r = await api('/api/learn', {run:true}); toast(r.msg, r.ok ? 'ok' : 'err'); renderLearn(r.learn);
   clearInterval(learnPoll); learnPoll = setInterval(async () => { const x = await api('/api/learn', {}); renderLearn(x.learn); if (!x.learn.running) { clearInterval(learnPoll); toast(x.learn.msg, 'ok'); } }, 3000); };
@@ -1491,7 +1545,7 @@ document.addEventListener('pointerdown', unlock);
 document.addEventListener('keydown', async e => {
   if (GATE || !$('#scrOv').classList.contains('hidden')) return; // tela trancada pela senha / pergunta da tela
   // conferindo versões: → gostei, ← não gostei, ↓ não serve, ↑ parar
-  if (REV_ON && !overlay && !HELP_OPEN) { const m = { ArrowRight: 'good', ArrowLeft: 'meh', ArrowDown: 'bad', ArrowUp: 'stop', Enter: 'fav', ' ': 'fav', '2': 'speed' }[e.key]; if (m) { e.preventDefault(); e.stopImmediatePropagation(); revVote(m); return; } }
+  if (REV_ON && !overlay && !HELP_OPEN) { const m = { ArrowRight: 'good', ArrowLeft: 'meh', ArrowDown: 'bad', ArrowUp: 'stop', Enter: 'fav', ' ': 'fav', '1': 'auto', '2': 'speed' }[e.key]; if (m) { e.preventDefault(); e.stopImmediatePropagation(); revVote(m); return; } }
   if (!$('#prepTv').classList.contains('hidden')) { if (e.key === 'Escape') { e.preventDefault(); $('#prepTv').classList.add('hidden'); } return; }
   const k = keyName(e), K = KEYS;
   if (e.altKey || e.metaKey) return; // Alt+F4, Alt+Tab… ficam com o sistema
