@@ -12,8 +12,8 @@ Funciona no **Windows, Mac, Linux e Android**, até na multimídia do carro. **G
 
 ## ✨ Principais recursos
 
-### ▶️ Mais de 85 mil músicas prontas, sem chave nenhuma
-- O catálogo já vem com **mais de 85 mil músicas** nacionais e internacionais, e quase todas **já têm a versão karaokê do YouTube** encontrada. É só digitar o código ou buscar o nome: toca na hora, **sem chave do YouTube e sem cadastro**.
+### ▶️ Mais de 100 mil músicas prontas, sem chave nenhuma
+- O catálogo já vem com **mais de 100 mil músicas** nacionais e internacionais, e quase todas **já têm a versão karaokê do YouTube** encontrada. É só digitar o código ou buscar o nome: toca na hora, **sem chave do YouTube e sem cadastro**.
 - A lista cresce sozinha: o que é encontrado num karaokê vai para todos.
 - As músicas novas que vieram dos canais de karaokê têm **código de 6 dígitos** (100001 em diante); as antigas continuam com 5.
 - **Várias versões por música**, de canais diferentes: a do **canal mais bem avaliado** toca primeiro, e o **🔁 Trocar versão** mostra as outras na hora.
@@ -203,7 +203,7 @@ Descompacte o `.tar.gz` numa pasta sua e rode `./Karaoke` no terminal. É precis
 
 ### Usar sem vídeos (só YouTube)
 
-O karaokê funciona **sem nenhum arquivo de vídeo e sem chave**: digite o código ou busque pelo nome e ele toca a versão karaokê do YouTube. O catálogo de **mais de 85 mil músicas**, quase todas com versão do YouTube já encontrada, vem com o programa e se atualiza sozinho.
+O karaokê funciona **sem nenhum arquivo de vídeo e sem chave**: digite o código ou busque pelo nome e ele toca a versão karaokê do YouTube. O catálogo de **mais de 100 mil músicas**, quase todas com versão do YouTube já encontrada, vem com o programa e se atualiza sozinho.
 
 Só confira que a opção **"tocar a versão karaokê do YouTube"** está marcada. Ela vem marcada.
 
@@ -231,7 +231,7 @@ O **número no nome do arquivo** é o código da música:
 
 É o arquivo que diz o **nome da música e o artista** de cada código, e às vezes o começo da letra.
 
-- **O programa já vem com um catálogo de mais de 85 mil músicas**, que é atualizado sozinho pelo GitHub. Não precisa ter nenhum arquivo para começar.
+- **O programa já vem com um catálogo de mais de 100 mil músicas**, que é atualizado sozinho pelo GitHub. Não precisa ter nenhum arquivo para começar.
   - Os códigos de **5 dígitos** são o catálogo clássico. Os de **6 dígitos** (100001 em diante) são músicas karaokê encontradas nos canais do YouTube que não estavam no catálogo; são iguais em todos os karaokês.
   - Se depois a mesma música entrar no catálogo clássico, o link passa sozinho para o código de 5 dígitos.
 - Se você tiver um catálogo próprio (arquivo `.ini` com `[código]`, `Artista=` e `Musica=`), escolha em Configurações: **o seu tem prioridade** sobre o do programa.
@@ -500,7 +500,7 @@ Para desfazer os descartes, use **Configurações → Desfazer "não gostei"**.
 | **Formato da tela** | *Tela inteira* (padrão), *16:9* (TV Full HD/4K), *4:3* (TV antiga) ou *21:9* (ultra-wide). Útil para **simular a TV** num monitor diferente. Muda na hora. |
 | **Ajuste do vídeo na tela** | *Proporção original* (faixas pretas), *Esticar os antigos*, *Ampliar os antigos* (corta um pouco, sem distorcer), *Esticar todos* ou *Ampliar todos*. Vale para todas as telas ligadas, para os vídeos da pasta e para os do YouTube. |
 | Aprender sozinho | Veja a [seção 8](#8-youtube) |
-| Usar o catálogo do programa | Catálogo de mais de 85 mil músicas que vem com o programa e se atualiza sozinho |
+| Usar o catálogo do programa | Catálogo de mais de 100 mil músicas que vem com o programa e se atualiza sozinho |
 | Aleatória com outros idiomas | Desligada: a Aleatória sorteia só português, inglês, espanhol, italiano e francês |
 | Token do GitHub | Só no computador do dono: compartilha com todos as versões do YouTube aprendidas ali |
 | Atualizar automaticamente | Veja a [seção 10](#10-atualização-automática) |
