@@ -436,8 +436,13 @@ Só para o dono avaliar, não para cantar: **F2 → YouTube → 🎧 Conferir ve
 | `OK` / `Enter` | ⭐ Favoritar | guarda nos favoritos da TV, sem pular |
 | `2` | Velocidade | alterna entre 1x e 2x, para passar rápido pelas introduções |
 | `↑` | ⏹ Parar | sai do modo de conferir |
+| `1` | ⚡ Rápida | liga e desliga a conferência rápida |
 
 Ao votar, já pula para a próxima. Essas músicas não dão nota de plateia nem contam na festa.
+
+**🧹 Pré-seleção automática** (F2 → YouTube): confere todas as versões guardadas (1 ponto da cota a cada 50 vídeos) e descarta sozinha só o que é certeza: apagado, privado, que não toca fora do YouTube ou no Brasil, só para maiores ou com menos de 1 minuto. O que gera dúvida fica e aparece antes no Conferir versões. Também roda um pouco toda noite, junto com o aprendizado.
+
+**⚡ Conferência rápida** (botão ao lado do Conferir versões): mostra só três trechos de 7 segundos (começo, meio e fim) e passa sozinha para a próxima. Descarte com `↓` se tiver voz, se não tiver letra, se a letra não mudar de cor ou se a música estiver cortada. Sem voto, a versão não é marcada; depois de 5 seguidas sem voto, ela espera por você. Um aviso amarelo aparece quando a duração (menos de 1:40 ou mais de 10 minutos) ou o título dá pista de problema.
 
 ### Chave do YouTube (opcional, avançado)
 
