@@ -10,6 +10,7 @@ const http = require('http'), https = require('https'), fs = require('fs'), fsp 
 const path = require('path'), os = require('os'), zlib = require('zlib'), crypto = require('crypto');
 const { spawn } = require('child_process');
 const QR = require('qrcode-generator');
+const PADRAO = require('./catalogo/padrao.js'); // grafia dos nomes e chaves das repetidas
 
 const BASE = process.pkg ? path.dirname(process.execPath) : __dirname;
 const ASSETS = __dirname;
@@ -111,11 +112,32 @@ function seedBundled() {
     let keep = EXTRA_NAMES; try { const l = fs.readFileSync(path.join(BUNDLED_DIR, 'lista.txt'), 'utf8').split(/\r?\n/).map(x => x.trim()).filter(Boolean); if (l.length) keep = l; } catch {}
     for (const f of fs.readdirSync(EXTRA_DIR)) if (EXTRA_INI.test(f) && !keep.some(n => n.toLowerCase() === f.toLowerCase())) { fs.rmSync(path.join(EXTRA_DIR, f), { force: true }); log('Catálogo antigo removido:', f); }
     for (const name of fs.readdirSync(BUNDLED_DIR)) {
-      if (!EXTRA_INI.test(name) && !/^(youtube|ritmos|anos)\.json$/i.test(name)) continue;
+      if (!EXTRA_INI.test(name) && !/^(youtube|ritmos|anos|juntas)\.json$/i.test(name)) continue;
       const dst = path.join(EXTRA_DIR, name);
       if (!fs.existsSync(dst)) { fs.writeFileSync(dst, fs.readFileSync(path.join(BUNDLED_DIR, name))); log('Catálogo embutido copiado:', name); }
     }
   } catch (e) { log('Catálogo embutido:', e.message); }
+}
+/* Músicas de 6 dígitos que eram repetidas e foram juntadas (catalogo/juntas.json): código antigo → código que ficou.
+   O código antigo continua funcionando para reservar, e os vídeos dele viram versões da música que ficou. */
+let JUNTAS = {}, JUNTAS_YT = new Map();
+function loadJuntas() {
+  const f = [path.join(EXTRA_DIR, 'juntas.json'), path.join(BUNDLED_DIR, 'juntas.json')].find(p => fs.existsSync(p)); JUNTAS = {}; JUNTAS_YT = new Map();
+  for (const [c, v] of Object.entries(f ? readJSON(f, {}) : {})) { const [k, ...ids] = String(v).split(','); if (!/^\d{5,6}$/.test(k) || k === c) continue;
+    JUNTAS[c] = k; JUNTAS_YT.set(k, [...(JUNTAS_YT.get(k) || []), ...ids]); }
+}
+const codeNow = x => { const c = normCode(x); return JUNTAS[c] || c; };
+// leva o que este karaokê guardou nos códigos antigos (versões, favoritos, mais cantadas) para o código que ficou
+function juntasLocais() {
+  let y = 0, f = 0, p = 0;
+  for (const c of Object.keys(YTC)) { const k = JUNTAS[c]; if (!k) continue; const de = (YTC[c] && YTC[c].ids) || [], para = YTC[k];
+    if (de.length) { if (para && para.ids && para.ids.length) para.ids = [...para.ids, ...de].filter((x, i, a) => a.findIndex(z => z.id === x.id) === i).slice(0, 5); else YTC[k] = YTC[c]; }
+    delete YTC[c]; y++; }
+  for (const r of Object.values(FAV)) { let m = 0; for (const it of r.items || []) { const k = it.code && JUNTAS[it.code]; if (k) { it.code = it.key = k; m++; } }
+    if (m) { r.items = r.items.filter((x, i, a) => a.findIndex(z => z.key === x.key) === i); f += m; } }
+  const pl = STATS.plays || {}; for (const c of Object.keys(pl)) { const k = JUNTAS[c]; if (k) { pl[k] = (pl[k] || 0) + pl[c]; delete pl[c]; p++; } }
+  if (y) saveYtc(); if (f) saveFav(); if (p) { try { fs.writeFileSync(STATS_FILE, JSON.stringify(STATS)); } catch {} }
+  if (y || f || p) log(`Repetidas juntadas: ${y} versões, ${f} favoritos e ${p} contagens passaram para o código que ficou`);
 }
 const isExtra = f => path.resolve(f).toLowerCase().startsWith(path.resolve(EXTRA_DIR).toLowerCase() + path.sep);
 /* Catálogo próprio: músicas que não existem no catálogo e foram tocadas pelo YouTube ganham um código
@@ -202,25 +224,25 @@ function loadCatalog(force, pre) {
     .sort((a, b) => (b.extra - a.extra) || a.mtime - b.mtime); // o complementar entra primeiro: os seus arquivos sempre prevalecem
   const sig = files.map(x => x.f + '|' + x.mtime + '|' + x.size).join('\n');
   if (!force && sig === catSig) return false;
-  const merged = new Map(), info = [];
+  // nome já padronizado no catálogo do programa: o arquivo da pessoa só troca se for outro nome mesmo, não outra grafia
+  const merged = new Map(), info = [], PAD = { artist: 1, title: 1 };
   for (const x of files) {
     let m; try { m = parseCatalog(decodeText(fs.readFileSync(x.f))); } catch (e) { log('Erro lendo', x.f, e.message); continue; }
     let novas = 0;
     for (const [code, e] of m) {
       const cur = merged.get(code);
-      if (!cur) { merged.set(code, { ...e }); novas++; continue; }
-      for (const k of ['artist', 'title', 'start', 'file']) if (e[k]) cur[k] = e[k];
+      if (!cur) { merged.set(code, { ...e, pad: x.extra }); novas++; continue; }
+      for (const k of ['artist', 'title', 'start', 'file']) if (e[k] && !(cur.pad && k in PAD && PADRAO.mesmasPalavras(e[k], cur[k]))) cur[k] = e[k];
     }
     info.push({ path: x.f, songs: m.size, added: novas, date: new Date(x.mtime).toISOString(), extra: x.extra, keys0: [...m.keys()] });
   }
   { const ownCodes = new Set(); for (const x of info) if (!x.extra) for (const k of x.keys0) ownCodes.add(k); // complementar: conta só o que falta nos seus arquivos
     for (const x of info) { if (x.extra) x.added = x.keys0.filter(k => !ownCodes.has(k)).length; delete x.keys0; } }
   for (const c of Object.keys(CHX_GONE)) merged.delete(c);
-  // músicas dos canais: tira enfeites (🎤 ♬) e desvira artista/música quando o canal escreve "Música - Artista"
-  { const known = new Set(); for (const [c, v] of merged) if (c.length === 5) known.add(dupArt(v.artist));
-    const clean = t => String(t || '').replace(/[\u2600-\u27BF\u2B00-\u2BFF\u3000-\u303F\uFE0F]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDD00-\uDFFF]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s,.\-–—|]+|[\s,.\-–—|]+$/g, '').trim();
+  for (const [c, k] of Object.entries(JUNTAS)) if (merged.has(k)) merged.delete(c);
+  // músicas dos canais: tira enfeites (🎤 ♬); a grafia e artista/música trocados já vêm arrumados do catálogo compartilhado
+  { const clean = t => String(t || '').replace(/[\u2600-\u27BF\u2B00-\u2BFF\u3000-\u303F\uFE0F]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDD00-\uDFFF]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s,.\-–—|]+|[\s,.\-–—|]+$/g, '').trim();
     for (const [c, v] of merged) { if (c.length !== 6) continue; let a = clean(v.artist), t = clean(v.title);
-      if (a && t && !known.has(dupArt(a)) && known.has(dupArt(t))) [a, t] = [t, a];
       if (a !== v.artist || t !== v.title) { v.artist = a || v.artist; v.title = t || v.title; const x = CHX.songs[c]; if (x) { x.artist = v.artist; x.title = v.title; } } } }
   // músicas dos canais em outro idioma: continuam na busca (no fim da lista), mas ficam fora da aleatória
   CHX_FOREIGN = new Set(); for (const [c, v] of merged) if (c.length === 6 && isForeign(v.artist, v.title)) CHX_FOREIGN.add(c);
@@ -240,7 +262,7 @@ function loadCatalog(force, pre) {
   const gi = r => { const i = G.indexOf(r); return i < 0 ? Math.max(0, G.indexOf('Outros')) : i; };
   const g = artists.map(a => { const r = ritmoOf(a); return Array.isArray(r) ? r.map(gi) : gi(r); }); // um artista pode estar em mais de um ritmo
   const y = {}; for (const c of CAT.keys()) if (ANOS[c]) y[c] = ANOS[c]; // ano de cada música (épocas)
-  catJSON = Buffer.from(JSON.stringify({ v: catV, a: artists, s: rows, G, g, y, x: [...CHX_FOREIGN] }));
+  catJSON = Buffer.from(JSON.stringify({ v: catV, a: artists, s: rows, G, g, y, x: [...CHX_FOREIGN], j: JUNTAS }));
   catGz = zlib.gzipSync(catJSON, { level: 6 });
   if (src) { log(`Catálogo: ${CAT.size} músicas — ${src}`); for (const i of info) log(`  ${i.path}: ${i.songs} músicas (${i.added} novas)`); }
   else if (lastScan || !CFG.videoDirs.length) log('Catálogo de músicas não encontrado — informe nas configurações (tecla E)');
@@ -577,10 +599,10 @@ const badCounts = () => ({ yt: Object.keys(BAD.yt).length, local: Object.keys(BA
 /* Versões do YouTube compartilhadas (catalogo/youtube.json no GitHub): o que um karaokê aprende serve para todos */
 const SHARED_FILE = path.join(EXTRA_DIR, 'youtube.json');
 let SHARED = {};
-function loadShared() { SHARED = readJSON(SHARED_FILE, {}); filesV++; setTimeout(() => { try { if (CAT.size) fillAllDups(); } catch (e) { log('Repetidas:', e.message); } }, 2000); if (typeof broadcastState === 'function') try { broadcastState(); } catch {} return SHARED; }
+function loadShared() { SHARED = readJSON(SHARED_FILE, {}); for (const c of Object.keys(SHARED)) if (JUNTAS[c]) delete SHARED[c]; filesV++; setTimeout(() => { try { if (CAT.size) fillAllDups(); } catch (e) { log('Repetidas:', e.message); } }, 2000); if (typeof broadcastState === 'function') try { broadcastState(); } catch {} return SHARED; }
 /* códigos que já têm versão do YouTube conhecida (aprendida aqui ou compartilhada): tocam mesmo sem chave */
 function ytKnownCodes() { const set = new Set(Object.keys(SHARED)); for (const c of Object.keys(CHX.songs)) if (!CHX_GONE[c] && CAT.has(c)) set.add(c); for (const [c, h] of Object.entries(YTC)) if (h && h.ids && h.ids.length) set.add(c); return [...set].join(','); }
-function sharedFor(code) { const v = SHARED[code] || (CHX.songs[code] && !CHX_GONE[code] ? CHX.songs[code].id : ''); if (!v) return null; const ids = String(v).split(',').filter(id => /^[\w-]{11}$/.test(id) && !BAD.yt[id]); return ids.length ? ids : null; }
+function sharedFor(code) { const v = [SHARED[code] || (CHX.songs[code] && !CHX_GONE[code] ? CHX.songs[code].id : ''), ...(JUNTAS_YT.get(code) || [])].filter(Boolean).join(','); if (!v) return null; const ids = [...new Set(v.split(','))].filter(id => /^[\w-]{11}$/.test(id) && !BAD.yt[id]); return ids.length ? ids : null; }
 /* Colheita: uma busca no YouTube traz até 50 vídeos (pela mesma cota de 15); cada vídeo que for a versão karaokê
    de outra música do mesmo artista no catálogo já fica guardado — uma busca resolve várias músicas */
 const ACC2 = { 'á':'a','à':'a','â':'a','ã':'a','ä':'a','é':'e','è':'e','ê':'e','ë':'e','í':'i','ì':'i','î':'i','ï':'i','ó':'o','ò':'o','ô':'o','õ':'o','ö':'o','ú':'u','ù':'u','û':'u','ü':'u','ç':'c','ñ':'n' };
@@ -728,7 +750,7 @@ function favOp(b) {
   const rec = FAV[k] || (FAV[k] = { name, items: [] }); rec.name = name;
   if (b.op === 'order' && Array.isArray(b.keys)) { // nova ordem da playlist de favoritos
     const pos = new Map(b.keys.map((k, i) => [String(k), i])); rec.items.sort((x, y) => (pos.has(x.key) ? pos.get(x.key) : 1e9) - (pos.has(y.key) ? pos.get(y.key) : 1e9)); saveFav(); return { ok: true, items: rec.items }; }
-  const code = b.code ? normCode(b.code) : '';
+  const code = b.code ? codeNow(b.code) : '';
   const yt = b.yt ? ytIdFrom(b.yt) : '';
   const key = code ? code : yt ? 'yt:' + yt : '';
   if (!key) return { ok: false, msg: 'Música inválida' };
@@ -776,7 +798,7 @@ async function playFavs(b) {
   return { ok: true, n: ok, fail, msg: `${ok} música${ok === 1 ? '' : 's'} dos favoritos na fila${b.shuffle ? ' (aleatório)' : ''}${fail ? ` · ${fail} não deu` : ''}` };
 }
 async function reserveLocal(rawCode, by, cid) {
-  const code = normCode(rawCode);
+  const code = codeNow(rawCode);
   if (!/^\d{5,6}$/.test(code) || code === '00000') return { ok: false, msg: 'Código inválido' };
   const f = FILES.get(code), s = CAT.get(code);
   if ((!f || f.kind === 'rps' || BAD.local[code]) && s && (ytFallbackOn() || (CFG.ytFallback !== false && (sharedFor(code) || (YTC[code] && YTC[code].ids && YTC[code].ids.length))))) {
@@ -1137,7 +1159,8 @@ async function channelScan(opts = {}) {
   Object.assign(CHS, { running: true, phase: 'Descobrindo os canais de karaokê…', units: 0, added: 0, alts: 0, checked: 0, rejected: 0, channels: [], sample: [], msg: '', at: Date.now() }); STOP_YT = false; broadcastState();
   const left = () => budget - CHS.units, stop = () => STOP_YT || left() < 2;
   const makeExtras = !!CFG.githubToken && opts.extras !== false; CHS.extras = 0; let xNew = 0;
-  const catKeys = new Set(); if (makeExtras) { for (const s0 of CAT.values()) catKeys.add(dupArt(s0.artist) + '|' + nrm(s0.title)); }
+  const catKeys = new Set(), xKey = s0 => PADRAO.chaveDup(s0.artist) + '|' + PADRAO.chave(s0.title); let PI = null;
+  if (makeExtras) { PI = PADRAO.indice([...CAT.values()]); for (const s0 of CAT.values()) catKeys.add(xKey(s0)); }
   const xIds = new Set([...Object.values(CHX.songs).map(v => v.id), ...CHX.fora]);
   if (makeExtras) await chxPull().catch(e => log('Canais: não baixei a lista dos canais', e.message));
   try {
@@ -1189,7 +1212,7 @@ async function channelScan(opts = {}) {
                   const h = YTC[code]; if (!h || !h.ids) { const sh = sharedFor(code); if (sh) { YTC[code] = { ids: [...sh.map(id => ({ id, title: '' })), ent].slice(0, 5), at: Date.now() }; c.alts = (c.alts || 0) + 1; CHS.alts = (CHS.alts || 0) + 1; } continue; }
                   const same = h.ids.find(y => y.id === ent.id); if (same) { if (!same.cid) { same.cid = c.id; same.channel = same.channel || ent.channel; } continue; }
                   if (h.ids.length < 5) { h.ids.push(ent); c.alts = (c.alts || 0) + 1; CHS.alts = (CHS.alts || 0) + 1; } }
-                if (x.extra) { const k = dupArt(x.extra.artist) + '|' + nrm(x.extra.title); if (catKeys.has(k) || xIds.has(x.it.id)) continue;
+                if (x.extra) { x.extra = PI.ajusta({ code: '100001', ...PADRAO.padrao(x.extra.artist, x.extra.title) }); const k = xKey(x.extra); if (catKeys.has(k) || xIds.has(x.it.id)) continue;
                   const code = String(CHX.next++); CHX.songs[code] = { artist: x.extra.artist, title: x.extra.title, id: x.it.id, isNew: 1 }; catKeys.add(k); xIds.add(x.it.id); c.extras++; CHS.extras++; xNew++;
                   if (CHS.sample.length < 400 && Math.random() < 0.3) CHS.sample.push({ code, id: x.it.id, title: x.it.title.slice(0, 140), channel: c.title, artist: x.extra.artist, song: x.extra.title, extra: 1 }); continue; }
                 if (n) { c.added += n; CHS.added += n; if (CHS.sample.length < 400) CHS.sample.push({ code: x.codes[0], id: x.it.id, title: x.it.title.slice(0, 140), channel: c.title }); } }
@@ -1258,6 +1281,7 @@ function preIds() { // vídeo → códigos que usam ele
   for (const [c, h] of Object.entries(YTC)) for (const x of (h && h.ids) || []) add(x.id, c);
   for (const [c, v] of Object.entries(SHARED)) for (const id of String(v).split(',')) add(id, c);
   for (const [c, v] of Object.entries(CHX.songs)) if (!CHX_GONE[c]) add(v.id, c);
+  for (const [c, l] of JUNTAS_YT) for (const id of l) add(id, c);
   return m;
 }
 function preApply(dead, byId) { // tira de uma vez os vídeos descartados; a música só sai do catálogo se for dos canais e não tiver outra versão
@@ -1458,6 +1482,11 @@ async function syncExtraCatalog() {
       log(`Catálogo complementar atualizado: ${name} (${buf.length} bytes)`);
     } catch (e) { log('Catálogo complementar:', name, e.message); }
   }
+  try { // repetidas juntadas: antes das versões e das músicas dos canais, que dependem dela
+    const buf = await getBuf(`https://raw.githubusercontent.com/${CFG.updateRepo}/main/catalogo/juntas.json`); JSON.parse(buf.toString('utf8'));
+    const dst = path.join(EXTRA_DIR, 'juntas.json'); let old = null; try { old = fs.readFileSync(dst); } catch {}
+    if (!old || !old.equals(buf)) { fs.mkdirSync(EXTRA_DIR, { recursive: true }); fs.writeFileSync(dst, buf); loadJuntas(); juntasLocais(); loadShared(); changed = true; log(`Repetidas juntadas: ${Object.keys(JUNTAS).length}`); }
+  } catch (e) { if (!/404/.test(e.message)) log('Repetidas juntadas:', e.message); }
   try {
     const buf = await getBuf(`https://raw.githubusercontent.com/${CFG.updateRepo}/main/catalogo/youtube.json`);
     const j = JSON.parse(buf.toString('utf8'));
@@ -1626,8 +1655,12 @@ async function shareYoutube() {
     for (const [code, h] of Object.entries(YTC)) {
       if (!h || !h.ids || !h.ids.length) continue;
       const v = rankIds(h.ids.filter(x => !BAD.yt[x.id])).slice(0, 3).map(x => x.id).join(',');
-      if (v && merged[code] !== v) { if (!merged[code]) added++; merged[code] = v; }
+      if (JUNTAS[code] || !v) continue;
+      // as daqui vêm primeiro; as que só o GitHub tem continuam na lista (até 5)
+      const l = v.split(','), u = [...l, ...String(merged[code] || '').split(',').filter(id => id && !l.includes(id))].slice(0, 5).join(',');
+      if (merged[code] !== u) { if (!merged[code]) added++; merged[code] = u; }
     }
+    for (const code of Object.keys(merged)) if (JUNTAS[code]) delete merged[code];
     for (const code of Object.keys(merged)) { const ids = String(merged[code]).split(',').filter(id => !BAD.yt[id]); if (ids.length) merged[code] = ids.join(','); else delete merged[code]; }
     const sorted = {}; for (const k of Object.keys(merged).sort()) sorted[k] = merged[k];
     const text = JSON.stringify(sorted).replace(/","/g, '",\n"');
@@ -1819,7 +1852,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, { ok: true, profile: { kind: 'karaoke-perfil', v: 2, label, name: (r && r.name) || name, tom: (r && r.tom) || 0, favs: favList(name, label), foto, at: Date.now() } });
       }
       if (p === '/api/preview') { // prévia no celular: vídeo da pasta ou versão do YouTube
-        const code = normCode(u.searchParams.get('code')), f = FILES.get(code);
+        const code = codeNow(u.searchParams.get('code')), f = FILES.get(code);
         if (f && f.kind === 'video' && !BAD.local[code]) return json(res, { ok: true, type: 'local', url: '/video/' + code });
         if (!CAT.get(code)) return json(res, { ok: false, msg: 'Código não encontrado' });
         if (!ytFallbackOn() && !sharedFor(code) && !(YTC[code] && YTC[code].ids && YTC[code].ids.length)) return json(res, { ok: false, msg: 'Sem prévia: não tem vídeo na pasta nem versão do YouTube' });
@@ -2266,7 +2299,7 @@ function openBrowser() {
 }
 guessVideoDir();
 if (CFG.extraCatalog !== false) seedBundled();
-loadRitmos(); loadAnos();
+loadRitmos(); loadAnos(); loadJuntas(); juntasLocais();
 loadShared();
 loadCatalog(true);
 saveCfg();

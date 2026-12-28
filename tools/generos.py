@@ -6,6 +6,10 @@ ini, lista, out = sys.argv[1], sys.argv[2], sys.argv[3]
 def key(s):
     s = unicodedata.normalize('NFD', s.lower()); s = ''.join(c for c in s if unicodedata.category(c) != 'Mn')
     return re.sub(r'[^a-z0-9]+', ' ', s).strip()
+def solta(k):  # "Beatles, The" = "The Beatles" = "Beatles"; "Kool & The Gang" = "Kool E The Gang"
+    k = re.sub(r'\b([a-z0-9]) (?=[a-z0-9]\b)', r'\1', k)
+    k = re.sub(r' the$', '', re.sub(r'^(the|os|as|o|a) (?=.)', '', k))
+    return re.sub(r'(?<=.) (e|and|y)(?= )', '', k).replace(' ', '')
 ORDER = []
 manual = {}
 for line in open(lista, encoding='utf-8'):
@@ -16,6 +20,9 @@ for line in open(lista, encoding='utf-8'):
         k = key(n)
         if k: manual.setdefault(k, [])
         if k and g not in manual[k]: manual[k].append(g)  # o mesmo artista pode estar em mais de um ritmo
+SOLTAS = {}
+for k, v in manual.items(): SOLTAS.setdefault(solta(k), v)
+def lista_de(k): return manual.get(k) or SOLTAS.get(solta(k)) or []
 EN = set('the you me my love i it is your of in on to and be all what don t can s baby girl heart night time way never one like we no so do let just are this that when go for with oh yeah know want need'.split())
 ES = set('el la de que mi te tu amor no y en por un una yo me corazon como mas lo se es'.split())
 IT = set('il che di non per sei ti mi una sono vita cuore amore della nel io gli sempre ancora tutto questa questo ciao bella notte'.split())
@@ -28,7 +35,7 @@ for c, a, t in re.findall(r'^\[(\d+)\]\nArtista=(.*)\nMusica=(.*)$', txt, re.M):
     d = info[key(a)]; d['n'] += 1; d['hi'] += int(c) >= 50000
     w = set(key(t).split()); d['en'] += len(w & EN); d['es'] += len(w & ES); d['pt'] += len(w & PT); d['it'] += len(w & IT); d['fr'] += len(w & FR); d['ja'] += len(w & JA)
 def guess(k, d):
-    if k in manual: return manual[k][0]
+    if lista_de(k): return lista_de(k)[0]
     if 'infantil' in k or 'crianca' in k or k.startswith('children s'): return 'Infantil'
     if 'gospel' in k or 'padre ' in k or k.startswith('pr ') or 'louvor' in k: return 'Gospel'
     for sep in [' part ', ' feat ', ' ft ', ' com ', ' x ']:
@@ -51,10 +58,10 @@ for a in re.findall(r'^Artista=(.*)$', txt, re.M): names.setdefault(key(a), a)
 INFANTIL = re.compile(r'^infantil|^children s|^disney|disney (frozen|moana|rei leao|aladdin|enrolados|tarzan|a bela|cinderela)|balao magico|^turma do balao|^a turma do balao|^castelo ra tim bum|^a turma da monica|^cocorico|^frozen$|^a pequena sereia|^mundo bita|^galinha pintadinha|^palavra cantada|^patati|^a molecada|^ping fong|^parabens a voce|criancas$|criancas |^mara maravilha|^trem da alegria|^chiquititas|^xuxa|^angelica$|^eliana$|^eliana e |high school musical|^bob esponja|^peppa|^barney|^teletubbies|^sitio do picapau|^carrossel|^patrulha canina|^bita$')
 res = {}
 for k, d in info.items():
-    g = list(manual.get(k, []))
+    g = list(lista_de(k))
     if not g and ' - ' in names.get(k, ''):  # dueto "A - B": junta os ritmos dos dois
         for part in names[k].split(' - '):
-            for x in manual.get(key(part), []):
+            for x in lista_de(key(part)):
                 if x not in g: g.append(x)
     if not g: g = [guess(k, d)]
     if INFANTIL.search(k) and not k.startswith('mr children') and 'Infantil' not in g:

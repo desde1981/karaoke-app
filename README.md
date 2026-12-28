@@ -444,6 +444,8 @@ Ao votar, já pula para a próxima. Essas músicas não dão nota de plateia nem
 
 **⚡ Conferência rápida** (botão ao lado do Conferir versões): mostra só três trechos de 7 segundos (começo, meio e fim) e passa sozinha para a próxima. Descarte com `↓` se tiver voz, se não tiver letra, se a letra não mudar de cor ou se a música estiver cortada. Sem voto, a versão não é marcada; depois de 5 seguidas sem voto, ela espera por você. Um aviso amarelo aparece quando a duração (menos de 1:40 ou mais de 10 minutos) ou o título dá pista de problema.
 
+**🔗 Repetidas e nomes padronizados:** as músicas de 6 dígitos com o mesmo artista e título são juntadas numa só (`catalogo/juntas.json`); o código antigo continua funcionando. As músicas novas já entram com o nome no padrão. Para repetir a limpeza geral: `node tools/limpar-catalogo.js --gravar`.
+
 ### Chave do YouTube (opcional, avançado)
 
 Com a lista compartilhada, a chave quase não é mais necessária. Ela fica na aba **YouTube**, que só aparece com **Opções avançadas** ligadas, e serve para:
