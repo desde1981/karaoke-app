@@ -81,7 +81,7 @@ Com a **posição em pé**, o vídeo fica em cima e, embaixo, aparecem quem est�
 ### Usar num servidor da casa (Linux ligado 24 h)
 - O som e o vídeo saem **no aparelho onde a tela do karaokê está aberta** (`http://IP-do-servidor:8080/`), não no servidor.
 - As configurações (**F2**) abrem de qualquer computador da rede de casa. Se o karaokê tiver senha, ela é pedida na primeira vez.
-- **Pasta da rede**: em F2 → Músicas → **+ Pasta da rede**, digite o endereço do compartilhamento (ex.: `\\192.168.0.10\Karaoke`), usuário e senha do computador que compartilha. Funciona no Windows, Linux (rodando como root) e Mac; ela é reconectada sozinha quando o karaokê liga.
+- **Pasta da rede**: em F2 → Opções avançadas → Músicas → **+ Pasta da rede**, digite o endereço do compartilhamento (ex.: `\\192.168.0.10\Karaoke`), usuário e senha do computador que compartilha. Funciona no Windows, Linux (rodando como root) e Mac; ela é reconectada sozinha quando o karaokê liga.
 - **Atualização no Linux**: a partir da 1.21.8 é automática, como no Windows (com o karaokê instalado como serviço, ele baixa, troca o programa e o serviço abre a versão nova sozinho).
 - **Senha**: com senha, a tela da TV aberta em outro aparelho pede a senha na entrada (uma vez só); quem não sabe a senha vai para o controle do celular ("Sou convidado").
 - Tela aberta em mais de um lugar: em **F2 → Tocar o som nesta tela**, desmarque nas telas que só devem mostrar a imagem.
@@ -362,7 +362,7 @@ O teclado do Mac não tem algumas teclas do PC, e as teclas F precisam do **fn**
 
 ### Senha dos comandos
 
-Em **Configurações → Senha dos comandos no celular**, você pode criar uma senha, por exemplo `1234`.
+Em **Configurações → Opções avançadas → Geral → Senha**, você pode criar uma senha, por exemplo `1234`.
 
 - **Com senha:** qualquer pessoa **reserva** músicas, mas só quem digitar a senha no celular consegue **pausar, pular, mudar volume e tom, reorganizar a fila e desligar**.
 - Quem tem a senha também consegue **organizar a fila** (▲▼, mandar para o topo, remover) e **desligar o karaokê** (⏻). Para desligar, a senha é pedida de novo.
@@ -412,7 +412,7 @@ O programa recebe pelo GitHub uma lista de **versões karaokê do YouTube já en
 
 - As músicas encontradas nos canais que **não estavam no catálogo** entram com código de **6 dígitos** (100001 em diante). Elas aparecem na busca e tocam como qualquer outra.
 - Vídeo com o **código do catálogo no título** (por exemplo "Cafajeste 15449 Thaeme & Thiago") vira mais uma versão da música 15449, e não um código novo.
-- A **🎲 Aleatória** sorteia só músicas em português, inglês, espanhol, italiano e francês. As de outro idioma (japonês, coreano, chinês, hindi…) continuam na busca, no fim da lista. Para sorteá-las também, marque **F2 → Músicas → Aleatória com outros idiomas**.
+- A **🎲 Aleatória** sorteia só músicas em português, inglês, espanhol, italiano e francês. As de outro idioma (japonês, coreano, chinês, hindi…) continuam na busca, no fim da lista. Para sorteá-las também, marque **F2 → Opções avançadas → Geral → Aleatória com outros idiomas**.
 
 ### 🏆 Ranking dos canais
 

@@ -219,7 +219,7 @@ mark{background:rgba(255,61,139,.35);color:inherit;border-radius:3px}
 <li><b>Música que não existe no catálogo:</b> se você tocar pelo YouTube uma música que não está no catálogo (uma banda pequena, um lançamento), ela ganha um código próprio a partir do <b>99001</b> e passa a aparecer na busca como qualquer outra. Os códigos ficam no arquivo <code>catalogo-proprio.ini</code>, na pasta do karaokê.</li>
 <li><b>Acabaram as buscas do dia?</b> As músicas continuam aparecendo na busca com <b>🔎 YouTube</b>. Ao tocar, ele abre o YouTube já com a busca pronta: escolha um vídeo de karaokê, toque em <b>Compartilhar → Copiar link</b>, volte e cole. O link fica guardado para aquela música, para todo mundo.</li>
 <li><b>🔭 Varrer canais de karaokê</b> (Configurações → YouTube, no celular ou na TV): em vez de buscar música por música, lê a lista inteira dos canais de karaokê do YouTube e completa as músicas que ainda não têm versão. Cada 50 vídeos lidos custam 1 ponto da cota, contra 100 pontos de cada busca, e a varredura vai de canal em canal, procurando outros sozinha, até acabar a cota do dia ou não achar mais canais novos. Também guarda até 5 versões de cada música, de canais diferentes. Antes de guardar, confere se o vídeo toca fora do YouTube e no Brasil. Não mexe no que já existe. O aprendizado da madrugada também faz a varredura primeiro e, com a cota que sobrar, as buscas por artista. Basta rodar no computador que compartilha a lista (com o token do GitHub) para todos receberem.</li>
-<li><b>Aleatória com outros idiomas</b> (F2 → Músicas, desligado de fábrica): a Aleatória sorteia só músicas em português, inglês, espanhol, italiano e francês. As de outro idioma (japonês, coreano, chinês, hindi…) continuam na busca, no fim da lista. Marque a opção para elas também entrarem no sorteio.</li>
+<li><b>Aleatória com outros idiomas</b> (F2 → Opções avançadas → Geral, desligado de fábrica): a Aleatória sorteia só músicas em português, inglês, espanhol, italiano e francês. As de outro idioma (japonês, coreano, chinês, hindi…) continuam na busca, no fim da lista. Marque a opção para elas também entrarem no sorteio.</li>
 <li><b>Códigos de 6 dígitos (100001 em diante):</b> são músicas karaokê achadas nos canais do YouTube que não estavam no catálogo. Os códigos antigos continuam iguais (o 0 da frente continua opcional). Vídeo com o código do catálogo no título (por exemplo "Cafajeste 15449 Thaeme & Thiago") vira mais uma versão da música 15449, e não um código novo. Se depois a mesma música entrar no catálogo oficial, o link do YouTube passa sozinho para o código oficial e o de 6 dígitos sai. Se uma dessas tocar ruim, aperte <b>Trocar versão</b>: se não houver outra versão parecida, ela sai do catálogo e o karaokê pula para a próxima.</li>
 <li><b>App Android e o karaokê da casa:</b> ao abrir, se achar o karaokê de outro aparelho na rede, o app pergunta se quer usar como <b>tela</b> dele, <b>sozinho</b> ou <b>📱 como controle (celular)</b>. No navegador do Android, quem tem o app vê <b>📱 Abrir no app</b> ao ler o QR Code.</li>
 <li><b>🎧 Conferir versões</b> (só na TV ou no PC: F2 → YouTube → 🎧 Conferir versões): é só para avaliar, não para cantar. Toca uma versão do YouTube sorteada (de preferência dos canais) e mostra na tela: <b>→ Gostei</b> (essa versão vem primeiro), <b>← Não gostei</b> (as outras versões vêm antes), <b>↓ Não serve</b> (a versão é apagada; as de 6 dígitos sem outra versão saem do catálogo) <b>OK/Enter ⭐ Favoritar</b> (guarda nos favoritos da TV sem pular) e <b>↑ Parar</b>. As músicas tocam em 1x; o botão <b>Velocidade</b> (tecla 2) passa para 2x e volta, para pular rápido as introduções longas. Ao votar, já pula para a próxima. Também dá para clicar nos botões com o mouse. As notas contam para o ranking do canal, e essas músicas não dão nota de plateia.</li>
@@ -349,12 +349,12 @@ mark{background:rgba(255,61,139,.35);color:inherit;border-radius:3px}
 <section id="config-geral" data-g="Configurações (F2)" data-t="Geral">
 <h2>Configurações — Geral</h2>
 <p>Abra com <kbd>F2</kbd>. As mudanças só valem depois de clicar em <b>Salvar</b>, no rodapé. <kbd>Esc</kbd> fecha sem salvar.</p>
-<p><b>Opções avançadas:</b> para deixar a tela simples, algumas opções ficam escondidas — a aba <b>YouTube</b>, a troca de teclas, a fila justa, a nota de música pulada, a Aleatória com outros idiomas, o catálogo, o teste de rede, o atraso do som, o nome na tela, o volume inicial e o acesso remoto. Marque <b>Opções avançadas</b> no rodapé para vê-las (a TV lembra a escolha).</p>
+<p><b>Opções avançadas:</b> para deixar a tela simples, algumas opções ficam escondidas — as abas <b>Músicas</b> e <b>YouTube</b>, a senha, a troca de teclas, a fila justa, a nota de música pulada, a Aleatória com outros idiomas, o teste de rede, o atraso do som, o nome na tela, o volume inicial e o acesso remoto. Marque <b>Opções avançadas</b> no rodapé para vê-las (a TV lembra a escolha).</p>
 <table>
 <tr><th>Opção</th><th>O que faz</th></tr>
 <tr><td>Nome na tela</td><td>O título que aparece no topo (padrão “Karaokê”).</td></tr>
 <tr><td>Nome para os favoritos desta TV</td><td>Nome da lista de favoritos da TV. Use o mesmo no celular para compartilhar a lista.</td></tr>
-<tr><td>Senha</td><td>Protege os comandos pelo celular (pular, parar, volume, fila, desligar) e as configurações abertas por outro computador. Reservar nunca pede senha. Vazio = sem senha.</td></tr>
+<tr><td>Senha</td><td>Protege os comandos pelo celular (pular, parar, volume, fila, desligar) e as configurações abertas por outro computador. Reservar nunca pede senha. Vazio = sem senha. Fica nas <b>Opções avançadas</b> e aparece escondida; clique no olho para ver.</td></tr>
 <tr><td>Intervalo entre músicas</td><td>Segundos mostrando quem canta a seguir. 0 = emenda direto.</td></tr>
 <tr><td>Volume inicial</td><td>Volume com que o karaokê começa.</td></tr>
 <tr><td>Perguntar quem vai cantar</td><td>Ao reservar pela TV, pergunta o nome do cantor (veja <a href="#cantores">Cantores</a>).</td></tr>
@@ -367,6 +367,7 @@ mark{background:rgba(255,61,139,.35);color:inherit;border-radius:3px}
 
 <section id="config-musicas" data-g="Configurações (F2)" data-t="Músicas e pastas">
 <h2>Configurações — Músicas</h2>
+<p class="lead">Esta aba só aparece com <b>Opções avançadas</b> ligadas (embaixo das Configurações).</p>
 <h3>Pastas dos vídeos</h3>
 <p>Os vídeos (MP4 e outros) precisam ter o <b>código da música no nome do arquivo</b> — por exemplo <code>01234 - Artista - Música.mp4</code>. Pode ter várias pastas; as subpastas também são lidas.</p>
 <ul>
@@ -383,7 +384,7 @@ mark{background:rgba(255,61,139,.35);color:inherit;border-radius:3px}
 <li>Use um usuário do Windows com senha. Para criar um só para isso, no cmd <b>como administrador</b>: <code>net user karaoke UmaSenha /add</code></li>
 <li>Confira se a rede do Windows está como <b>Privada</b> (Configurações → Rede e Internet).</li>
 </ol>
-<p><b>No karaokê:</b> <span class="path">F2 → Músicas → + Pasta da rede</span>, preencha <code>\\192.168.1.34\Karaoke</code>, usuário e senha → <b>Conectar</b> → <b>Salvar</b>. A pasta é reconectada sozinha toda vez que o karaokê liga.</p>
+<p><b>No karaokê:</b> <span class="path">F2 → Opções avançadas → Músicas → + Pasta da rede</span>, preencha <code>\\192.168.1.34\Karaoke</code>, usuário e senha → <b>Conectar</b> → <b>Salvar</b>. A pasta é reconectada sozinha toda vez que o karaokê liga.</p>
 <div class="warn"><b>Se der erro:</b>
 <ul>
 <li><b>“recusou o usuário ou a senha”:</b> tente o usuário como <code>NOMEDOPC\karaoke</code>. Se a pasta estiver dentro de <code>C:\Users\…</code>, dê permissão de leitura ao usuário na aba <b>Segurança</b> da pasta.</li>
@@ -506,7 +507,7 @@ echo '{ "openBrowser": false }' | sudo tee karaoke-config.json</pre>
 </ul>
 <h3>A música não tem vídeo</h3>
 <ul>
-<li>Confira se a pasta está em <span class="path">F2 → Músicas</span> e clique em <b>Ler as pastas de novo</b>.</li>
+<li>Confira se a pasta está em <span class="path">F2 → Opções avançadas → Músicas</span> e clique em <b>Ler as pastas de novo</b>.</li>
 <li>O nome do arquivo precisa começar com o código da música.</li>
 <li>Vídeos em formato protegido de outros programas de karaokê não tocam; ligue a opção do YouTube para tocar a versão de lá.</li>
 </ul>
