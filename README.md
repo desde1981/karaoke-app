@@ -286,7 +286,7 @@ O **número no nome do arquivo** é o código da música:
 | `F12` | Fechar o karaokê (pede confirmação) |
 | `Esc` | Para a música / fecha janelas |
 
-> **Todas as teclas podem ser trocadas** em Configurações → *Teclas desta TV*. Só as letras não podem ser usadas, porque ficam para a busca.
+> **Todas as teclas podem ser trocadas** em Configurações → *Teclas*, com as **Opções avançadas** ligadas. Só as letras não podem ser usadas, porque ficam para a busca.
 
 ### Teclas no Mac
 
@@ -511,7 +511,7 @@ Para desfazer os descartes, use **Configurações → Desfazer "não gostei"**.
 | Aleatória com outros idiomas | Desligada: a Aleatória sorteia só português, inglês, espanhol, italiano e francês |
 | Token do GitHub | Só no computador do dono: compartilha com todos as versões do YouTube aprendidas ali |
 | Atualizar automaticamente | Veja a [seção 10](#10-atualização-automática) |
-| Teclas desta TV | Clique na tecla e aperte a nova |
+| Teclas | Mostra todas as teclas. Com **Opções avançadas** ligadas, clique na tecla e aperte a nova |
 
 ---
 
@@ -568,7 +568,7 @@ Ficam na mesma pasta do `.exe`. Se você copiar a pasta inteira para outro compu
 
 **O vídeo trava no Fire Stick ou na TV box**
 - Use a TV **só como tela do computador da casa** (o app pergunta quando acha o computador) e deixe os **efeitos leves** ligados.
-- Rode **Tela e som → 📶 Testar a rede desta TV**. Rede fraca: computador no cabo, Wi-Fi de 5 GHz, Fire Stick fora de trás da TV.
+- Rode **Tela e som → 📶 Testar a rede desta TV** (com as Opções avançadas ligadas). Rede fraca: computador no cabo, Wi-Fi de 5 GHz, Fire Stick fora de trás da TV.
 
 **"Esse vídeo não pode tocar fora do YouTube"**
 - O dono bloqueou. O karaokê procura outra versão sozinho e continua a mesma música.

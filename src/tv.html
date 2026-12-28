@@ -244,7 +244,7 @@ body.playing #toast{top:calc(var(--u)*26)}
   <div class="panel glass setupPanel">
     <h2>Configurações <button class="xHelp" data-help="" aria-label="Ajuda" title="Ajuda (F1)">?</button><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
     <div class="cfTabs" id="cfTabs">
-      <button data-tab="geral" class="on">⚙️ Geral</button><button data-tab="musicas">🎵 Músicas</button><button data-tab="tela">📺 Tela e som</button><button data-tab="youtube" class="adv">▶️ YouTube</button><button data-tab="teclas" class="adv">⌨️ Teclas</button><button data-tab="sistema" class="adv">🔄 Sistema</button>
+      <button data-tab="geral" class="on">⚙️ Geral</button><button data-tab="musicas">🎵 Músicas</button><button data-tab="tela">📺 Tela e som</button><button data-tab="youtube" class="adv">▶️ YouTube</button><button data-tab="teclas">⌨️ Teclas</button><button data-tab="sistema">🔄 Sistema</button>
     </div>
     <div class="cfBody">
       <section class="form cfSec on" data-sec="geral">
@@ -257,9 +257,9 @@ body.playing #toast{top:calc(var(--u)*26)}
           <label>Nome da festa<input type="text" id="cfParty" maxlength="40" placeholder="Ex.: Aniversário da Ana"></label>
           <label class="chk"><input type="checkbox" id="cfAsk"> Perguntar quem vai cantar ao reservar pela TV</label>
           <button class="btn sec" id="cfSingers" type="button" style="justify-self:start">👥 Cantores…</button>
-          <label class="chk"><input type="checkbox" id="cfFair"> Fila justa: intercalar os cantores</label>
-          <label class="chk"><input type="checkbox" id="cfSkipSc"> Música pulada também vale nota e conta na festa</label>
-          <label class="chk"><input type="checkbox" id="cfLang"> Aleatória com outros idiomas <small id="cfLangN"></small></label>
+          <label class="chk adv"><input type="checkbox" id="cfFair"> Fila justa: intercalar os cantores</label>
+          <label class="chk adv"><input type="checkbox" id="cfSkipSc"> Música pulada também vale nota e conta na festa</label>
+          <label class="chk adv"><input type="checkbox" id="cfLang"> Aleatória com outros idiomas <small id="cfLangN"></small></label>
           <label class="chk"><input type="checkbox" id="cfResetTom"> Voltar o tom ao normal a cada música</label>
           <label class="chk"><input type="checkbox" id="cfClap"> Aplausos da plateia no fim de cada música</label>
         </div>
@@ -288,9 +288,9 @@ body.playing #toast{top:calc(var(--u)*26)}
         <label>Posição da tela<select id="cfOrient"><option value="h">Deitada (horizontal) — TV e monitor</option><option value="v">Em pé (vertical) — multimídia do carro, tablet em pé</option><option value="auto">Automática — segue a posição do aparelho</option></select></label>
         <label>Formato da tela<select id="cfScreen"><option value="auto">Tela inteira (como está)</option><option value="16:9">16:9 — TV / monitor HD, Full HD, 4K</option><option value="4:3">4:3 — TV / monitor antigo</option><option value="21:9">21:9 — ultra-wide</option></select></label>
         <label>Efeitos visuais<select id="cfLite"><option value="auto">Automático (leve em TV box e Fire Stick)</option><option value="on">Leves — para aparelho fraco, sem travar</option><option value="off">Completos — computador e celular bons</option></select></label>
-        <div class="cfNet"><button type="button" class="btn" id="cfNetBtn">📶 Testar a rede desta TV</button><span id="cfNetRes">Mede a velocidade até o computador das músicas e diz se a música vai travar.</span></div>
+        <div class="cfNet adv"><button type="button" class="btn" id="cfNetBtn">📶 Testar a rede desta TV</button><span id="cfNetRes">Mede a velocidade até o computador das músicas e diz se a música vai travar.</span></div>
         <label>Ajuste do vídeo na tela (vale para todas as telas e também para o YouTube)<select id="cfFit"><option value="contain">Proporção original (faixas pretas nos lados)</option><option value="stretchOld">Esticar os antigos para preencher a tela</option><option value="zoomOld">Ampliar os antigos (corta um pouco em cima e embaixo, sem distorcer)</option><option value="fill">Esticar todos os vídeos para preencher</option><option value="zoom">Ampliar todos os vídeos para preencher (sem distorcer, corta as bordas)</option></select></label>
-        <p class="cfNote">“16:9” simula aqui no ultra-wide como fica na TV. Vale para os vídeos da pasta; os do YouTube sempre mantêm a proporção.</p>
+        <p class="cfNote">“16:9” simula aqui no ultra-wide como fica na TV. O ajuste do vídeo vale para os vídeos da pasta e para os do YouTube.</p>
         <label class="adv">Atraso do som (ms) <small>— para alinhar som e imagem quando a tela é espelhada</small><input type="number" id="cfDelay" min="0" max="2000" step="50"></label>
         <div class="remoteBox adv" style="grid-column:1/-1;display:none;gap:calc(var(--u)*1);align-items:end;grid-template-columns:1fr auto">
         <label>Computador da casa (vazio = procurar sozinho na rede). Ex.: 192.168.0.10<input type="text" id="cfRemote" spellcheck="false" placeholder="procurar sozinho"></label>
@@ -314,9 +314,10 @@ body.playing #toast{top:calc(var(--u)*26)}
       </div>
       </section>
       <section class="form cfSec" data-sec="teclas">
-        <p class="cfNote">Clique numa ação e aperte a tecla nova. As teclas valem só para esta TV.</p>
+        <p class="cfNote noAdv">Estas são as teclas do karaokê. Para trocar alguma, marque <b>Opções avançadas</b> aqui embaixo.</p>
+        <p class="cfNote adv">Clique numa ação e aperte a tecla nova. As teclas valem só para esta TV.</p>
         <div id="keyList" style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:0 calc(var(--u)*3)"></div>
-        <div class="row" style="grid-column:1/-1"><button class="btn sec" id="btnResetKeys">Restaurar teclas padrão</button></div>
+        <div class="row adv" style="grid-column:1/-1"><button class="btn sec" id="btnResetKeys">Restaurar teclas padrão</button></div>
       </section>
       <section class="form cfSec" data-sec="sistema">
         <div class="updBox"><label class="chk" style="font-size:calc(var(--u)*1.6)"><input type="checkbox" id="cfAutoUpd"> Atualizar o programa automaticamente</label>
@@ -1288,7 +1289,8 @@ function openSearch(first){
 
 /* configurações */
 function renderKeys(){
-  $('#keyList').innerHTML = ACTIONS.map(([id, lbl]) => `<div class="keyrow"><span>${lbl}</span><button data-k="${id}" class="${capture === id ? 'cap' : ''}">${capture === id ? 'aperte a tecla…' : keyLabel(KEYS[id])}</button></div>`).join('');
+  const lock = $('#cfAdv').checked ? '' : ' disabled';
+  $('#keyList').innerHTML = ACTIONS.map(([id, lbl]) => `<div class="keyrow"><span>${lbl}</span><button data-k="${id}"${lock} class="${capture === id ? 'cap' : ''}">${capture === id ? 'aperte a tecla…' : keyLabel(KEYS[id])}</button></div>`).join('');
   renderHints();
 }
 $('#keyList').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) { capture = b.dataset.k; renderKeys(); b.blur(); } });
@@ -1441,7 +1443,7 @@ $('#btnBadReset').onclick = async () => { const r = await api('/api/naogostei-re
 const $$ = q => [...document.querySelectorAll(q)];
 $('#cfSomOnde').addEventListener('change', e => { $('#cfSom').checked = somPadrao(e.target.value); });
 $('#cfTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; cfTab(b.dataset.tab); });
-function applyAdv(){ const on = $('#cfAdv').checked; $('.setupPanel').classList.toggle('showAdv', on); try { renderHints(); } catch {} if (!on) $('#hints')?.classList.remove('full'); try { localStorage.setItem('karaoke.adv', on ? '1' : '0'); } catch {}
+function applyAdv(){ const on = $('#cfAdv').checked; $('.setupPanel').classList.toggle('showAdv', on); try { capture = null; renderKeys(); } catch {} if (!on) $('#hints')?.classList.remove('full'); try { localStorage.setItem('karaoke.adv', on ? '1' : '0'); } catch {}
   if (!on && $('#cfTabs .on')?.classList.contains('adv')) cfTab('geral'); }
 try { $('#cfAdv').checked = localStorage.getItem('karaoke.adv') === '1'; } catch {}
 $('#cfAdv').addEventListener('change', applyAdv); applyAdv();

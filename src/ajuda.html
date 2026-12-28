@@ -343,13 +343,13 @@ mark{background:rgba(255,61,139,.35);color:inherit;border-radius:3px}
 <tr><td><kbd>+</kbd> <kbd>−</kbd></td><td>Também mudam o tom</td></tr>
 </table>
 <p>Combinações com <kbd>Alt</kbd> (como <kbd>Alt</kbd>+<kbd>F4</kbd> para fechar a janela) continuam funcionando normalmente.</p>
-<p>Para trocar qualquer tecla: <span class="path">F2 → Teclas</span>, clique na ação e aperte a tecla nova. As letras não podem ser usadas (ficam livres para a busca), nem os números.</p>
+<p>Para trocar qualquer tecla: <span class="path">F2 → Teclas</span>, marque <b>Opções avançadas</b> no rodapé, clique na ação e aperte a tecla nova. As letras não podem ser usadas (ficam livres para a busca), nem os números.</p>
 </section>
 
 <section id="config-geral" data-g="Configurações (F2)" data-t="Geral">
 <h2>Configurações — Geral</h2>
 <p>Abra com <kbd>F2</kbd>. As mudanças só valem depois de clicar em <b>Salvar</b>, no rodapé. <kbd>Esc</kbd> fecha sem salvar.</p>
-<p><b>Opções avançadas:</b> para deixar a tela simples, algumas opções ficam escondidas — as abas <b>Teclas</b> e <b>Sistema</b>, o aprendizado do YouTube e o token, o catálogo próprio, o atraso do som, o nome na tela, o volume inicial e o acesso remoto. Marque <b>Opções avançadas</b> no rodapé para vê-las (a TV lembra a escolha).</p>
+<p><b>Opções avançadas:</b> para deixar a tela simples, algumas opções ficam escondidas — a aba <b>YouTube</b>, a troca de teclas, a fila justa, a nota de música pulada, a Aleatória com outros idiomas, o catálogo, o teste de rede, o atraso do som, o nome na tela, o volume inicial e o acesso remoto. Marque <b>Opções avançadas</b> no rodapé para vê-las (a TV lembra a escolha).</p>
 <table>
 <tr><th>Opção</th><th>O que faz</th></tr>
 <tr><td>Nome na tela</td><td>O título que aparece no topo (padrão “Karaokê”).</td></tr>
@@ -451,7 +451,7 @@ mark{background:rgba(255,61,139,.35);color:inherit;border-radius:3px}
 
 <section id="config-teclas" data-g="Configurações (F2)" data-t="Teclas">
 <h2>Configurações — Teclas</h2>
-<p>Clique numa ação e aperte a tecla nova. Se a tecla já era de outra ação, a outra fica sem tecla. <b>Restaurar teclas padrão</b> volta tudo como era. As teclas valem só para esta TV (este navegador). Veja a lista em <a href="#teclas">Todas as teclas</a>.</p>
+<p>A aba mostra todas as teclas do karaokê. Para trocar, marque <b>Opções avançadas</b> no rodapé, clique numa ação e aperte a tecla nova. Se a tecla já era de outra ação, a outra fica sem tecla. <b>Restaurar teclas padrão</b> volta tudo como era. As teclas valem só para esta TV (este navegador). Veja a lista em <a href="#teclas">Todas as teclas</a>.</p>
 </section>
 
 <section id="config-sistema" data-g="Configurações (F2)" data-t="Sistema e atualização">
@@ -490,7 +490,7 @@ echo '{ "openBrowser": false }' | sudo tee karaoke-config.json</pre>
 <li>Som atrasado em caixa Bluetooth: ajuste o <span class="path">Atraso do som</span> em Tela e som.</li>
 <li><b>Fire Stick e TV box:</b> o melhor é usar a TV <b>só como tela do computador da casa</b>. Quando o app acha o karaokê ligado na rede, ele pergunta; também dá em <span class="path">Configurações → Músicas → Usar esta TV só como tela do computador da casa</span>. Aí o vídeo vem direto do computador e os celulares falam direto com ele, sem travar. Ao abrir o app, ele conta 4 segundos e entra; <b>Usar este aparelho sozinho</b> volta ao normal. Se o computador da casa sumir, o app volta a funcionar sozinho em 15 segundos.</li>
 <li><b>Efeitos leves:</b> em TV box e Fire Stick a tela entra sozinha em efeitos leves (sem desfoque e sem animações de enfeite por cima do vídeo). Dá para mudar em <span class="path">Tela e som → Efeitos visuais</span>; vale só para aquele aparelho.</li>
-<li><b>📶 Testar a rede desta TV</b> (<span class="path">Tela e som</span>): mede a velocidade até o computador e diz se o problema é a rede (Wi-Fi fraco) ou o aparelho. Quando uma música trava várias vezes, a TV faz o teste sozinha.</li>
+<li><b>📶 Testar a rede desta TV</b> (<span class="path">Tela e som</span>, com <b>Opções avançadas</b> ligadas): mede a velocidade até o computador e diz se o problema é a rede (Wi-Fi fraco) ou o aparelho. Quando uma música trava várias vezes, a TV faz o teste sozinha.</li>
 <li>O app Android <b>não aprende sozinho</b> do YouTube por padrão, para não gastar a cota (quem aprende é o computador da casa). Dá para ligar em <span class="path">Configurações → YouTube</span>.</li>
 <li>Se o app tiver um problema ao abrir, ele não fecha mais: mostra a tela <b>"O karaokê não conseguiu iniciar"</b>, com o botão para baixar a versão mais nova.</li>
 </ul>
@@ -518,7 +518,7 @@ echo '{ "openBrowser": false }' | sudo tee karaoke-config.json</pre>
 <h3>O vídeo trava no Fire Stick ou na TV box</h3>
 <ul>
 <li>Use a TV <b>só como tela do computador da casa</b> (veja <a href="#android">App Android</a>) e deixe os <b>efeitos leves</b> ligados.</li>
-<li>Rode o <b>📶 Testar a rede desta TV</b>. Se der rede fraca: ligue o computador no cabo, use o Wi-Fi de 5 GHz ou tire o Fire Stick de trás da TV com o extensor HDMI.</li>
+<li>Rode o <b>📶 Testar a rede desta TV</b> (aparece com <b>Opções avançadas</b> ligadas). Se der rede fraca: ligue o computador no cabo, use o Wi-Fi de 5 GHz ou tire o Fire Stick de trás da TV com o extensor HDMI.</li>
 <li>No YouTube, a qualidade cai sozinha quando a rede ou o aparelho não aguentam — é o próprio YouTube que decide.</li>
 </ul>
 <h3>"Esse vídeo não pode tocar fora do YouTube"</h3>
