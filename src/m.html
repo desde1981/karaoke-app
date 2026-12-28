@@ -572,7 +572,7 @@ $('#other').addEventListener('input', renderSinger);
 $('#recent').addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if (b) { $('#other').value = b.dataset.n; vib(); renderSinger(); } });
 
 /* catálogo */
-let CAT = new Map(), NORM = null, KIND = new Map(), catV = -1, filesV = -1, ST = null;
+let J = {}, CAT = new Map(), NORM = null, KIND = new Map(), catV = -1, filesV = -1, ST = null;
 let GEN = [], AG = [];
 // dentro do app Android: o controle pode girar à vontade
 try { window.KaraokeAndroid?.setFree?.(); } catch {}
@@ -587,7 +587,7 @@ try { window.KaraokeAndroid?.setFree?.(); } catch {}
   document.addEventListener('DOMContentLoaded', () => document.body.appendChild(b)); if (document.body) document.body.appendChild(b);
 } catch {} })();
 let FX = new Set(); // músicas em outro idioma: aparecem no fim da busca
-async function loadCatalog(){ const d = await (await fetch('/api/catalog')).json(); FX = new Set(d.x || []); GEN = d.G || []; AG = d.g || []; YR = d.y || {}; CAT = new Map(); for (const r of d.s) CAT.set(r[0], {code:r[0], ai:r[1], artist:d.a[r[1]] || '', title:r[2] || '', start:r[3] || ''}); NORM = null; renderPrev(); if (view === 'search') doSearch(); }
+async function loadCatalog(){ const d = await (await fetch('/api/catalog')).json(); FX = new Set(d.x || []); J = d.j || {}; GEN = d.G || []; AG = d.g || []; YR = d.y || {}; CAT = new Map(); for (const r of d.s) CAT.set(r[0], {code:r[0], ai:r[1], artist:d.a[r[1]] || '', title:r[2] || '', start:r[3] || ''}); NORM = null; renderPrev(); if (view === 'search') doSearch(); }
 async function loadFiles(){ const d = await (await fetch('/api/files')).json(); YTSET = new Set(d.yt ? d.yt.split(',') : []); KIND = new Map(); for (const [k, l] of [['video', d.video], ['rps', d.rps], ['other', d.other]]) for (const c of (l ? l.split(',') : [])) KIND.set(c, k); NORM = null; renderPrev(); }
 
 /* estado */
@@ -754,7 +754,8 @@ function go(v){ if (v === 'search' && SEARCHY.includes(view)) v = view; // tocar
 /* código */
 let buf = '';
 // 5 dígitos; as músicas dos canais do YouTube têm 6 (100001 em diante)
-const full = b => { if (!b) return ''; const t = b.replace(/^0+/, ''); return t.length >= 6 ? t.slice(-6) : b.slice(-5).padStart(5, '0'); };
+// J: códigos de repetidas que foram juntadas → código que ficou
+const full = b => { if (!b) return ''; const t = b.replace(/^0+/, ''), c = t.length >= 6 ? t.slice(-6) : b.slice(-5).padStart(5, '0'); return J[c] && !CAT.has(c) ? J[c] : c; };
 function renderDigits(){ let h = ''; const N = buf.length > 5 ? 6 : 5, off = N - buf.length;
   for (let i = 0; i < N; i++) { const typed = i >= off; h += `<b class="${typed ? 'on' : buf ? 'z' : ''}${i === N - 1 && !buf ? ' cur' : ''}">${typed ? buf[i - off] : buf ? '0' : ''}</b>`; }
   $('#digits').innerHTML = h; renderPrev(); }

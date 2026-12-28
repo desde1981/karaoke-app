@@ -470,10 +470,10 @@ const saveKeys = () => { try { localStorage.setItem('karaoke.keys', JSON.stringi
 const keyLabel = k => ({SPACE:'Espaço', ENTER:'Enter', ESC:'Esc', ARROWUP:'↑', ARROWDOWN:'↓', ARROWLEFT:'←', ARROWRIGHT:'→', BACKSPACE:'⌫', PAGEUP:'PgUp', PAGEDOWN:'PgDn', DELETE:'Del', END:'End', HOME:'Home', INSERT:'Ins'}[k] || k || '—');
 
 /* ---------- catálogo e arquivos ---------- */
-let CAT = new Map(), NORM = null, KIND = new Map(), catV = -1, filesV = -1;
+let J = {}, CAT = new Map(), NORM = null, KIND = new Map(), catV = -1, filesV = -1;
 const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 let FX = new Set(); // músicas em outro idioma: aparecem no fim da busca
-async function loadCatalog(){ const d = await (await fetch('/api/catalog')).json(); FX = new Set(d.x || []); CAT = new Map(); for (const r of d.s) CAT.set(r[0], {code:r[0], artist:d.a[r[1]] || '', title:r[2] || '', start:r[3] || ''}); NORM = null; renderPreview(); renderHomeStats(); }
+async function loadCatalog(){ const d = await (await fetch('/api/catalog')).json(); FX = new Set(d.x || []); J = d.j || {}; CAT = new Map(); for (const r of d.s) CAT.set(r[0], {code:r[0], artist:d.a[r[1]] || '', title:r[2] || '', start:r[3] || ''}); NORM = null; renderPreview(); renderHomeStats(); }
 async function loadFiles(){ const d = await (await fetch('/api/files')).json(); YTSET = new Set(d.yt ? d.yt.split(',') : []); KIND = new Map(); for (const [k, list] of [['video', d.video], ['rps', d.rps], ['other', d.other]]) for (const c of (list ? list.split(',') : [])) KIND.set(c, k); NORM = null; renderPreview(); renderHomeStats(); }
 
 /* ---------- estado vindo do servidor ---------- */
@@ -1025,7 +1025,8 @@ let codeBuf = '', miniTimer = 0, lastLeft = 0;
 const isPlaying = () => !!(ST && (ST.current || ST.waiting));
 /* Os números entram pela direita (como calculadora): 1, 0, 0, 1 → 0 1 0 0 1. Zeros à esquerda aparecem apagados. */
 // 5 dígitos; as músicas dos canais do YouTube têm 6 (100001 em diante)
-const full = b => { if (!b) return ''; const t = b.replace(/^0+/, ''); return t.length >= 6 ? t.slice(-6) : b.slice(-5).padStart(5, '0'); };
+// J: códigos de repetidas que foram juntadas → código que ficou
+const full = b => { if (!b) return ''; const t = b.replace(/^0+/, ''), c = t.length >= 6 ? t.slice(-6) : b.slice(-5).padStart(5, '0'); return J[c] && !CAT.has(c) ? J[c] : c; };
 function digitsHTML(buf){ let h = ''; const N = buf.length > 5 ? 6 : 5, off = N - buf.length;
   for (let i = 0; i < N; i++) { const typed = i >= off; h += `<b class="${typed ? 'on' : buf ? 'z' : ''}${i === N - 1 && !buf ? ' cur' : ''}">${typed ? buf[i - off] : buf ? '0' : ''}</b>`; }
   return h; }
@@ -1161,7 +1162,7 @@ function showCredits(){
 async function reserveCode(code){
   if (code === '99999' && !ST?.current && !ST?.queue?.length && !ST?.waiting) { showCredits(); return; } // segredo: só com a fila vazia, para não atrapalhar a festa
   if (viaYt(code.padStart(5, '0'))) toast('Procurando a versão karaokê no YouTube…');
-  const s0 = CAT.get(code.padStart(5, '0')), by = await askSinger(s0 ? `${code.padStart(5, '0')} · ${s0.title}` : 'Código ' + code);
+  const s0 = CAT.get(full(code)), by = await askSinger(s0 ? `${code.padStart(5, '0')} · ${s0.title}` : 'Código ' + code);
   if (by === null) { toast('Reserva cancelada'); return; }
   const r = await api('/api/reserve', {code, by});
   sfx(r.ok ? 'ok' : 'err'); if (!r.ok) shakeDigits();
