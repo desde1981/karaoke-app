@@ -220,7 +220,7 @@ body.playing #toast{top:calc(var(--u)*26)}
 <div class="gate hidden" id="gate"><div class="gCard glass">
   <div class="gIco">🔒</div><h2>Digite a senha do karaokê</h2>
   <p>Esta é a tela da TV, que comanda as músicas. Como ela foi aberta em outro aparelho, precisa da senha (só na primeira vez).</p>
-  <input id="gPin" type="password" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="Senha">
+  <span class="pwBox"><input id="gPin" type="password" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="Senha"><button type="button" class="eye" aria-label="Mostrar a senha" title="Mostrar a senha"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="cut" d="M4 3l16 18"/></svg></button></span>
   <div class="gErr" id="gErr"></div>
   <button class="btn" id="gOk">Entrar</button>
   <a class="gGuest" href="/m">Sou convidado: abrir o controle do celular →</a>
@@ -244,13 +244,13 @@ body.playing #toast{top:calc(var(--u)*26)}
   <div class="panel glass setupPanel">
     <h2>Configurações <button class="xHelp" data-help="" aria-label="Ajuda" title="Ajuda (F1)">?</button><button class="xClose" data-close="1" aria-label="Fechar">✕</button></h2>
     <div class="cfTabs" id="cfTabs">
-      <button data-tab="geral" class="on">⚙️ Geral</button><button data-tab="musicas">🎵 Músicas</button><button data-tab="tela">📺 Tela e som</button><button data-tab="youtube" class="adv">▶️ YouTube</button><button data-tab="teclas">⌨️ Teclas</button><button data-tab="sistema">🔄 Sistema</button>
+      <button data-tab="geral" class="on">⚙️ Geral</button><button data-tab="musicas" class="adv">🎵 Músicas</button><button data-tab="tela">📺 Tela e som</button><button data-tab="youtube" class="adv">▶️ YouTube</button><button data-tab="teclas">⌨️ Teclas</button><button data-tab="sistema">🔄 Sistema</button>
     </div>
     <div class="cfBody">
       <section class="form cfSec on" data-sec="geral">
         <label class="adv">Nome na tela<input type="text" id="cfTitle" maxlength="40"></label>
         <label class="adv">Nome para os favoritos desta TV <small>(o mesmo do celular = mesma lista)</small><input type="text" id="cfTvName" maxlength="24" placeholder="TV"></label>
-        <label>Senha <small>(comandos no celular e configurações por outro computador; vazio = sem senha)</small><input type="text" id="cfPin" maxlength="20" spellcheck="false" autocomplete="off" placeholder="ex.: 1234"></label>
+        <label class="adv">Senha <small>(comandos no celular e configurações por outro computador; vazio = sem senha)</small><span class="pwBox"><input type="text" id="cfPin" class="mask" maxlength="20" spellcheck="false" autocomplete="off" placeholder="ex.: 1234"><button type="button" class="eye" aria-label="Mostrar a senha" title="Mostrar a senha"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="cut" d="M4 3l16 18"/></svg></button></span></label>
         <label>Intervalo entre músicas <small>(segundos; 0 = sem intervalo)</small><input type="number" id="cfGap" min="0" max="300" step="5"></label>
         <label class="adv">Volume inicial (%)<input type="number" id="cfVol" min="0" max="100" step="5"></label>
         <div class="cfChecks">
@@ -271,7 +271,7 @@ body.playing #toast{top:calc(var(--u)*26)}
         <div class="netBox hidden" id="netBox">
           <label style="grid-column:1/-1">Endereço da pasta compartilhada<input type="text" id="nsAddr" spellcheck="false" placeholder="\\192.168.0.10\Karaoke"></label>
           <label>Usuário <small>(do computador que compartilha)</small><input type="text" id="nsUser" spellcheck="false" autocomplete="off"></label>
-          <label>Senha<input type="password" id="nsPass" autocomplete="new-password"></label>
+          <label>Senha<span class="pwBox"><input type="password" id="nsPass" autocomplete="new-password"><button type="button" class="eye" aria-label="Mostrar a senha" title="Mostrar a senha"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="cut" d="M4 3l16 18"/></svg></button></span></label>
           <div class="row" style="grid-column:1/-1"><span id="nsInfo" style="flex:1;color:var(--muted)"></span><button class="btn sec sm" id="nsCancel">Cancelar</button><button class="btn sm" id="nsGo">Conectar</button></div>
         </div>
         <p class="cfNote" id="cfInfo"></p>
@@ -1200,7 +1200,12 @@ function closeHelp(){ HELP_OPEN = false; $('#helpOv').classList.add('hidden'); $
 $('#helpOv').addEventListener('click', e => { if (e.target.id === 'helpOv') closeHelp(); });
 window.addEventListener('message', e => { if (e.data === 'karaoke:closeHelp' && HELP_OPEN) closeHelp(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-help]'); if (!b) return; e.preventDefault(); e.stopPropagation(); unlock?.(); openHelp(b.dataset.help || helpSection()); }, true);
-function openOverlay(n){ $('#voteHint')?.classList.add('hidden'); closeOverlay(); overlay = n; $('#' + n + 'Ov').classList.remove('hidden'); }
+/* olho da senha: mostra ou esconde o que foi digitado */
+function eyeSet(b, show){ const i = b.previousElementSibling; b.classList.toggle('on', show); b.title = show ? 'Esconder a senha' : 'Mostrar a senha'; b.setAttribute('aria-label', b.title);
+  if (i.id === 'cfPin') i.classList.toggle('mask', !show); else i.type = show ? 'text' : 'password'; }
+function eyesOff(){ for (const b of document.querySelectorAll('.eye')) eyeSet(b, false); }
+document.addEventListener('click', e => { const b = e.target.closest('.eye'); if (b) { e.preventDefault(); eyeSet(b, !b.classList.contains('on')); } });
+function openOverlay(n){ eyesOff();  $('#voteHint')?.classList.add('hidden'); closeOverlay(); overlay = n; $('#' + n + 'Ov').classList.remove('hidden'); }
 function closeOverlay(){ if (!overlay) return; $('#' + overlay + 'Ov').classList.add('hidden'); overlay = null; capture = null; document.activeElement?.blur?.(); }
 
 /* busca: pasta → catálogo → YouTube */
@@ -1307,6 +1312,8 @@ function renderUpd(c){
   $('#updInfo').textContent = `Versão ${c.version}${u.msg ? ' · ' + u.msg : ''}`;
   $('#btnUpd').textContent = u.state === 'ready' ? `Instalar ${u.readyVer} agora` : 'Procurar atualização';
 }
+/* o arquivo de catálogo antigo aparece só pela pasta em que está */
+const catNome = p => /dados_ct[^\\/]*$/i.test(p) ? 'seu catálogo em ' + p.replace(/[\\/]?[^\\/]*$/, '') : p;
 async function openSetup(keepDraft){
   let c = await api('/api/config');
   if (c && c.ok === false) { // aberta por outro computador da casa
@@ -1324,7 +1331,7 @@ async function openSetup(keepDraft){
   if (!keepDraft) { $('#cfLearnTime').value = c.learnTime || '23:30'; $('#cfGh').value = c.githubToken || ''; }
   if (!keepDraft) { $('#cfLearn').checked = c.learn?.enabled !== false; $('#cfExtra').checked = c.extraCatalog !== false; }
   $('#cfInfo').innerHTML = `Total: ${c.counts.video.toLocaleString('pt-BR')} vídeos · ${c.counts.rps.toLocaleString('pt-BR')} .rps · ${c.counts.other} outros formatos · catálogo: <b>${c.catalogSize.toLocaleString('pt-BR')} músicas</b>${c.catalogFound ? '' : ' — nenhum catálogo encontrado'}`
-    + (c.catalogFiles || []).slice().reverse().map(f => f.extra ? `<br>· catálogo do programa — ${f.songs.toLocaleString('pt-BR')} músicas${f.added !== f.songs ? `, ${f.added.toLocaleString('pt-BR')} que não estão nos seus arquivos` : ''}` : `<br>· ${esc(f.path)} — ${f.songs.toLocaleString('pt-BR')} músicas, ${new Date(f.date).toLocaleDateString('pt-BR')}${f.added ? ` (+${f.added.toLocaleString("pt-BR")} que os mais antigos não tinham)` : ''}`).join('');
+    + (c.catalogFiles || []).slice().reverse().map(f => f.extra ? `<br>· catálogo do programa — ${f.songs.toLocaleString('pt-BR')} músicas${f.added !== f.songs ? `, ${f.added.toLocaleString('pt-BR')} que não estão nos seus arquivos` : ''}` : `<br>· ${esc(catNome(f.path))} — ${f.songs.toLocaleString('pt-BR')} músicas, ${new Date(f.date).toLocaleDateString('pt-BR')}${f.added ? ` (+${f.added.toLocaleString("pt-BR")} que os mais antigos não tinham)` : ''}`).join('');
   $('#btnLearnTask').style.display = c.platform === 'win32' ? '' : 'none';
   renderKeys(); if (overlay !== 'setup') openOverlay('setup');
 }
