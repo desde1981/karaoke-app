@@ -353,7 +353,8 @@ html.touch .setupPanel{overflow:hidden!important}
 html.touch .hints .hMore{display:none}
 @keyframes hFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 /* configurações: opções avançadas escondidas por padrão */
-.setupPanel:not(.showAdv) .adv{display:none!important}
+.setupPanel:not(.showAdv) .adv,.setupPanel.showAdv .noAdv{display:none!important}
+.keyrow button:disabled{color:var(--ink);opacity:1;cursor:default;pointer-events:none}
 .advTog{display:flex;align-items:center;gap:calc(var(--u)*.6);font-size:calc(var(--u)*1.3);color:var(--muted);cursor:pointer;margin-right:calc(var(--u)*1.5)}
 .advTog input{width:calc(var(--u)*1.8);height:calc(var(--u)*1.8);accent-color:var(--pink)}
 .cfFoot .advTog+span{margin-right:auto}
