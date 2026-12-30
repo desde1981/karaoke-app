@@ -1,11 +1,12 @@
 # 📊 Estatísticas do Karaokê
 
-Atualizado em 2026-12-29. Só contagens — nada pessoal.
+Atualizado em 2026-12-30. Só contagens — nada pessoal.
 
 ## Visitas (últimos 30 dias guardados)
 
 | Dia | Visitas | Pessoas | Clones |
 |---|---|---|---|
+| 2026-12-29 | 11 | 3 | 221 |
 | 2026-12-28 | 0 | 0 | 224 |
 | 2026-12-27 | 1 | 1 | 337 |
 | 2026-12-26 | 0 | 0 | 449 |
@@ -38,4 +39,4 @@ Atualizado em 2026-12-29. Só contagens — nada pessoal.
 
 | Windows | Android | Mac | Linux | Total | Últimos 7 dias |
 |---|---|---|---|---|---|
-| 137 | 197 | 109 | 168 | 611 | +244 |
+| 139 | 198 | 109 | 168 | 614 | +247 |
